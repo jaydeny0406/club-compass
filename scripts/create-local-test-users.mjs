@@ -1,3 +1,4 @@
+import { emptyDraft } from "../src/lib/validation/activity.ts";
 import { createClient } from "@supabase/supabase-js";
 import { localSettings } from "./local-supabase.mjs";
 
@@ -25,6 +26,25 @@ for (let page = 1; ; page++) {
 for (const fixture of fixtureSchools) {
   const { data: school, error: schoolError } = await client.from("schools").select("id,name").eq("slug", fixture.slug).single();
   if (schoolError) throw new Error("Demo schools are missing. Apply migrations and seed the local database first.");
+
+  const {error:settingsError}=await client.from("schools").update({staff_can_create:true}).eq("id",school.id);
+  if(settingsError)throw settingsError;
+  const categoryNames=["STEM","Academic competition","Service","Arts","Music","Culture","Leadership","Athletics","Business","Writing","Recreation","Health","Other"];
+  const {error:categoryError}=await client.from("categories").upsert(categoryNames.map(name=>({
+    school_id:school.id,name,slug:name.toLowerCase().replaceAll(" ","-"),color_key:"teal",
+  })),{onConflict:"school_id,slug",ignoreDuplicates:true});
+  if(categoryError)throw categoryError;
+  const {data:profiles,error:profilesError}=await client.from("activity_profiles").select("*,activities!inner(official_name,short_name,activity_type_id,is_active)").eq("school_id",school.id);
+  if(profilesError)throw profilesError;
+  for(const profile of profiles){
+    const body=emptyDraft(profile.activities.official_name,profile.activities.activity_type_id);
+    for(const key of Object.keys(body))if(profile[key]!=null)body[key]=profile[key];
+    body.short_description=profile.short_description??"";
+    body.short_name=profile.activities.short_name??"";
+    body.is_active=profile.activities.is_active;
+    const {error}=await client.from("activity_drafts").upsert({school_id:school.id,activity_id:profile.activity_id,activity_profile_id:profile.id,body,review_status:profile.status},{onConflict:"activity_profile_id",ignoreDuplicates:true});
+    if(error)throw error;
+  }
   for (const account of roles) {
     const email = account.prefix + fixture.suffix + "@club-compass.test";
     const existing = users.find(user => user.email === email);

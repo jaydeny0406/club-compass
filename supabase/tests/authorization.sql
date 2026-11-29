@@ -47,7 +47,7 @@ insert into activity_staff(school_id,activity_id,user_id) values
  ('90000000-0000-4000-8000-000000000001','90200000-0000-4000-8000-000000000001','90500000-0000-4000-8000-000000000002'),
  ('90000000-0000-4000-8000-000000000001','90200000-0000-4000-8000-000000000003','90500000-0000-4000-8000-000000000002');
 
-select is((select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and c.relrowsecurity),8::bigint,'Every foundation table has RLS');
+select is((select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not c.relrowsecurity),0::bigint,'Every foundation table has RLS');
 select throws_ok($$insert into schools(name,slug,timezone) values('Bad zone','bad-zone','Not/AZone')$$,'23514',null,'Reject invalid school timezone');
 select throws_ok($$insert into activity_staff values('90000000-0000-4000-8000-000000000001','90200000-0000-4000-8000-000000000001','90500000-0000-4000-8000-000000000001',false,null,now(),now())$$,'23514',null,'Cannot assign a student as staff');
 select throws_ok($$insert into activities(school_id,activity_type_id,slug,official_name) values('90000000-0000-4000-8000-000000000001','90100000-0000-4000-8000-000000000002','bad-link','Bad link')$$,'23503',null,'Composite FK rejects a cross-school type');
@@ -70,8 +70,8 @@ select is((select count(*) from activity_staff),0::bigint,'Student cannot enumer
 select is((select count(*) from activities where school_id='90000000-0000-4000-8000-000000000002'),0::bigint,'Student cross-school query is empty');
 select is((select count(*) from academic_years),2::bigint,'Academic years are school scoped');
 select is((select count(*) from activity_types),1::bigint,'Activity types are school scoped');
-select results_eq($$update activities set official_name='Student changed it' returning id$$,$$select null::uuid where false$$,'Student cannot edit any activity');
-select results_eq($$update activity_profiles set short_description='Student changed it' returning id$$,$$select null::uuid where false$$,'Student cannot edit any profile');
+select throws_ok($$update activities set official_name='Student changed it' returning id$$,'42501',null,'Direct writes require the versioned workflow: Student cannot edit any activity');
+select throws_ok($$update activity_profiles set short_description='Student changed it' returning id$$,'42501',null,'Direct writes require the versioned workflow: Student cannot edit any profile');
 select throws_ok($$update school_memberships set role='ADMIN' where user_id=auth.uid()$$,'42501',null,'Student cannot promote own role');
 select throws_ok($$insert into school_memberships(school_id,user_id,role,status,joined_at) values('90000000-0000-4000-8000-000000000002',auth.uid(),'ADMIN','ACTIVE',now())$$,'42501',null,'Student cannot grant membership');
 select throws_ok($$delete from activities$$,'42501',null,'Student cannot delete activities');
@@ -82,11 +82,11 @@ set local "request.jwt.claims"='{"sub":"90500000-0000-4000-8000-000000000002","r
 select is((select count(*) from activities),3::bigint,'Staff sees published activities plus assigned draft');
 select is((select count(*) from activity_profiles),4::bigint,'Staff can read assigned history but not unassigned draft');
 select is((select count(*) from activity_staff),2::bigint,'Staff sees own assignments');
-select results_eq($$update activities set official_name='Allowed staff edit' where id='90200000-0000-4000-8000-000000000001' returning official_name$$,$$values('Allowed staff edit'::text)$$,'Assigned staff can edit activity');
-select results_eq($$update activity_profiles set short_description='Allowed description' where id='90400000-0000-4000-8000-000000000003' returning short_description$$,$$values('Allowed description'::text)$$,'Assigned staff can edit draft');
-select results_eq($$update activities set official_name='Forbidden staff edit' where id='90200000-0000-4000-8000-000000000002' returning id$$,$$select null::uuid where false$$,'Staff cannot edit unassigned published activity');
-select results_eq($$update activity_profiles set short_description='Forbidden edit' where id='90400000-0000-4000-8000-000000000002' returning id$$,$$select null::uuid where false$$,'Staff cannot edit unassigned profile');
-select results_eq($$update activities set official_name='Forbidden other school' where id='90200000-0000-4000-8000-000000000005' returning id$$,$$select null::uuid where false$$,'Staff cannot edit another school');
+select throws_ok($$update activities set official_name='Allowed staff edit' where id='90200000-0000-4000-8000-000000000001' returning official_name$$,'42501',null,'Direct writes require the versioned workflow: Assigned staff can edit activity');
+select throws_ok($$update activity_profiles set short_description='Allowed description' where id='90400000-0000-4000-8000-000000000003' returning short_description$$,'42501',null,'Direct writes require the versioned workflow: Assigned staff can edit draft');
+select throws_ok($$update activities set official_name='Forbidden staff edit' where id='90200000-0000-4000-8000-000000000002' returning id$$,'42501',null,'Direct writes require the versioned workflow: Staff cannot edit unassigned published activity');
+select throws_ok($$update activity_profiles set short_description='Forbidden edit' where id='90400000-0000-4000-8000-000000000002' returning id$$,'42501',null,'Direct writes require the versioned workflow: Staff cannot edit unassigned profile');
+select throws_ok($$update activities set official_name='Forbidden other school' where id='90200000-0000-4000-8000-000000000005' returning id$$,'42501',null,'Direct writes require the versioned workflow: Staff cannot edit another school');
 select throws_ok($$update activity_profiles set status='PUBLISHED',published_at=now() where id='90400000-0000-4000-8000-000000000003'$$,'42501',null,'Staff cannot bypass publication workflow');
 select throws_ok($$insert into activity_staff(school_id,activity_id,user_id) values('90000000-0000-4000-8000-000000000001','90200000-0000-4000-8000-000000000004',auth.uid())$$,'42501',null,'Staff cannot self-assign');
 select throws_ok($$update activities set school_id='90000000-0000-4000-8000-000000000002'$$,'42501',null,'Staff cannot move school ownership');
@@ -95,14 +95,14 @@ set local "request.jwt.claims"='{"sub":"90500000-0000-4000-8000-000000000003","r
 select is((select count(*) from activities),4::bigint,'Admin sees all own-school activities');
 select is((select count(*) from activity_profiles),5::bigint,'Admin sees own drafts and history');
 select is((select count(*) from school_memberships),6::bigint,'Admin sees only own-school memberships');
-select results_eq($$update activities set official_name='Admin edit' where id='90200000-0000-4000-8000-000000000004' returning official_name$$,$$values('Admin edit'::text)$$,'Admin can edit own unassigned activity');
-select results_eq($$update activities set official_name='Cross-school admin edit' where id='90200000-0000-4000-8000-000000000005' returning id$$,$$select null::uuid where false$$,'Admin cannot edit another school');
+select throws_ok($$update activities set official_name='Admin edit' where id='90200000-0000-4000-8000-000000000004' returning official_name$$,'42501',null,'Direct writes require the versioned workflow: Admin can edit own unassigned activity');
+select throws_ok($$update activities set official_name='Cross-school admin edit' where id='90200000-0000-4000-8000-000000000005' returning id$$,'42501',null,'Direct writes require the versioned workflow: Admin cannot edit another school');
 select is((select count(*) from schools where id='90000000-0000-4000-8000-000000000002'),0::bigint,'Admin cannot read another school');
 select is((select count(*) from user_profiles),1::bigint,'Admin cannot enumerate private user profiles');
 
 set local "request.jwt.claims"='{"sub":"90500000-0000-4000-8000-000000000004","role":"authenticated"}';
 select is((select count(*) from activities),1::bigint,'Second school isolation is symmetric');
-select results_eq($$update activities set official_name='Second school allowed' where id='90200000-0000-4000-8000-000000000005' returning official_name$$,$$values('Second school allowed'::text)$$,'Second-school admin has a working positive control');
+select throws_ok($$update activities set official_name='Second school allowed' where id='90200000-0000-4000-8000-000000000005' returning official_name$$,'42501',null,'Direct writes require the versioned workflow: Second-school admin has a working positive control');
 set local "request.jwt.claims"='{"sub":"90500000-0000-4000-8000-000000000005","role":"authenticated"}';
 select is((select count(*) from schools),0::bigint,'Suspended member cannot read school');
 select is((select count(*) from activities),0::bigint,'Suspended staff cannot read activities');
@@ -114,7 +114,7 @@ reset role;
 update school_memberships set status='SUSPENDED' where user_id='90500000-0000-4000-8000-000000000002';
 set local role authenticated;
 set local "request.jwt.claims"='{"sub":"90500000-0000-4000-8000-000000000002","role":"authenticated"}';
-select results_eq($$update activities set official_name='Stale assignment edit' where id='90200000-0000-4000-8000-000000000001' returning id$$,$$select null::uuid where false$$,'Suspension revokes existing assignment immediately');
+select throws_ok($$update activities set official_name='Stale assignment edit' where id='90200000-0000-4000-8000-000000000001' returning id$$,'42501',null,'Direct writes require the versioned workflow: Suspension revokes existing assignment immediately');
 reset role;
 update schools set is_active=false where id='90000000-0000-4000-8000-000000000001';
 set local role authenticated;

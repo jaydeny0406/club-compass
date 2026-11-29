@@ -111,42 +111,301 @@ export type Database = {
           },
         ]
       }
+      activity_categories: {
+        Row: {
+          activity_profile_id: string
+          category_id: string
+          is_primary: boolean
+          school_id: string
+        }
+        Insert: {
+          activity_profile_id: string
+          category_id: string
+          is_primary?: boolean
+          school_id: string
+        }
+        Update: {
+          activity_profile_id?: string
+          category_id?: string
+          is_primary?: boolean
+          school_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activity_categories_school_id_activity_profile_id_fkey"
+            columns: ["school_id", "activity_profile_id"]
+            isOneToOne: false
+            referencedRelation: "activity_profiles"
+            referencedColumns: ["school_id", "id"]
+          },
+          {
+            foreignKeyName: "activity_categories_school_id_category_id_fkey"
+            columns: ["school_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["school_id", "id"]
+          },
+        ]
+      }
+      activity_drafts: {
+        Row: {
+          activity_id: string
+          activity_profile_id: string
+          body: Json
+          review_status: Database["public"]["Enums"]["profile_status"]
+          revision_note: string | null
+          school_id: string
+          updated_at: string
+          updated_by: string | null
+          version: number
+        }
+        Insert: {
+          activity_id: string
+          activity_profile_id: string
+          body: Json
+          review_status?: Database["public"]["Enums"]["profile_status"]
+          revision_note?: string | null
+          school_id: string
+          updated_at?: string
+          updated_by?: string | null
+          version?: number
+        }
+        Update: {
+          activity_id?: string
+          activity_profile_id?: string
+          body?: Json
+          review_status?: Database["public"]["Enums"]["profile_status"]
+          revision_note?: string | null
+          school_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activity_drafts_school_id_activity_id_fkey"
+            columns: ["school_id", "activity_id"]
+            isOneToOne: false
+            referencedRelation: "activities"
+            referencedColumns: ["school_id", "id"]
+          },
+          {
+            foreignKeyName: "activity_drafts_school_id_activity_profile_id_fkey"
+            columns: ["school_id", "activity_profile_id"]
+            isOneToOne: false
+            referencedRelation: "activity_profiles"
+            referencedColumns: ["school_id", "id"]
+          },
+          {
+            foreignKeyName: "activity_drafts_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       activity_profiles: {
         Row: {
           academic_year_id: string
           activity_id: string
+          additional_cost_amount: number | null
+          beginner_friendly: string | null
+          busy_period_notes: string | null
+          capacity: number | null
+          commitment_precision: string | null
+          contact_method: string | null
+          cost_notes: string | null
+          cost_precision: string | null
+          course_prerequisites: string | null
           created_at: string
+          currency: string | null
+          current_count: number | null
+          dues_amount: number | null
+          equipment: string | null
+          evening: string | null
+          experience_recommended: string | null
+          experience_required: string | null
+          full_description: string | null
+          fundraising_expectations: string | null
+          goals: string | null
+          grade_levels: string[] | null
           id: string
+          image_url: string | null
+          join_method: string | null
+          joining_instructions: string | null
           last_verified_at: string | null
+          late_join_allowed: string | null
+          major_events_per_year: number | null
+          next_meeting_instructions: string | null
+          october_join_allowed: string | null
+          official_contact_email: string | null
+          official_contact_name: string | null
+          orientations: string[] | null
+          other_notes: string | null
+          outside_work: string | null
+          overnight: string | null
+          prerequisites: string | null
           published_at: string | null
+          questions_instructions: string | null
+          rolling_join: string | null
+          schedule_notes: string | null
+          schedule_precision: string | null
           school_id: string
+          seasonal_changes: string | null
           short_description: string | null
+          signup_url: string | null
+          social_links: string[] | null
           status: Database["public"]["Enums"]["profile_status"]
+          student_actions: string | null
+          student_fit: string | null
+          student_leaders: string | null
+          tags: string[] | null
+          transport_expectations: string | null
+          travel: string | null
+          typical_session: string | null
           updated_at: string
+          updated_by: string | null
+          version: number
+          website_url: string | null
+          weekend: string | null
+          weekly_hours_max: number | null
+          weekly_hours_min: number | null
+          weekly_hours_typical: number | null
         }
         Insert: {
           academic_year_id: string
           activity_id: string
+          additional_cost_amount?: number | null
+          beginner_friendly?: string | null
+          busy_period_notes?: string | null
+          capacity?: number | null
+          commitment_precision?: string | null
+          contact_method?: string | null
+          cost_notes?: string | null
+          cost_precision?: string | null
+          course_prerequisites?: string | null
           created_at?: string
+          currency?: string | null
+          current_count?: number | null
+          dues_amount?: number | null
+          equipment?: string | null
+          evening?: string | null
+          experience_recommended?: string | null
+          experience_required?: string | null
+          full_description?: string | null
+          fundraising_expectations?: string | null
+          goals?: string | null
+          grade_levels?: string[] | null
           id?: string
+          image_url?: string | null
+          join_method?: string | null
+          joining_instructions?: string | null
           last_verified_at?: string | null
+          late_join_allowed?: string | null
+          major_events_per_year?: number | null
+          next_meeting_instructions?: string | null
+          october_join_allowed?: string | null
+          official_contact_email?: string | null
+          official_contact_name?: string | null
+          orientations?: string[] | null
+          other_notes?: string | null
+          outside_work?: string | null
+          overnight?: string | null
+          prerequisites?: string | null
           published_at?: string | null
+          questions_instructions?: string | null
+          rolling_join?: string | null
+          schedule_notes?: string | null
+          schedule_precision?: string | null
           school_id: string
+          seasonal_changes?: string | null
           short_description?: string | null
+          signup_url?: string | null
+          social_links?: string[] | null
           status?: Database["public"]["Enums"]["profile_status"]
+          student_actions?: string | null
+          student_fit?: string | null
+          student_leaders?: string | null
+          tags?: string[] | null
+          transport_expectations?: string | null
+          travel?: string | null
+          typical_session?: string | null
           updated_at?: string
+          updated_by?: string | null
+          version?: number
+          website_url?: string | null
+          weekend?: string | null
+          weekly_hours_max?: number | null
+          weekly_hours_min?: number | null
+          weekly_hours_typical?: number | null
         }
         Update: {
           academic_year_id?: string
           activity_id?: string
+          additional_cost_amount?: number | null
+          beginner_friendly?: string | null
+          busy_period_notes?: string | null
+          capacity?: number | null
+          commitment_precision?: string | null
+          contact_method?: string | null
+          cost_notes?: string | null
+          cost_precision?: string | null
+          course_prerequisites?: string | null
           created_at?: string
+          currency?: string | null
+          current_count?: number | null
+          dues_amount?: number | null
+          equipment?: string | null
+          evening?: string | null
+          experience_recommended?: string | null
+          experience_required?: string | null
+          full_description?: string | null
+          fundraising_expectations?: string | null
+          goals?: string | null
+          grade_levels?: string[] | null
           id?: string
+          image_url?: string | null
+          join_method?: string | null
+          joining_instructions?: string | null
           last_verified_at?: string | null
+          late_join_allowed?: string | null
+          major_events_per_year?: number | null
+          next_meeting_instructions?: string | null
+          october_join_allowed?: string | null
+          official_contact_email?: string | null
+          official_contact_name?: string | null
+          orientations?: string[] | null
+          other_notes?: string | null
+          outside_work?: string | null
+          overnight?: string | null
+          prerequisites?: string | null
           published_at?: string | null
+          questions_instructions?: string | null
+          rolling_join?: string | null
+          schedule_notes?: string | null
+          schedule_precision?: string | null
           school_id?: string
+          seasonal_changes?: string | null
           short_description?: string | null
+          signup_url?: string | null
+          social_links?: string[] | null
           status?: Database["public"]["Enums"]["profile_status"]
+          student_actions?: string | null
+          student_fit?: string | null
+          student_leaders?: string | null
+          tags?: string[] | null
+          transport_expectations?: string | null
+          travel?: string | null
+          typical_session?: string | null
           updated_at?: string
+          updated_by?: string | null
+          version?: number
+          website_url?: string | null
+          weekend?: string | null
+          weekly_hours_max?: number | null
+          weekly_hours_min?: number | null
+          weekly_hours_typical?: number | null
         }
         Relationships: [
           {
@@ -162,6 +421,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "activities"
             referencedColumns: ["school_id", "id"]
+          },
+          {
+            foreignKeyName: "activity_profiles_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -244,6 +510,47 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "activity_types_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      categories: {
+        Row: {
+          color_key: string
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          school_id: string
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          color_key?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          school_id: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          color_key?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          school_id?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "categories_school_id_fkey"
             columns: ["school_id"]
             isOneToOne: false
             referencedRelation: "schools"
@@ -364,7 +671,28 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      create_activity: {
+        Args: {
+          activity_name: string
+          target_school: string
+          target_year: string
+          type_id: string
+        }
+        Returns: string
+      }
+      review_activity: {
+        Args: {
+          decision: string
+          expected_version: number
+          note?: string
+          profile_id: string
+        }
+        Returns: Json
+      }
+      save_activity_draft: {
+        Args: { body: Json; expected_version: number; profile_id: string }
+        Returns: Json
+      }
     }
     Enums: {
       app_role: "STUDENT" | "STAFF" | "ADMIN"
