@@ -1,6 +1,7 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useCallback, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import clsx from "clsx";
 import { CONNECTION_ERROR } from "@/lib/activities/errors";
 import { ChoiceGroup, SelectField, TextField, formDataToObject } from "@/components/forms/fields";
 import { Notice } from "@/components/ui/notice";
@@ -14,7 +15,9 @@ import {
   describeMeeting,
   type Meeting,
 } from "@/lib/activities/schedule";
+import { issuesToErrors, meetingSchema } from "@/lib/validation/schedule";
 import { deleteMeetingAction, saveMeetingAction } from "./actions";
+import { rowStatusText, useRowAutosave } from "./use-row-autosave";
 
 type Props = {
   schoolSlug: string;
@@ -27,6 +30,8 @@ type Props = {
 export function MeetingEditor({ schoolSlug, activityId, meetings, yearStart, yearEnd }: Props) {
   const router = useRouter();
   const [editing, setEditing] = useState<string | "new" | null>(meetings.length === 0 ? "new" : null);
+  // Id given to the "new" row once it auto-saves, so it isn't also listed while still open.
+  const [newRowId, setNewRowId] = useState<string | null>(null);
   const [flash, setFlash] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -39,34 +44,27 @@ export function MeetingEditor({ schoolSlug, activityId, meetings, yearStart, yea
     });
   }
 
+  function close() {
+    setEditing(null);
+    setNewRowId(null);
+    router.refresh();
+  }
+
+  const listed = editing === "new" ? meetings.filter((m) => m.id !== newRowId) : meetings;
+
   return (
     <div className="space-y-4">
       {flash ? <Notice tone={flash.ok ? "success" : "danger"}>{flash.message}</Notice> : null}
 
-      {meetings.length === 0 && editing !== "new" ? (
-        <p className="text-ink-muted">No meeting times yet.</p>
-      ) : null}
+      {listed.length === 0 && editing !== "new" ? <p className="text-ink-muted">No meeting times yet.</p> : null}
 
       <ul className="space-y-3" aria-label="Meeting times">
-        {meetings.map((m) => {
+        {listed.map((m) => {
           const d = describeMeeting(m);
           return (
             <li key={m.id} className={`${cardClass} p-4`}>
               {editing === m.id ? (
-                <MeetingForm
-                  key={m.id}
-                  schoolSlug={schoolSlug}
-                  activityId={activityId}
-                  meeting={m}
-                  yearStart={yearStart}
-                  yearEnd={yearEnd}
-                  onDone={(message) => {
-                    setEditing(null);
-                    setFlash({ ok: true, message });
-                    router.refresh();
-                  }}
-                  onCancel={() => setEditing(null)}
-                />
+                <MeetingForm key={m.id} {...{ schoolSlug, activityId, yearStart, yearEnd }} meeting={m} onDone={close} />
               ) : (
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-0.5">
@@ -94,22 +92,17 @@ export function MeetingEditor({ schoolSlug, activityId, meetings, yearStart, yea
 
       {editing === "new" ? (
         <div className={`${cardClass} p-4`}>
-          <MeetingForm
-            schoolSlug={schoolSlug}
-            activityId={activityId}
-            meeting={null}
-            yearStart={yearStart}
-            yearEnd={yearEnd}
-            onDone={(message) => {
-              setEditing(null);
-              setFlash({ ok: true, message });
-              router.refresh();
-            }}
-            onCancel={meetings.length > 0 ? () => setEditing(null) : undefined}
-          />
+          <MeetingForm {...{ schoolSlug, activityId, yearStart, yearEnd }} meeting={null} onSaved={setNewRowId} onDone={close} />
         </div>
       ) : (
-        <button type="button" className={buttonClass("secondary")} onClick={() => { setFlash(null); setEditing("new"); }}>
+        <button
+          type="button"
+          className={buttonClass("secondary")}
+          onClick={() => {
+            setFlash(null);
+            setEditing("new");
+          }}
+        >
           + Add a meeting time
         </button>
       )}
@@ -123,44 +116,59 @@ function MeetingForm({
   meeting,
   yearStart,
   yearEnd,
+  onSaved,
   onDone,
-  onCancel,
 }: {
   schoolSlug: string;
   activityId: string;
   meeting: Meeting | null;
   yearStart: string;
   yearEnd: string;
-  onDone: (message: string) => void;
-  onCancel?: () => void;
+  onSaved?: (id: string) => void;
+  onDone: () => void;
 }) {
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [varies, setVaries] = useState(meeting?.recurrence_type === "VARIES");
-  const [pending, startTransition] = useTransition();
   const idPrefix = meeting ? `m-${meeting.id.slice(0, 8)}` : "m-new";
 
-  function submit(formData: FormData) {
-    const values = formDataToObject(formData, ["weekdays"]);
-    startTransition(async () => {
-      const res = await saveMeetingAction(schoolSlug, activityId, meeting?.id ?? null, values).catch(() => ({ ok: false as const, message: CONNECTION_ERROR }));
-      if (res.ok) onDone(res.message);
-      else {
-        setErrors("errors" in res && res.errors ? res.errors : {});
-        setMessage(res.message);
-      }
-    });
+  const read = useCallback(() => (formRef.current ? formDataToObject(new FormData(formRef.current), ["weekdays"]) : {}), []);
+  const validate = useCallback((values: Record<string, unknown>) => {
+    const result = meetingSchema.safeParse(values);
+    return result.success ? {} : issuesToErrors(result.error.issues);
+  }, []);
+  const save = useCallback(
+    async (id: string | null, values: Record<string, unknown>) => {
+      const res = await saveMeetingAction(schoolSlug, activityId, id, values);
+      if (res.ok && res.id) onSaved?.(res.id);
+      return res;
+    },
+    [activityId, onSaved, schoolSlug],
+  );
+  const { id, status, errors, schedule, finish } = useRowAutosave({ initialId: meeting?.id ?? null, read, validate, save });
+  const statusText = rowStatusText(status);
+
+  async function done() {
+    if (await finish()) onDone();
   }
 
   return (
     <form
+      ref={formRef}
+      onChange={schedule}
       onSubmit={(e) => {
         e.preventDefault();
-        submit(new FormData(e.currentTarget));
+        void done();
       }}
-      noValidate className="space-y-4" aria-label={meeting ? "Edit meeting time" : "Add a meeting time"}>
-      <h3 className="font-semibold">{meeting ? "Edit meeting time" : "Add a meeting time"}</h3>
-      {message ? <Notice tone="danger">{message}</Notice> : null}
+      noValidate
+      className="space-y-4"
+      aria-label={meeting ? "Edit meeting time" : "Add a meeting time"}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-semibold">{meeting ? "Edit meeting time" : "Add a meeting time"}</h3>
+        <p role="status" aria-live="polite" className={clsx("text-sm font-medium", statusText.tone)} data-testid="row-save-status">
+          {statusText.text}
+        </p>
+      </div>
       <TextField idPrefix={idPrefix} name="title" label="Name (optional)" help='For example "Practice" or "Build sessions".' defaultValue={meeting?.title} maxLength={80} error={errors.title} />
       <ChoiceGroup
         idPrefix={idPrefix}
@@ -199,22 +207,14 @@ function MeetingForm({
       <TextField idPrefix={idPrefix} name="location" label="Location" defaultValue={meeting?.location} maxLength={200} error={errors.location} />
       <ChoiceGroup idPrefix={idPrefix} type="radio" name="attendance_requirement" label="Is attendance required?" inline options={ATTENDANCE_OPTIONS} defaultValue={meeting?.attendance_requirement ?? "REQUIRED"} error={errors.attendance_requirement} />
       <ChoiceGroup idPrefix={idPrefix} type="radio" name="schedule_precision" label="How exact are these times?" options={PRECISION_OPTIONS} defaultValue={meeting?.schedule_precision ?? "EXACT"} error={errors.schedule_precision} />
-      <TextField
-        idPrefix={idPrefix}
-        textarea
-        name="notes"
-        label={varies ? "How does the schedule vary?" : "Notes (optional)"}
-        defaultValue={meeting?.notes}
-        maxLength={1000}
-        error={errors.notes}
-      />
+      <TextField idPrefix={idPrefix} textarea name="notes" label={varies ? "How does the schedule vary?" : "Notes (optional)"} defaultValue={meeting?.notes} maxLength={1000} error={errors.notes} />
       <div className="flex flex-wrap gap-3">
-        <button type="submit" disabled={pending} className={buttonClass("primary")}>
-          {pending ? "Saving…" : meeting ? "Save meeting time" : "Add meeting time"}
+        <button type="submit" className={buttonClass("primary")}>
+          Done
         </button>
-        {onCancel ? (
-          <button type="button" className={buttonClass("ghost")} onClick={onCancel}>
-            Cancel
+        {!id ? (
+          <button type="button" className={buttonClass("ghost")} onClick={onDone}>
+            Discard
           </button>
         ) : null}
       </div>

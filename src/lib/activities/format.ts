@@ -40,14 +40,6 @@ export function formatGrades(grades: number[]): string {
   return sorted.length === 1 ? `Grade ${sorted[0]}` : `Grades ${sorted.join(", ")}`;
 }
 
-export function formatFee(hasFees: Answer | null, amount: number | null): string {
-  if (hasFees === null) return NOT_PROVIDED;
-  if (hasFees === "NO") return "No fees";
-  if (hasFees === "VARIES") return amount !== null ? `Varies (around $${amount.toFixed(amount % 1 ? 2 : 0)})` : "Varies";
-  if (hasFees === "YES") return amount !== null ? `$${amount.toFixed(amount % 1 ? 2 : 0)}` : "Yes (amount not provided)";
-  return "Not applicable";
-}
-
 export function orNotProvided(value: string | null | undefined): string {
   return value && value.trim() !== "" ? value : NOT_PROVIDED;
 }

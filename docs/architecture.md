@@ -222,6 +222,8 @@ docs/                     this package, decisions, milestone reports
 
 ## 8. Staff questionnaire form architecture
 
+> Updated by decision 008: six sections plus review, only the essentials required, everything auto-saves.
+
 * Nine steps, matching spec section 5. Steps 1-4, 7 and 8 are forms on
   `/staff/activities/[id]/edit?step=N`. Step 5 (schedule) and step 6 (events) are list editors on
   their own pages because each holds many rows. Step 9 is the review page.

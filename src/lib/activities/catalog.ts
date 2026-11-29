@@ -51,12 +51,6 @@ export const ANSWER_OPTIONS: Option<Answer>[] = [
   { value: "NOT_APPLICABLE", label: "Not applicable" },
 ];
 
-export const FEE_OPTIONS: Option<Answer>[] = [
-  { value: "NO", label: "No fees" },
-  { value: "YES", label: "Yes, there are fees" },
-  { value: "VARIES", label: "It varies" },
-];
-
 export const NATURE_OPTIONS: Option<ActivityNature>[] = [
   { value: "COMPETITIVE", label: "Competitive" },
   { value: "RECREATIONAL", label: "Recreational / for fun" },

@@ -2,15 +2,23 @@ import { STEPS, type FieldDef } from "./questionnaire";
 import type { FormValue, FormValues } from "@/lib/validation/activity";
 
 export type MissingItem = { key: string; label: string; step: number };
-export type ExtraCheck = MissingItem & { done: boolean };
+
+/**
+ * Answers that are not single form fields, such as "has at least one meeting time". Required ones
+ * carry a key and label for the missing list.
+ */
+export type ExtraAnswer = { step: number; answered: boolean; required?: { key: string; label: string } };
+
+export type StepState = "missing-required" | "answered" | "not-started";
 
 export type Completeness = {
+  /** Share of all questions answered (encourages completeness without requiring it). */
   percent: number;
-  requiredTotal: number;
-  requiredDone: number;
+  answered: number;
+  total: number;
+  /** Required answers still missing; publishing is blocked until this is empty. */
   missing: MissingItem[];
-  /** Per step: "complete" (all required present), "incomplete", or "optional" (nothing required). */
-  steps: Record<number, "complete" | "incomplete" | "optional">;
+  steps: Record<number, StepState>;
 };
 
 export function isFilled(value: FormValue | undefined): boolean {
@@ -25,42 +33,40 @@ function isVisible(field: FieldDef, values: FormValues): boolean {
   return typeof controller === "string" && field.showWhen.in.includes(controller);
 }
 
-/**
- * Required-field progress for the questionnaire. `extras` covers requirements that are not a
- * single field, such as "has a meeting schedule".
- */
-export function computeCompleteness(values: FormValues, extras: ExtraCheck[] = []): Completeness {
+export function computeCompleteness(values: FormValues, extras: ExtraAnswer[] = []): Completeness {
   const missing: MissingItem[] = [];
+  const steps: Completeness["steps"] = {};
+  let answered = 0;
   let total = 0;
-  let done = 0;
-  const stepState: Completeness["steps"] = {};
 
   for (const step of STEPS) {
-    let stepRequired = 0;
-    let stepDone = 0;
+    if (step.kind === "review") continue;
+    let stepAnswered = 0;
+    let stepMissingRequired = false;
+
     for (const field of step.fields) {
-      if (!field.required || !isVisible(field, values)) continue;
-      stepRequired++;
-      if (isFilled(values[field.name])) stepDone++;
-      else missing.push({ key: field.missingKey ?? field.name, label: field.label, step: step.number });
+      if (!isVisible(field, values)) continue;
+      total++;
+      if (isFilled(values[field.name])) {
+        answered++;
+        stepAnswered++;
+      } else if (field.required) {
+        stepMissingRequired = true;
+        missing.push({ key: field.missingKey ?? field.name, label: field.label, step: step.number });
+      }
     }
     for (const extra of extras.filter((e) => e.step === step.number)) {
-      stepRequired++;
-      if (extra.done) stepDone++;
-      else missing.push({ key: extra.key, label: extra.label, step: extra.step });
+      total++;
+      if (extra.answered) {
+        answered++;
+        stepAnswered++;
+      } else if (extra.required) {
+        stepMissingRequired = true;
+        missing.push({ key: extra.required.key, label: extra.required.label, step: step.number });
+      }
     }
-    total += stepRequired;
-    done += stepDone;
-    if (step.kind !== "review") {
-      stepState[step.number] = stepRequired === 0 ? "optional" : stepDone === stepRequired ? "complete" : "incomplete";
-    }
+    steps[step.number] = stepMissingRequired ? "missing-required" : stepAnswered > 0 ? "answered" : "not-started";
   }
 
-  return {
-    percent: total === 0 ? 100 : Math.round((done / total) * 100),
-    requiredTotal: total,
-    requiredDone: done,
-    missing,
-    steps: stepState,
-  };
+  return { percent: total === 0 ? 100 : Math.round((answered / total) * 100), answered, total, missing, steps };
 }

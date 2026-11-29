@@ -33,17 +33,24 @@ beforeEach(() => {
 });
 
 describe("StepForm", () => {
-  it("labels every field and marks required ones", () => {
-    renderStep(7);
+  it("labels every field and marks only the essentials as required", () => {
+    renderStep(5);
     expect(screen.getByLabelText(/Official school email for questions/)).toBeInTheDocument();
-    expect(screen.getAllByText("Required to publish")).toHaveLength(2);
+    expect(screen.queryAllByText("Required to publish")).toHaveLength(0);
+  });
+
+  it("has no manual save button: answers save automatically", () => {
+    renderStep(2);
+    expect(screen.getAllByText("Required to publish")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /save/i })).not.toBeInTheDocument();
+    expect(screen.getByText("Changes save automatically.")).toBeInTheDocument();
   });
 
   it("shows an accessible error and does not save an invalid email", async () => {
     const user = userEvent.setup();
-    renderStep(7);
+    renderStep(5);
     await user.type(screen.getByLabelText(/Official school email/), "nope");
-    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
     const error = await screen.findByText("Enter an email address like name@school.org.");
     expect(screen.getByLabelText(/Official school email/)).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText(/Official school email/).getAttribute("aria-describedby")).toContain(error.id);
@@ -52,9 +59,9 @@ describe("StepForm", () => {
 
   it("saves valid answers and shows when they were saved", async () => {
     const user = userEvent.setup();
-    renderStep(7);
+    renderStep(5);
     await user.type(screen.getByLabelText(/Teacher, coach or sponsor/), "Ms. Patel");
-    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
     expect(saveMock.mock.calls[0]?.[3]).toMatchObject({ sponsor_names: "Ms. Patel" });
     expect(await screen.findByText(/^Saved/)).toBeInTheDocument();
@@ -62,24 +69,34 @@ describe("StepForm", () => {
 
   it("autosaves after a pause in typing", async () => {
     const user = userEvent.setup();
-    renderStep(7);
+    renderStep(5);
     await user.type(screen.getByLabelText(/Teacher, coach or sponsor/), "Coach");
     await waitFor(() => expect(saveMock).toHaveBeenCalled(), { timeout: 3000 });
   });
 
-  it("only shows fee details when there are fees", async () => {
+  it("only asks to describe the join method when it is “Other”", async () => {
     const user = userEvent.setup();
-    renderStep(8);
-    expect(screen.queryByLabelText("Fee amount in dollars")).not.toBeInTheDocument();
-    await user.click(screen.getByLabelText("Yes, there are fees"));
-    expect(screen.getByLabelText("Fee amount in dollars")).toBeInTheDocument();
+    renderStep(6);
+    expect(screen.queryByLabelText("Describe how students join")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: /^Other/ }));
+    expect(screen.getByLabelText("Describe how students join")).toBeInTheDocument();
+  });
+
+  it("lets staff pick several styles for “Overall, this activity is…”", async () => {
+    const user = userEvent.setup();
+    renderStep(2);
+    await user.click(screen.getByLabelText("Competitive"));
+    await user.click(screen.getByLabelText("Academic"));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(saveMock).toHaveBeenCalled());
+    expect(saveMock.mock.calls.at(-1)?.[3]).toMatchObject({ natures: ["COMPETITIVE", "ACADEMIC"] });
   });
 
   it("won't save a published profile with a required answer cleared", async () => {
     const user = userEvent.setup();
-    renderStep(7, { sponsor_names: "Ms. Patel", contact_email: "p@school.org" }, true);
-    await user.clear(screen.getByLabelText(/Teacher, coach or sponsor/));
-    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    renderStep(2, { summary: "Chess for everyone." }, true);
+    await user.clear(screen.getByLabelText(/One-sentence summary/));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText(/required while this activity is published/)).toBeInTheDocument();
     expect(saveMock).not.toHaveBeenCalled();
   });
@@ -87,9 +104,9 @@ describe("StepForm", () => {
   it("shows a server error without losing the answers", async () => {
     saveMock.mockResolvedValue({ ok: false, message: "You don't have permission to change this activity." });
     const user = userEvent.setup();
-    renderStep(7);
+    renderStep(5);
     await user.type(screen.getByLabelText(/Teacher, coach or sponsor/), "X");
-    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText(/Couldn't save/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Teacher, coach or sponsor/)).toHaveValue("X");
   });

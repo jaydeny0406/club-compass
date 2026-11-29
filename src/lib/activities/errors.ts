@@ -1,4 +1,4 @@
-import { fieldByMissingKey } from "./questionnaire";
+import { fieldByMissingKey, MEETING_SCHEDULE_LABEL } from "./questionnaire";
 
 /** Shown when a server action could not be reached (offline, server restarting). */
 export const CONNECTION_ERROR = "We couldn't reach the server. Check your connection and try again.";
@@ -10,7 +10,7 @@ export function describeDatabaseError(error: DbError): string {
   if (!error) return "Something went wrong. Please try again.";
   if (error.hint === "missing_required_fields" || /required information is missing/i.test(error.message ?? "")) {
     const keys = (error.message ?? "").split(":").slice(1).join(":").split(",").map((s) => s.trim()).filter(Boolean);
-    const labels = keys.map((k) => fieldByMissingKey(k)?.field.label ?? EXTRA_LABELS[k] ?? k);
+    const labels = keys.map((k) => fieldByMissingKey(k)?.field.label ?? (k === "meeting_schedule" ? MEETING_SCHEDULE_LABEL : k));
     return labels.length
       ? `Some required answers are still missing: ${labels.join("; ")}.`
       : "Some required answers are still missing.";
@@ -28,7 +28,3 @@ export function describeDatabaseError(error: DbError): string {
   if (error.code === "23503") return "One of the choices is no longer available. Refresh the page and try again.";
   return "Something went wrong while saving. Please try again.";
 }
-
-const EXTRA_LABELS: Record<string, string> = {
-  meeting_schedule: "Meeting schedule (add at least one meeting time, or explain that it varies)",
-};

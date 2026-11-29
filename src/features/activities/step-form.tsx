@@ -159,11 +159,8 @@ export function StepForm({
             Back
           </button>
         ) : null}
-        <button type="button" className={buttonClass("secondary")} onClick={() => void saveNow()}>
-          Save draft
-        </button>
         <button type="submit" className={buttonClass("primary")}>
-          {nextHref ? "Save and continue" : "Save"}
+          {nextHref ? "Continue" : "Done"}
         </button>
       </div>
     </form>

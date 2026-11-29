@@ -4,7 +4,6 @@ import { EXPERIENCE_OPTIONS, JOIN_TYPE_OPTIONS, NATURE_OPTIONS, isBeginnerFriend
 import {
   NOT_PROVIDED,
   formatAnswer,
-  formatFee,
   formatGrades,
   formatSeasons,
   formatWeeklyHours,
@@ -84,7 +83,6 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
             ["Season", formatSeasons(profile.seasons)],
             ["How to join", joinMethod ?? NOT_PROVIDED],
             ["Experience", labelFor(EXPERIENCE_OPTIONS, profile.experience_level) ?? NOT_PROVIDED],
-            ["Fees", formatFee(profile.has_fees, profile.fee_amount)],
             ["Current members", profile.approx_participants !== null ? `About ${profile.approx_participants}` : NOT_PROVIDED],
           ]}
         />
@@ -94,40 +92,14 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
         <Prose label="Description" value={profile.description} />
         <Prose label="What students do" value={profile.what_students_do} />
         <Prose label="A typical meeting or practice" value={profile.typical_session} />
-        <Prose label="Goals" value={profile.goals} />
-        <Prose label="Who might enjoy it" value={profile.ideal_student} />
-        <Facts items={[["Style", labelFor(NATURE_OPTIONS, profile.nature) ?? NOT_PROVIDED]]} />
-      </Section>
-
-      {schedule ? (
-        <Section id="schedule" title="When it meets">
-          {schedule}
-        </Section>
-      ) : null}
-
-      {events ? (
-        <Section id="events" title="Events and deadlines">
-          {events}
-        </Section>
-      ) : null}
-
-      <Section id="joining" title="How to join">
-        <Prose label="Steps" value={profile.join_steps} />
-        {profile.signup_url ? (
-          <p>
-            <a href={profile.signup_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand underline">
-              Open the sign-up form<span className="sr-only"> (opens in a new tab)</span>
-            </a>
-          </p>
-        ) : null}
         <Facts
           items={[
-            ["Who can join", formatGrades(profile.grade_levels)],
-            ["Join method", joinMethod ?? NOT_PROVIDED],
-            ["Maximum members", profile.max_participants !== null ? String(profile.max_participants) : "No limit given"],
-            ["Experience notes", orNotProvided(profile.experience_notes)],
-            ["Other requirements", orNotProvided(profile.prerequisites)],
-            ["Course requirements", orNotProvided(profile.course_prerequisites)],
+            [
+              "Style",
+              profile.natures.length
+                ? profile.natures.map((n) => labelFor(NATURE_OPTIONS, n)).filter(Boolean).join(", ")
+                : NOT_PROVIDED,
+            ],
           ]}
         />
       </Section>
@@ -139,14 +111,22 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
             ["Work outside meetings", formatAnswer(profile.outside_work)],
             ["Weekends", formatAnswer(profile.weekend_commitment)],
             ["Evenings", formatAnswer(profile.evening_commitment)],
-            ["Travel", formatAnswer(profile.travel_required)],
-            ["Overnight travel", formatAnswer(profile.overnight_travel)],
-            ["Changes by season", formatAnswer(profile.seasonal_variation)],
             ["Major events per year", profile.major_events_per_year !== null ? String(profile.major_events_per_year) : NOT_PROVIDED],
           ]}
         />
-        <Prose label="Busiest periods" value={profile.busy_periods} />
       </Section>
+
+      {schedule ? (
+        <Section id="schedule" title="When it meets">
+          {schedule}
+        </Section>
+      ) : null}
+
+      {events ? (
+        <Section id="events" title="Events">
+          {events}
+        </Section>
+      ) : null}
 
       <Section id="contact" title="Leaders and contact">
         <Facts
@@ -193,19 +173,27 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
         ) : null}
       </Section>
 
-      <Section id="practical" title="Costs and practical details">
+      <Section id="joining" title="How to join">
+        <Prose label="Steps" value={profile.join_steps} />
+        {profile.signup_url ? (
+          <p>
+            <a href={profile.signup_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand underline">
+              Open the sign-up form<span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </p>
+        ) : null}
         <Facts
           items={[
-            ["Fees", formatFee(profile.has_fees, profile.fee_amount)],
-            ["About the fees", orNotProvided(profile.fee_notes)],
-            ["Other costs", orNotProvided(profile.additional_costs)],
-            ["Equipment / uniform", orNotProvided(profile.equipment)],
-            ["Transportation", orNotProvided(profile.transportation)],
-            ["Fundraising", orNotProvided(profile.fundraising)],
+            ["Who can join", formatGrades(profile.grade_levels)],
+            ["Join method", joinMethod ?? NOT_PROVIDED],
+            ["Maximum members", profile.max_participants !== null ? String(profile.max_participants) : "No limit given"],
+            ["Experience notes", orNotProvided(profile.experience_notes)],
+            ["Other requirements", orNotProvided(profile.prerequisites)],
+            ["Course requirements", orNotProvided(profile.course_prerequisites)],
           ]}
         />
-        <Prose label="Other notes" value={profile.practical_notes} />
       </Section>
+
     </article>
   );
 }

@@ -71,17 +71,15 @@ select throws_ok(
   '42501', null, 'staff cannot approve');
 select throws_ok(
   $$ update public.activity_profiles set status = 'SUBMITTED' where id = '00000000-0000-4000-d000-000000000004' $$,
-  '23514', null, 'an incomplete profile cannot be submitted');
+  '23514', null, 'a profile without a summary cannot be submitted');
 
-update public.activity_profiles set
-  description = 'Track and field.', what_students_do = 'Train and compete.', experience_level = 'NONE',
-  join_steps = 'Come to the first practice.', contact_email = 'coach@naperville203.org', has_fees = 'NO',
-  join_after_start = 'YES', schedule_notes = 'Practice daily after school in spring.'
+update public.activity_profiles set summary = 'Sprints, distance, jumps, and throws.', description = 'Track and field.',
+  schedule_notes = 'Practice daily after school in spring.'
 where id = '00000000-0000-4000-d000-000000000004';
 update public.activity_profiles set status = 'SUBMITTED' where id = '00000000-0000-4000-d000-000000000004';
 reset role;
 select is((select status::text from public.activity_profiles where id = '00000000-0000-4000-d000-000000000004'),
-  'SUBMITTED', 'a complete profile can be submitted for review');
+  'SUBMITTED', 'a profile with the essentials can be submitted for review');
 select isnt((select submitted_at from public.activity_profiles where id = '00000000-0000-4000-d000-000000000004'),
   null, 'submitted_at is recorded');
 

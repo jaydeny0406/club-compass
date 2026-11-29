@@ -13,9 +13,9 @@ async function waitForSave(page: Page) {
 
 async function goToStep(page: Page, step: number) {
   await page.goto(`${editUrl}?step=${step}`);
-  await expect(page.getByText(`Step ${step} of 9`)).toBeVisible();
-  // Wait for the form to hydrate before typing.
-  if (![6, 9].includes(step)) await expect(page.locator("form[data-ready=true]").last()).toBeAttached();
+  await expect(page.getByText(`Step ${step} of 7`)).toBeVisible();
+  // Wait for the form to hydrate before typing (steps 4 and 7 have no question form).
+  if (![4, 7].includes(step)) await expect(page.locator("form[data-ready=true]").last()).toBeAttached();
 }
 
 test("staff sees only the activities they maintain", async ({ page }) => {
@@ -40,65 +40,56 @@ test("staff creates a draft and it autosaves", async ({ page }) => {
   await page.getByLabel("One-sentence summary").fill("Play chess, learn openings, and compete in friendly tournaments.");
   await waitForSave(page);
   await page.getByLabel("Full description").fill("A relaxed club for players of every level.");
-  await page.getByLabel("What do students actually do?").fill("Play games, solve puzzles, and enter local tournaments.");
   await page.getByLabel("Competitive", { exact: true }).check();
+  await page.getByLabel("Recreational / for fun", { exact: true }).check();
   await waitForSave(page);
 
-  // Draft persists across a reload.
+  // Draft persists across a reload, including several "Overall, this activity is" choices.
   await page.reload();
   await expect(page.locator("form[data-ready=true]")).toBeAttached();
   await expect(page.getByLabel("One-sentence summary")).toHaveValue("Play chess, learn openings, and compete in friendly tournaments.");
   await expect(page.getByLabel("Competitive", { exact: true })).toBeChecked();
+  await expect(page.getByLabel("Recreational / for fun", { exact: true })).toBeChecked();
 });
 
-test("questionnaire validates answers and blocks submit until required answers exist", async ({ page }) => {
+test("questionnaire validates answers and blocks submit until the essentials exist", async ({ page }) => {
   await signIn(page, ACCOUNTS.sponsor);
-  await goToStep(page, 4);
+  await goToStep(page, 3);
   await page.getByLabel("Hours per week: lightest weeks").fill("5");
   await page.getByLabel("Hours per week: typical week").fill("3");
   await expect(page.getByText("Lightest weeks can't be more than a typical week.")).toBeVisible();
   await expect(page.getByTestId("save-status")).toContainText("Not saved yet");
 
-  await goToStep(page, 9);
-  await expect(page.getByText(/required answers are missing/)).toBeVisible();
+  // Only the meeting schedule is missing: everything else is optional.
+  await goToStep(page, 7);
+  await expect(page.getByText("1 required answer is missing")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Meeting schedule/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Submit for review" })).toBeDisabled();
 });
 
-test("staff completes the profile and submits it", async ({ page }) => {
+test("staff adds a schedule (auto-saved) and submits", async ({ page }) => {
   await signIn(page, ACCOUNTS.sponsor);
 
   await goToStep(page, 3);
-  await page.getByLabel("Open to anyone").check();
-  await page.getByLabel("Beginner friendly").check();
-  await page.getByRole("group", { name: /join after the school year begins/ }).getByLabel("Yes").check();
-  await page.getByLabel("Step-by-step: how does a student join?").fill("Come to any Wednesday meeting in the library.");
-  await waitForSave(page);
-
-  await goToStep(page, 4);
   await page.getByLabel("Hours per week: lightest weeks").fill("1");
   await page.getByLabel("Hours per week: typical week").fill("2");
-  await page.getByLabel("Fall").check();
-  await page.getByLabel("Winter").check();
   await waitForSave(page);
+  // With no meetings yet the "Add a meeting time" form is already open, and saves itself once complete.
+  const meeting = page.getByRole("form", { name: "Add a meeting time" });
+  await meeting.getByRole("group", { name: "Days" }).getByLabel("Wed").check();
+  await meeting.getByLabel("Start time").fill("15:30");
+  await meeting.getByLabel("End time").fill("16:30");
+  await meeting.getByLabel("Location").fill("Library");
+  await expect(meeting.getByTestId("row-save-status")).toHaveText("Saved");
+  await meeting.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("list", { name: "Meeting times" }).getByText("Wednesdays · 3:30–4:30 PM")).toBeVisible();
 
-  await goToStep(page, 5);
-  await page.getByRole("group", { name: "Days" }).getByLabel("Wed").check();
-  await page.getByLabel("Start time").fill("15:30");
-  await page.getByLabel("End time").fill("16:30");
-  await page.getByLabel("Location").fill("Library");
-  await page.getByRole("button", { name: "Add meeting time" }).click();
-  await expect(page.getByText("Meeting time added.")).toBeVisible();
+  await goToStep(page, 6);
+  await page.getByLabel("Open to anyone").check();
+  await page.getByLabel("Beginner friendly").check();
+  await waitForSave(page);
 
   await goToStep(page, 7);
-  await page.getByLabel("Teacher, coach or sponsor name(s)").fill("Ms. Patel");
-  await page.getByLabel("Official school email for questions").fill("sponsor@naperville203.org");
-  await waitForSave(page);
-
-  await goToStep(page, 8);
-  await page.getByLabel("No fees").check();
-  await waitForSave(page);
-
-  await goToStep(page, 9);
   await expect(page.getByText("All required answers are complete.")).toBeVisible();
   await page.getByRole("button", { name: "Submit for review" }).click();
   await expect(page.getByText("Submitted for review.")).toBeVisible();
@@ -151,8 +142,8 @@ test("staff updates an already published activity later", async ({ page, browser
   await page.getByLabel("One-sentence summary").fill("Updated: chess for every level, every Wednesday.");
   await waitForSave(page);
 
-  // Clearing a required field on a published profile is not saved.
-  await page.getByLabel("Full description").fill("");
+  // Clearing a required answer on a published profile is not saved.
+  await page.getByLabel("One-sentence summary").fill("");
   await expect(page.getByTestId("save-status")).toContainText("required while this activity is published", { timeout: 15_000 });
 
   const studentContext = await browser.newContext();

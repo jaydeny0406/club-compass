@@ -6,7 +6,9 @@ import { describeDatabaseError } from "@/lib/activities/errors";
 import { eventSchema, issuesToErrors, meetingSchema } from "@/lib/validation/schedule";
 import { loadEditableRecord } from "@/features/activities/queries";
 
-export type ScheduleActionResult = { ok: true; message: string } | { ok: false; message: string; errors?: Record<string, string> };
+export type ScheduleActionResult =
+  | { ok: true; message: string; id?: string }
+  | { ok: false; message: string; errors?: Record<string, string> };
 
 const DENIED: ScheduleActionResult = { ok: false, message: "You don't have permission to change this activity." };
 
@@ -44,17 +46,22 @@ export async function saveMeetingAction(
     if (!data?.length) return DENIED;
   } else {
     const nextOrder = record.meetings.reduce((max, m) => Math.max(max, m.sort_order), 0) + 1;
-    const { error } = await supabase.from("recurring_meetings").insert({
-      ...parsed.data,
-      school_id: ctx.school.id,
-      activity_id: activityId,
-      profile_id: record.profile.id,
-      sort_order: nextOrder,
-    });
+    const { data, error } = await supabase
+      .from("recurring_meetings")
+      .insert({
+        ...parsed.data,
+        school_id: ctx.school.id,
+        activity_id: activityId,
+        profile_id: record.profile.id,
+        sort_order: nextOrder,
+      })
+      .select("id")
+      .single();
     if (error) return { ok: false, message: describeDatabaseError(error) };
+    meetingId = data.id;
   }
   revalidate(schoolSlug, record.activity.slug);
-  return { ok: true, message: meetingId ? "Meeting time updated." : "Meeting time added." };
+  return { ok: true, message: "Meeting time saved.", id: meetingId };
 }
 
 export async function deleteMeetingAction(schoolSlug: string, activityId: string, meetingId: string): Promise<ScheduleActionResult> {
@@ -100,16 +107,21 @@ export async function saveEventAction(
     if (error) return { ok: false, message: describeDatabaseError(error) };
     if (!data?.length) return DENIED;
   } else {
-    const { error } = await supabase.from("activity_events").insert({
-      ...parsed.data,
-      school_id: ctx.school.id,
-      activity_id: activityId,
-      profile_id: record.profile.id,
-    });
+    const { data, error } = await supabase
+      .from("activity_events")
+      .insert({
+        ...parsed.data,
+        school_id: ctx.school.id,
+        activity_id: activityId,
+        profile_id: record.profile.id,
+      })
+      .select("id")
+      .single();
     if (error) return { ok: false, message: describeDatabaseError(error) };
+    eventId = data.id;
   }
   revalidate(schoolSlug, record.activity.slug);
-  return { ok: true, message: eventId ? "Event updated." : "Event added." };
+  return { ok: true, message: "Event saved.", id: eventId };
 }
 
 export async function deleteEventAction(schoolSlug: string, activityId: string, eventId: string): Promise<ScheduleActionResult> {

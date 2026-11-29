@@ -68,10 +68,7 @@ select throws_ok(
   '23514', null, 'an event cannot end before it starts');
 
 -- ---------------------------------------------------------------- publish requirement: schedule
-update public.activity_profiles set
-  description = 'Track and field.', what_students_do = 'Train and compete.', experience_level = 'NONE',
-  join_steps = 'Come to the first practice.', contact_email = 'coach@naperville203.org', has_fees = 'NO',
-  join_after_start = 'YES'
+update public.activity_profiles set summary = 'Sprints, distance, jumps, and throws.'
 where id = '00000000-0000-4000-d000-000000000004';
 select throws_like(
   $$ update public.activity_profiles set status = 'SUBMITTED' where id = '00000000-0000-4000-d000-000000000004' $$,

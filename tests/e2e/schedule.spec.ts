@@ -8,48 +8,52 @@ const TAG = Date.now().toString(36);
 const MEETING = `Saturday build ${TAG}`;
 const EVENT = `Fall invitational ${TAG}`;
 
-test("staff manages multiple weekly schedule rows with validation", async ({ page }) => {
+test("staff manages multiple weekly schedule rows, saved automatically", async ({ page }) => {
   await signIn(page, ACCOUNTS.sponsor);
-  await page.goto(`${SCIOLY_EDIT}?step=5`);
+  await page.goto(`${SCIOLY_EDIT}?step=3`);
   const meetings = page.getByRole("list", { name: "Meeting times" });
   await expect(meetings.getByText("Team practice", { exact: true }).first()).toBeVisible();
   await expect(meetings.getByText("Build sessions", { exact: true }).first()).toBeVisible();
 
   await page.getByRole("button", { name: "+ Add a meeting time" }).click();
   const form = page.getByRole("form", { name: "Add a meeting time" });
+  const status = form.getByTestId("row-save-status");
   await form.getByLabel("Name (optional)").fill(MEETING);
-  await form.getByRole("button", { name: "Add meeting time" }).click();
-  await expect(form.getByText("Choose at least one day.")).toBeVisible();
-  await expect(form.getByText("Enter a start time.")).toBeVisible();
+  await expect(status).toContainText("Not saved yet");
+
+  // Pressing Done on an incomplete row shows what is missing.
+  await form.getByRole("button", { name: "Done" }).click();
+  await expect(form.getByText("Choose at least one day.", { exact: true })).toBeVisible();
+  await expect(form.getByText("Enter a start time.", { exact: true })).toBeVisible();
   await expect(form.getByLabel("Name (optional)")).toHaveValue(MEETING);
 
   await form.getByRole("group", { name: "Days" }).getByLabel("Sat").check();
   await form.getByLabel("Start time").fill("12:00");
   await form.getByLabel("End time").fill("09:00");
-  await form.getByRole("button", { name: "Add meeting time" }).click();
-  await expect(form.getByText("End time must be after the start time.")).toBeVisible();
+  await expect(status).toContainText("End time must be after the start time.");
 
   await form.getByLabel("Start time").fill("09:00");
   await form.getByLabel("End time").fill("12:00");
   await form.getByLabel("Season (optional)").selectOption("SPRING");
-  await form.getByRole("button", { name: "Add meeting time" }).click();
-  await expect(page.getByText("Meeting time added.")).toBeVisible();
+  await expect(status).toHaveText("Saved");
+  await form.getByRole("button", { name: "Done" }).click();
   await expect(meetings.getByText(MEETING, { exact: true }).first()).toBeVisible();
   await expect(meetings.getByText("Saturdays · 9:00 AM–12:00 PM")).toBeVisible();
 
-  // Edit it.
+  // Edits save themselves too.
   const row = meetings.getByRole("listitem").filter({ hasText: MEETING });
   await row.getByRole("button", { name: /Edit/ }).click();
-  await page.getByRole("form", { name: "Edit meeting time" }).getByLabel("End time").fill("13:00");
-  await page.getByRole("form", { name: "Edit meeting time" }).getByRole("button", { name: "Save meeting time" }).click();
-  await expect(page.getByText("Meeting time updated.")).toBeVisible();
+  const edit = page.getByRole("form", { name: "Edit meeting time" });
+  await edit.getByLabel("End time").fill("13:00");
+  await expect(edit.getByTestId("row-save-status")).toHaveText("Saved");
+  await edit.getByRole("button", { name: "Done" }).click();
   await expect(meetings.getByText("Saturdays · 9:00 AM–1:00 PM")).toBeVisible();
 });
 
-test("staff adds, edits and removes events", async ({ page }) => {
+test("staff adds, edits and removes events, saved automatically", async ({ page }) => {
   await signIn(page, ACCOUNTS.sponsor);
-  await page.goto(`${SCIOLY_EDIT}?step=6`);
-  await page.getByRole("button", { name: "+ Add an event or deadline" }).click();
+  await page.goto(`${SCIOLY_EDIT}?step=4`);
+  await page.getByRole("button", { name: "+ Add an event" }).click();
   const form = page.getByRole("form", { name: "Add an event" });
   await form.getByLabel("Event title").fill(EVENT);
   await form.getByLabel("Type").selectOption("COMPETITION");
@@ -57,8 +61,8 @@ test("staff adds, edits and removes events", async ({ page }) => {
   await form.getByLabel("Start time").fill("08:00");
   await form.getByLabel("End time (optional)").fill("16:00");
   await form.getByLabel("Location").fill("Neuqua Valley HS");
-  await form.getByRole("button", { name: "Add event" }).click();
-  await expect(page.getByText("Event added.")).toBeVisible();
+  await expect(form.getByTestId("row-save-status")).toHaveText("Saved");
+  await form.getByRole("button", { name: "Done" }).click();
   const upcoming = page.getByRole("list", { name: "Upcoming events" });
   await expect(upcoming.getByText(EVENT, { exact: true }).first()).toBeVisible();
   await expect(upcoming.getByText("Sat, Jan 16, 2027 · 8:00 AM–4:00 PM")).toBeVisible();
@@ -68,8 +72,8 @@ test("staff adds, edits and removes events", async ({ page }) => {
   const edit = page.getByRole("form", { name: "Edit event" });
   await expect(edit.getByLabel("Start time")).toHaveValue("08:00");
   await edit.getByRole("group", { name: "Status" }).getByLabel("Tentative").check();
-  await edit.getByRole("button", { name: "Save event" }).click();
-  await expect(page.getByText("Event updated.")).toBeVisible();
+  await expect(edit.getByTestId("row-save-status")).toHaveText("Saved");
+  await edit.getByRole("button", { name: "Done" }).click();
   await expect(upcoming.getByRole("listitem").filter({ hasText: EVENT })).toContainText("Tentative");
 });
 
@@ -81,7 +85,7 @@ test("students see the schedule, events, and when they can join", async ({ page 
   await expect(schedule.getByText(MEETING)).toBeVisible();
   await expect(schedule.getByText("Times are approximate")).toBeVisible();
 
-  const events = page.getByRole("region", { name: "Events and deadlines" });
+  const events = page.getByRole("region", { name: "Events" });
   await expect(events.getByText(EVENT)).toBeVisible();
   await expect(events.getByRole("listitem").filter({ hasText: EVENT })).toContainText("Tentative");
 
@@ -96,11 +100,11 @@ test("students see the schedule, events, and when they can join", async ({ page 
 test("staff removes the test event and meeting", async ({ page }) => {
   page.on("dialog", (dialog) => void dialog.accept());
   await signIn(page, ACCOUNTS.sponsor);
-  await page.goto(`${SCIOLY_EDIT}?step=6`);
+  await page.goto(`${SCIOLY_EDIT}?step=4`);
   await page.getByRole("list", { name: "Upcoming events" }).getByRole("listitem").filter({ hasText: EVENT }).getByRole("button", { name: /Remove/ }).click();
   await expect(page.getByText("Event removed.")).toBeVisible();
 
-  await page.goto(`${SCIOLY_EDIT}?step=5`);
+  await page.goto(`${SCIOLY_EDIT}?step=3`);
   await page.getByRole("list", { name: "Meeting times" }).getByRole("listitem").filter({ hasText: MEETING }).getByRole("button", { name: /Remove/ }).click();
   await expect(page.getByText("Meeting time removed.")).toBeVisible();
 });

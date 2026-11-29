@@ -27,7 +27,7 @@ export default async function PreviewPage({ params }: PageProps<"/s/[schoolSlug]
           <Link href={`${base}/edit?step=1`} className={buttonClass("secondary", "sm")}>
             Edit
           </Link>
-          <Link href={`${base}/edit?step=9`} className={buttonClass("primary", "sm")}>
+          <Link href={`${base}/edit?step=7`} className={buttonClass("primary", "sm")}>
             Review and publish
           </Link>
         </div>

@@ -27,7 +27,7 @@ export default async function HomePage() {
       {!user ? (
         <div>
           <Link href="/login" className={buttonClass("primary")}>
-            Sign in with your school account
+            Sign in
           </Link>
         </div>
       ) : memberships.length === 0 ? (

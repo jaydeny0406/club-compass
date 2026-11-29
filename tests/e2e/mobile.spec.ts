@@ -17,9 +17,9 @@ test("students can browse and read an activity on a phone", async ({ page }) => 
 
 test("staff can use the questionnaire on a phone", async ({ page }) => {
   await signIn(page, ACCOUNTS.sponsor);
-  for (const step of [1, 3, 5, 6, 9]) {
+  for (const step of [1, 2, 3, 4, 5, 6, 7]) {
     await page.goto(`/s/nnhs/staff/activities/00000000-0000-4000-c000-000000000001/edit?step=${step}`);
-    await expect(page.getByText(`Step ${step} of 9`)).toBeVisible();
+    await expect(page.getByText(`Step ${step} of 7`)).toBeVisible();
     await expectNoHorizontalScroll(page);
   }
 });

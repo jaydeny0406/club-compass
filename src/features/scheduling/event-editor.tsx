@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useCallback, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CONNECTION_ERROR } from "@/lib/activities/errors";
 import clsx from "clsx";
@@ -16,18 +16,23 @@ import {
   upcomingEvents,
   type ActivityEvent,
 } from "@/lib/activities/schedule";
+import { eventSchema, issuesToErrors } from "@/lib/validation/schedule";
 import { deleteEventAction, saveEventAction } from "./actions";
+import { rowStatusText, useRowAutosave } from "./use-row-autosave";
 
 type Props = { schoolSlug: string; activityId: string; events: ActivityEvent[]; timeZone: string; today: string };
 
 export function EventEditor({ schoolSlug, activityId, events, timeZone, today }: Props) {
   const router = useRouter();
   const [editing, setEditing] = useState<string | "new" | null>(null);
+  // Id given to the "new" event once it auto-saves, so it isn't also listed while still open.
+  const [newRowId, setNewRowId] = useState<string | null>(null);
   const [flash, setFlash] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const upcoming = upcomingEvents(events, timeZone, today);
-  const past = events.filter((e) => !upcoming.includes(e));
+  const shown = editing === "new" ? events.filter((e) => e.id !== newRowId) : events;
+  const upcoming = upcomingEvents(shown, timeZone, today);
+  const past = shown.filter((e) => !upcoming.includes(e));
 
   function remove(id: string) {
     if (!window.confirm("Remove this event?")) return;
@@ -38,9 +43,9 @@ export function EventEditor({ schoolSlug, activityId, events, timeZone, today }:
     });
   }
 
-  const done = (message: string) => {
+  const done = () => {
     setEditing(null);
-    setFlash({ ok: true, message });
+    setNewRowId(null);
     router.refresh();
   };
 
@@ -49,7 +54,7 @@ export function EventEditor({ schoolSlug, activityId, events, timeZone, today }:
       {list.map((e) => (
         <li key={e.id} className={clsx(cardClass, "p-4", e.event_status === "CANCELLED" && "opacity-70")}>
           {editing === e.id ? (
-            <EventForm key={e.id} {...{ schoolSlug, activityId, timeZone, today }} event={e} onDone={done} onCancel={() => setEditing(null)} />
+            <EventForm key={e.id} {...{ schoolSlug, activityId, timeZone, today }} event={e} onDone={done} />
           ) : (
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-0.5">
@@ -97,11 +102,11 @@ export function EventEditor({ schoolSlug, activityId, events, timeZone, today }:
 
       {editing === "new" ? (
         <div className={`${cardClass} p-4`}>
-          <EventForm {...{ schoolSlug, activityId, timeZone, today }} event={null} onDone={done} onCancel={() => setEditing(null)} />
+          <EventForm {...{ schoolSlug, activityId, timeZone, today }} event={null} onSaved={setNewRowId} onDone={done} />
         </div>
       ) : (
         <button type="button" className={buttonClass("secondary")} onClick={() => { setFlash(null); setEditing("new"); }}>
-          + Add an event or deadline
+          + Add an event
         </button>
       )}
 
@@ -121,53 +126,73 @@ function EventForm({
   timeZone,
   today,
   event,
+  onSaved,
   onDone,
-  onCancel,
 }: {
   schoolSlug: string;
   activityId: string;
   timeZone: string;
   today: string;
   event: ActivityEvent | null;
-  onDone: (message: string) => void;
-  onCancel: () => void;
+  onSaved?: (id: string) => void;
+  onDone: () => void;
 }) {
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [allDay, setAllDay] = useState(event?.all_day ?? false);
-  const [pending, startTransition] = useTransition();
   const idPrefix = event ? `e-${event.id.slice(0, 8)}` : "e-new";
 
   const start = event ? utcToZoned(event.starts_at, timeZone) : null;
   const end = event?.ends_at ? utcToZoned(event.ends_at, timeZone) : null;
   const endDate = event?.all_day && end ? addDays(end.date, -1) : end?.date;
 
-  function submit(formData: FormData) {
+  const read = useCallback(() => {
+    if (!formRef.current) return {};
+    const formData = new FormData(formRef.current);
     const values = formDataToObject(formData);
     values.all_day = formData.get("all_day") === "on";
     values.show_on_calendar = formData.get("show_on_calendar") === "on";
-    startTransition(async () => {
-      const res = await saveEventAction(schoolSlug, activityId, event?.id ?? null, values).catch(() => ({ ok: false as const, message: CONNECTION_ERROR }));
-      if (res.ok) onDone(res.message);
-      else {
-        setErrors("errors" in res && res.errors ? res.errors : {});
-        setMessage(res.message);
-      }
-    });
+    return values;
+  }, []);
+  const validate = useCallback(
+    (values: Record<string, unknown>) => {
+      const result = eventSchema(timeZone).safeParse(values);
+      return result.success ? {} : issuesToErrors(result.error.issues);
+    },
+    [timeZone],
+  );
+  const save = useCallback(
+    async (id: string | null, values: Record<string, unknown>) => {
+      const res = await saveEventAction(schoolSlug, activityId, id, values);
+      if (res.ok && res.id) onSaved?.(res.id);
+      return res;
+    },
+    [activityId, onSaved, schoolSlug],
+  );
+  const { id, status, errors, schedule, finish } = useRowAutosave({ initialId: event?.id ?? null, read, validate, save });
+  const statusText = rowStatusText(status);
+
+  async function finishEditing() {
+    if (await finish()) onDone();
   }
 
   return (
     <form
+      ref={formRef}
+      onChange={schedule}
       onSubmit={(e) => {
         e.preventDefault();
-        submit(new FormData(e.currentTarget));
+        void finishEditing();
       }}
       noValidate
       className="space-y-4"
       aria-label={event ? "Edit event" : "Add an event"}
     >
-      <h3 className="font-semibold">{event ? "Edit event" : "Add an event or deadline"}</h3>
-      {message ? <Notice tone="danger">{message}</Notice> : null}
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-semibold">{event ? "Edit event" : "Add an event"}</h3>
+        <p role="status" aria-live="polite" className={clsx("text-sm font-medium", statusText.tone)} data-testid="row-save-status">
+          {statusText.text}
+        </p>
+      </div>
       <TextField idPrefix={idPrefix} name="title" label="Event title" defaultValue={event?.title} maxLength={120} error={errors.title} />
       <SelectField idPrefix={idPrefix} name="event_type" label="Type" placeholder="Choose…" options={EVENT_TYPE_OPTIONS} defaultValue={event?.event_type} error={errors.event_type} />
       <div className="grid gap-4 sm:grid-cols-2">
@@ -195,12 +220,14 @@ function EventForm({
         <span className="font-medium">Show on student calendars</span>
       </label>
       <div className="flex flex-wrap gap-3">
-        <button type="submit" disabled={pending} className={buttonClass("primary")}>
-          {pending ? "Saving…" : event ? "Save event" : "Add event"}
+        <button type="submit" className={buttonClass("primary")}>
+          Done
         </button>
-        <button type="button" className={buttonClass("ghost")} onClick={onCancel}>
-          Cancel
-        </button>
+        {!id ? (
+          <button type="button" className={buttonClass("ghost")} onClick={onDone}>
+            Discard
+          </button>
+        ) : null}
       </div>
     </form>
   );

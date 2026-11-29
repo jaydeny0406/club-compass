@@ -1,20 +1,23 @@
 import "server-only";
 import { notFound } from "next/navigation";
 import { requireArea } from "@/lib/auth/session";
-import { computeCompleteness, type ExtraCheck } from "@/lib/activities/completeness";
-import { STEPS, type StepDef } from "@/lib/activities/questionnaire";
+import { computeCompleteness, type ExtraAnswer } from "@/lib/activities/completeness";
+import { MEETING_SCHEDULE_LABEL, STEPS, type StepDef } from "@/lib/activities/questionnaire";
 import { toFormValues, type ActivityRecord } from "@/lib/activities/records";
 import { loadEditableRecord, loadTaxonomy, type Taxonomy } from "./queries";
 
-/** Publish requirements that are not single questionnaire fields (mirrors the database). */
-export function extraChecks(record: ActivityRecord): ExtraCheck[] {
+/**
+ * Answers that are rows rather than form fields. A schedule (a meeting time or schedule notes) is
+ * required to publish, mirroring private.profile_missing_fields(); events are optional.
+ */
+export function extraAnswers(record: ActivityRecord): ExtraAnswer[] {
   return [
     {
-      key: "meeting_schedule",
-      label: "Meeting schedule (add a meeting time, or explain the schedule in the notes)",
-      step: 5,
-      done: record.meetings.length > 0 || Boolean(record.profile.schedule_notes?.trim()),
+      step: 3,
+      answered: record.meetings.length > 0 || Boolean(record.profile.schedule_notes?.trim()),
+      required: { key: "meeting_schedule", label: MEETING_SCHEDULE_LABEL },
     },
+    { step: 4, answered: record.events.length > 0 },
   ];
 }
 
@@ -39,6 +42,6 @@ export async function loadEditor(schoolSlug: string, activityId: string) {
   if (!record) notFound();
   const taxonomy = await loadTaxonomy(ctx.school.id);
   const values = toFormValues(record);
-  const completeness = computeCompleteness(values, extraChecks(record));
+  const completeness = computeCompleteness(values, extraAnswers(record));
   return { ctx, record, taxonomy, values, completeness, steps: STEPS };
 }

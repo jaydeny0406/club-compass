@@ -17,15 +17,15 @@ export function StepNav({
     <nav aria-label="Questionnaire steps" className="space-y-3">
       <div>
         <div className="flex items-center justify-between text-sm">
-          <span className="font-semibold">Profile {completeness.percent}% complete</span>
+          <span className="font-semibold">{completeness.percent}% of questions answered</span>
           <span className="text-ink-muted">
-            {completeness.requiredDone} of {completeness.requiredTotal} required
+            {completeness.missing.length === 0 ? "Ready to publish" : `${completeness.missing.length} required left`}
           </span>
         </div>
         <div
           className="mt-1 h-2 overflow-hidden rounded-full bg-line"
           role="progressbar"
-          aria-label="Required answers completed"
+          aria-label="Questions answered"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={completeness.percent}
@@ -37,8 +37,8 @@ export function StepNav({
         {STEPS.map((step) => {
           const state = completeness.steps[step.number];
           const active = step.number === current;
-          const icon = state === "complete" ? "✓" : state === "incomplete" ? "!" : "·";
-          const stateText = state === "complete" ? "complete" : state === "incomplete" ? "needs answers" : "optional";
+          const icon = state === "answered" ? "✓" : state === "missing-required" ? "!" : "·";
+          const stateText = state === "answered" ? "started" : state === "missing-required" ? "required answer missing" : "not started";
           return (
             <li key={step.number} className="shrink-0">
               <Link
@@ -55,9 +55,9 @@ export function StepNav({
                     "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold",
                     active
                       ? "bg-white text-brand"
-                      : state === "complete"
+                      : state === "answered"
                         ? "bg-success-soft text-success"
-                        : state === "incomplete"
+                        : state === "missing-required"
                           ? "bg-warning-soft text-warning"
                           : "bg-line text-ink-muted",
                   )}
