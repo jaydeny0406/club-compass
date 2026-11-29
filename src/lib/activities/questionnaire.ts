@@ -114,6 +114,11 @@ export const STEPS: StepDef[] = [
     fields: [
       { name: "join_type", label: "How do students join?", kind: "radio", target: "profile", required: true, options: JOIN_TYPE_OPTIONS },
       { name: "join_type_other", label: "Describe how students join", kind: "text", target: "profile", maxLength: 200, showWhen: { field: "join_type", in: ["OTHER"] } },
+      { name: "join_any_time", label: "Can new students join at any time during the year?", kind: "radio", target: "profile", options: ANSWER_OPTIONS.filter((o) => o.value !== "NOT_APPLICABLE") },
+      { name: "join_after_start", label: "Can students join after the school year begins (for example, in October)?", kind: "radio", target: "profile", required: true, options: ANSWER_OPTIONS.filter((o) => o.value !== "NOT_APPLICABLE") },
+      { name: "join_window_start", label: "Sign-up window opens (optional)", help: "If students can only join during certain dates.", kind: "date", target: "profile" },
+      { name: "join_window_end", label: "Sign-up window closes (optional)", kind: "date", target: "profile" },
+      { name: "join_window_note", label: "Anything else about when to join?", help: "Tryout, audition and application dates go in step 6 so they appear on calendars.", kind: "textarea", target: "profile", maxLength: 1000 },
       { name: "grade_levels", label: "Which grades can join?", help: "Leave all unchecked if every grade can join.", kind: "checkboxes", target: "profile", options: GRADE_OPTIONS, integerValues: true },
       { name: "experience_level", label: "Experience needed", kind: "radio", target: "profile", required: true, options: EXPERIENCE_OPTIONS },
       { name: "experience_notes", label: "Anything else about experience?", help: "What is required or recommended.", kind: "textarea", target: "profile", maxLength: 2000 },
@@ -152,7 +157,9 @@ export const STEPS: StepDef[] = [
     title: "Meeting schedule",
     intro: "Regular meetings or practices, entered as days and times so students can plan around them.",
     kind: "schedule",
-    fields: [],
+    fields: [
+      { name: "schedule_notes", label: "Anything else about the schedule?", help: "For example: \"Practices move to 6 AM during swim season.\" If there is no regular schedule, explain it here.", kind: "textarea", target: "profile", maxLength: 2000 },
+    ],
   },
   {
     number: 6,

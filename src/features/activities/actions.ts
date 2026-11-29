@@ -68,7 +68,7 @@ export async function saveActivityStepAction(
 ): Promise<ActionResult> {
   const ctx = await requireArea(schoolSlug, "staff");
   const step = getStep(stepNumber);
-  if (!step || step.kind !== "form") return { ok: false, message: "That step can't be saved here." };
+  if (!step || step.fields.length === 0) return { ok: false, message: "That step can't be saved here." };
 
   const record = await loadEditableRecord(ctx, activityId);
   if (!record) return { ok: false, message: "You don't have access to this activity." };

@@ -17,7 +17,7 @@ export default defineConfig({
     ...(channel === "chromium" ? {} : { channel }),
   },
   projects: [
-    { name: "chromebook", use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 768 } } },
+    { name: "chromebook", use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 768 } }, testIgnore: /mobile\.spec\.ts/ },
     { name: "phone", use: { ...devices["Pixel 7"] }, testMatch: /mobile\.spec\.ts/ },
   ],
   webServer: process.env.E2E_BASE_URL

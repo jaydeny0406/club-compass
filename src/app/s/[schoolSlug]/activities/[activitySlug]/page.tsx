@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { requireArea } from "@/lib/auth/session";
 import { loadPublishedActivity } from "@/features/activities/queries";
 import { ActivityProfileView } from "@/components/activity/profile-view";
+import { scheduleSections } from "@/components/activity/schedule-view";
+import { todayInZone } from "@/lib/dates/zoned";
 import { formatDate } from "@/lib/activities/format";
 
 export async function generateMetadata({ params }: PageProps<"/s/[schoolSlug]/activities/[activitySlug]">): Promise<Metadata> {
@@ -22,7 +24,7 @@ export default async function ActivityPage({ params }: PageProps<"/s/[schoolSlug
       <Link href={`/s/${schoolSlug}/explore`} className="text-sm font-semibold text-brand">
         ← All activities
       </Link>
-      <ActivityProfileView record={record} />
+      <ActivityProfileView record={record} {...scheduleSections(record, ctx.school.timezone, todayInZone(ctx.school.timezone))} />
       <p className="text-sm text-ink-muted">
         Information provided by the activity&apos;s staff. Last updated {formatDate(record.profile.updated_at, ctx.school.timezone)}.
       </p>

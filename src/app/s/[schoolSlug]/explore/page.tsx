@@ -7,6 +7,9 @@ import { isBeginnerFriendly } from "@/lib/activities/catalog";
 import { primaryCategory } from "@/lib/activities/records";
 import { CategoryChip, Pill } from "@/components/activity/badges";
 import { cardClass } from "@/components/ui/styles";
+import { JoinPill } from "@/components/activity/schedule-view";
+import { summarizeMeetings } from "@/lib/activities/schedule";
+import { todayInZone } from "@/lib/dates/zoned";
 
 export const metadata: Metadata = { title: "Explore activities" };
 
@@ -14,6 +17,7 @@ export default async function ExplorePage({ params }: PageProps<"/s/[schoolSlug]
   const { schoolSlug } = await params;
   const { school } = await requireArea(schoolSlug, "student");
   const activities = await listPublishedActivities(school.id);
+  const today = todayInZone(school.timezone);
 
   return (
     <div className="space-y-6">
@@ -43,9 +47,19 @@ export default async function ExplorePage({ params }: PageProps<"/s/[schoolSlug]
                   </Link>
                 </h2>
                 <p className="text-sm">{profile.summary}</p>
-                <p className="mt-auto text-sm text-ink-muted">
-                  {formatWeeklyHours(profile.weekly_hours_min, profile.weekly_hours_typical, profile.weekly_hours_max)}
-                </p>
+                <dl className="mt-auto space-y-1 text-sm">
+                  <div className="flex gap-1">
+                    <dt className="text-ink-muted">Time:</dt>
+                    <dd>{formatWeeklyHours(profile.weekly_hours_min, profile.weekly_hours_typical, profile.weekly_hours_max)}</dd>
+                  </div>
+                  <div className="flex gap-1">
+                    <dt className="text-ink-muted">Meets:</dt>
+                    <dd>{summarizeMeetings(record.meetings) ?? (profile.schedule_notes ? "See schedule notes" : "Not provided")}</dd>
+                  </div>
+                </dl>
+                <div>
+                  <JoinPill record={record} timeZone={school.timezone} today={today} />
+                </div>
               </li>
             );
           })}

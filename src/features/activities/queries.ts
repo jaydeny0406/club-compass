@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ActivityRecord, CategoryRef, ProfileRow } from "@/lib/activities/records";
+import type { ActivityEvent, Meeting } from "@/lib/activities/schedule";
 import type { ProfileStatus } from "@/lib/activities/catalog";
 
 export type Taxonomy = {
@@ -39,7 +40,7 @@ const ACTIVITY_SELECT = `
   id, school_id, slug, name, short_name, activity_type_id, tags, is_retired, updated_at,
   activity_type:activity_types!inner(name),
   activity_categories(is_primary, category:categories!inner(id, name, code, color_key)),
-  activity_profiles!inner(*)
+  activity_profiles!inner(*, recurring_meetings(*), activity_events(*))
 ` as const;
 
 type ActivityRow = {
@@ -54,12 +55,13 @@ type ActivityRow = {
   updated_at: string;
   activity_type: { name: string };
   activity_categories: { is_primary: boolean; category: { id: string; name: string; code: string; color_key: string } }[];
-  activity_profiles: ProfileRow[];
+  activity_profiles: (ProfileRow & { recurring_meetings: Meeting[]; activity_events: ActivityEvent[] })[];
 };
 
 function toRecord(row: ActivityRow, year: NonNullable<Awaited<ReturnType<typeof loadCurrentYear>>>): ActivityRecord | null {
-  const profile = row.activity_profiles[0];
-  if (!profile) return null;
+  const withChildren = row.activity_profiles[0];
+  if (!withChildren) return null;
+  const { recurring_meetings, activity_events, ...profile } = withChildren;
   const categories: CategoryRef[] = row.activity_categories.map((ac) => ({
     id: ac.category.id,
     name: ac.category.name,
@@ -82,6 +84,8 @@ function toRecord(row: ActivityRow, year: NonNullable<Awaited<ReturnType<typeof 
     },
     categories,
     profile,
+    meetings: [...recurring_meetings].sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at)),
+    events: [...activity_events].sort((a, b) => a.starts_at.localeCompare(b.starts_at)),
     year,
   };
 }

@@ -24,7 +24,7 @@ describe("questionnaire definition", () => {
     const required = ALL_FIELDS.filter((f) => f.required && f.target !== "activity").map((f) => f.missingKey ?? f.name).sort();
     expect(required).toEqual(
       [
-        "primary_category", "summary", "description", "what_students_do", "nature", "join_type",
+        "primary_category", "summary", "description", "what_students_do", "nature", "join_type", "join_after_start",
         "experience_level", "join_steps", "weekly_hours_typical", "seasons", "sponsor_names",
         "contact_email", "has_fees",
       ].sort(),
@@ -121,6 +121,8 @@ function record(overrides: Partial<ActivityRecord["profile"]> = {}): ActivityRec
     activity: { id: "a", schoolId: "s", slug: "chess", name: "Chess", shortName: null, activityTypeId: TYPE_ID, typeName: "Club", tags: ["chess"], isRetired: false, updatedAt: "2026-11-01T00:00:00Z" },
     categories: [{ id: CAT_A, name: "Recreation", code: "RECREATION", colorKey: "recreation", isPrimary: true }],
     profile: { ...profile, status: "DRAFT", ...overrides } as ActivityRecord["profile"],
+    meetings: [],
+    events: [],
     year: { id: "y", label: "2026-2027", startDate: "2026-08-12", endDate: "2027-05-28" },
   };
 }
@@ -128,12 +130,12 @@ function record(overrides: Partial<ActivityRecord["profile"]> = {}): ActivityRec
 describe("completeness", () => {
   it("counts required answers and lists what is missing by step", () => {
     const c = computeCompleteness(toFormValues(record({ summary: "Fun" })));
-    expect(c.requiredTotal).toBe(15);
+    expect(c.requiredTotal).toBe(16);
     expect(c.requiredDone).toBe(4); // name, type, main category, summary
     expect(c.missing.find((m) => m.key === "description")?.step).toBe(2);
     expect(c.steps[1]).toBe("complete");
     expect(c.steps[2]).toBe("incomplete");
-    expect(c.steps[5]).toBe("optional");
+    expect(c.steps[5]).toBe("optional"); // the schedule requirement is added as an extra check
   });
 
   it("reaches 100% when every required answer exists", () => {
@@ -141,7 +143,7 @@ describe("completeness", () => {
       toFormValues(
         record({
           summary: "s", description: "d", what_students_do: "w", nature: "MIXED", join_type: "OPEN",
-          experience_level: "NONE", join_steps: "j", weekly_hours_typical: 2, seasons: ["FALL"],
+          experience_level: "NONE", join_after_start: "YES", join_steps: "j", weekly_hours_typical: 2, seasons: ["FALL"],
           sponsor_names: "Ms. P", contact_email: "p@school.org", has_fees: "NO",
         }),
       ),

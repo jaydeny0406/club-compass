@@ -1,0 +1,132 @@
+import { addDays, isValidDateString, todayInZone, utcToZoned, zonedDateTimeToUtc } from "@/lib/dates/zoned";
+import { describeMeeting, formatEventWhen, formatTimeRange, formatWeekdays, summarizeMeetings } from "@/lib/activities/schedule";
+import { canJoinInOctober, computeJoinStatus, octoberRange, type JoinInput } from "@/lib/activities/join-status";
+
+describe("school timezone conversion", () => {
+  it("converts Chicago wall-clock time to UTC across daylight saving", () => {
+    expect(zonedDateTimeToUtc("2026-09-15", "15:30", "America/Chicago").toISOString()).toBe("2026-09-15T20:30:00.000Z"); // CDT
+    expect(zonedDateTimeToUtc("2027-02-20", "07:00", "America/Chicago").toISOString()).toBe("2027-02-20T13:00:00.000Z"); // CST
+  });
+  it("works for other zones without code changes", () => {
+    expect(zonedDateTimeToUtc("2026-12-01", "09:00", "America/Denver").toISOString()).toBe("2026-12-01T16:00:00.000Z");
+    expect(zonedDateTimeToUtc("2026-12-01", "09:00", "Asia/Kolkata").toISOString()).toBe("2026-12-01T03:30:00.000Z");
+  });
+  it("round-trips and handles the fall-back day", () => {
+    const utc = zonedDateTimeToUtc("2026-11-01", "18:00", "America/Chicago");
+    expect(utcToZoned(utc, "America/Chicago")).toEqual({ date: "2026-11-01", time: "18:00" });
+  });
+  it("finds today in the school's zone, not the server's", () => {
+    const lateNightUtc = new Date("2026-10-01T03:00:00Z"); // still Sep 30 in Chicago
+    expect(todayInZone("America/Chicago", lateNightUtc)).toBe("2026-09-30");
+    expect(todayInZone("UTC", lateNightUtc)).toBe("2026-10-01");
+  });
+  it("validates and shifts plain dates", () => {
+    expect(isValidDateString("2027-02-29")).toBe(false);
+    expect(isValidDateString("2028-02-29")).toBe(true);
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+  });
+});
+
+describe("schedule wording", () => {
+  it("formats times and days", () => {
+    expect(formatTimeRange("15:30:00", "17:00:00")).toBe("3:30–5:00 PM");
+    expect(formatTimeRange("11:30", "13:00")).toBe("11:30 AM–1:00 PM");
+    expect(formatWeekdays([2])).toBe("Tuesdays");
+    expect(formatWeekdays([5, 1, 3])).toBe("Mon, Wed, Fri");
+    expect(formatWeekdays([1, 2, 3, 4, 5])).toBe("Weekdays (Mon–Fri)");
+  });
+  it("describes a seasonal, approximate meeting", () => {
+    const d = describeMeeting({
+      title: "Build sessions", recurrence_type: "WEEKLY", weekdays: [4], start_time: "15:30:00", end_time: "17:30:00",
+      start_date: "2027-01-07", end_date: "2027-04-22", season: "WINTER", location: "Lab", attendance_requirement: "OPTIONAL",
+      schedule_precision: "APPROXIMATE", notes: null,
+    });
+    expect(d.when).toBe("Thursdays · 3:30–5:30 PM");
+    expect(d.dates).toBe("Winter · Jan 7 – Apr 22, 2027");
+    expect(d.attendance).toBe("Optional");
+    expect(d.precisionNote).toBe("Times are approximate");
+  });
+  it("describes a varying schedule", () => {
+    const d = describeMeeting({
+      title: null, recurrence_type: "VARIES", weekdays: [], start_time: null, end_time: null, start_date: null, end_date: null,
+      season: null, location: null, attendance_requirement: "REQUIRED", schedule_precision: "EXACT", notes: "First Monday monthly",
+    });
+    expect(d.when).toBe("Schedule varies");
+    expect(d.notes).toBe("First Monday monthly");
+  });
+  it("summarizes multiple meeting rows for cards", () => {
+    expect(
+      summarizeMeetings([
+        { recurrence_type: "WEEKLY", weekdays: [3, 1], start_time: "15:30:00", end_time: "16:30:00", sort_order: 1 },
+        { recurrence_type: "WEEKLY", weekdays: [6], start_time: "09:00:00", end_time: "12:00:00", sort_order: 2 },
+        { recurrence_type: "VARIES", weekdays: [], start_time: null, end_time: null, sort_order: 3 },
+      ]),
+    ).toBe("Mon/Wed 3:30–4:30 PM; Sat 9:00 AM–12:00 PM (+1 more)");
+    expect(summarizeMeetings([])).toBeNull();
+  });
+  it("formats events in the school's timezone", () => {
+    const e = { starts_at: "2027-02-20T13:00:00Z", ends_at: "2027-02-20T23:00:00Z", all_day: false };
+    expect(formatEventWhen(e, "America/Chicago")).toBe("Sat, Feb 20, 2027 · 7:00 AM–5:00 PM");
+    const allDay = { starts_at: "2027-04-24T05:00:00Z", ends_at: "2027-04-26T05:00:00Z", all_day: true };
+    expect(formatEventWhen(allDay, "America/Chicago")).toBe("Sat, Apr 24, 2027 – Sun, Apr 25, 2027 (all day)");
+  });
+});
+
+const YEAR = { yearStart: "2026-08-12", yearEnd: "2027-05-28" };
+const base = (over: Partial<JoinInput> = {}): JoinInput => ({
+  joinType: "OPEN", joinAnyTime: null, joinAfterStart: null, windowStart: null, windowEnd: null, deadlines: [], ...YEAR, ...over,
+});
+
+describe("can I join now?", () => {
+  it("rolling join is always open", () => {
+    expect(computeJoinStatus(base({ joinAnyTime: "YES" }), "2027-03-01").state).toBe("ROLLING");
+  });
+  it("uses the join window before, during and after", () => {
+    const w = base({ windowStart: "2026-08-24", windowEnd: "2026-09-18" });
+    expect(computeJoinStatus(w, "2026-08-20")).toMatchObject({ state: "UPCOMING", label: "Opens Aug 24, 2026" });
+    expect(computeJoinStatus(w, "2026-09-18")).toMatchObject({ state: "OPEN_NOW", detail: "Join by Sep 18, 2026." });
+    expect(computeJoinStatus(w, "2026-10-01").state).toBe("CLOSED");
+    expect(computeJoinStatus({ ...w, joinAfterStart: "YES" }, "2026-10-01").state).toBe("OPEN_NOW");
+  });
+  it("uses tryout and deadline events when there is no window", () => {
+    const t = base({ joinType: "TRYOUT", deadlines: [
+      { type: "TRYOUT", title: "Fall tryouts", date: "2026-11-10", status: "CONFIRMED" },
+      { type: "TRYOUT", title: "Cancelled tryout", date: "2026-10-01", status: "CANCELLED" },
+    ] });
+    expect(computeJoinStatus(t, "2026-09-01")).toMatchObject({ state: "UPCOMING", label: "Fall tryouts: Nov 10" });
+    expect(computeJoinStatus(t, "2026-12-01")).toMatchObject({ state: "CLOSED", detail: "Fall tryouts was Nov 10, 2026." });
+  });
+  it("falls back to the join-after-start answer", () => {
+    expect(computeJoinStatus(base({ joinAfterStart: "YES" }), "2027-01-10").state).toBe("OPEN_NOW");
+    expect(computeJoinStatus(base({ joinAfterStart: "NO" }), "2026-08-01").state).toBe("UPCOMING");
+    expect(computeJoinStatus(base({ joinAfterStart: "NO" }), "2026-09-01").state).toBe("CLOSED");
+    expect(computeJoinStatus(base({ joinAfterStart: "VARIES" }), "2026-09-01").state).toBe("CHECK");
+    expect(computeJoinStatus(base(), "2026-09-01").state).toBe("CHECK");
+  });
+  it("is closed after the school year ends", () => {
+    expect(computeJoinStatus(base({ joinAnyTime: "YES" }), "2027-06-15").state).toBe("CLOSED");
+  });
+});
+
+describe("can I still join in October?", () => {
+  it("finds the October inside the academic year", () => {
+    expect(octoberRange("2026-08-12", "2027-05-28")).toEqual({ start: "2026-10-01", end: "2026-10-31" });
+    expect(octoberRange("2027-01-10", "2027-12-10")).toEqual({ start: "2027-10-01", end: "2027-10-31" });
+    expect(octoberRange("2027-01-10", "2027-06-10")).toBeNull();
+  });
+  it("answers yes for rolling join and for windows that cover October", () => {
+    expect(canJoinInOctober(base({ joinAnyTime: "YES" }))?.answer).toBe("YES");
+    expect(canJoinInOctober(base({ windowStart: "2026-09-20", windowEnd: "2026-10-05" }))?.answer).toBe("YES");
+  });
+  it("answers no when the window or tryouts are over before October", () => {
+    expect(canJoinInOctober(base({ windowStart: "2026-08-24", windowEnd: "2026-09-18" }))).toEqual({ answer: "NO", text: "No. Sign-ups close Sep 18, 2026." });
+    expect(canJoinInOctober(base({ deadlines: [{ type: "TRYOUT", title: "", date: "2026-09-15", status: "CONFIRMED" }] }))?.text).toBe("No. Tryout was Sep 15, 2026.");
+  });
+  it("lets late joining override a closed window", () => {
+    expect(canJoinInOctober(base({ windowEnd: "2026-09-18", joinAfterStart: "YES" }))?.answer).toBe("YES");
+  });
+  it("answers maybe or unknown when staff say it varies or didn't answer", () => {
+    expect(canJoinInOctober(base({ joinAfterStart: "VARIES" }))?.answer).toBe("MAYBE");
+    expect(canJoinInOctober(base())?.answer).toBe("UNKNOWN");
+  });
+});

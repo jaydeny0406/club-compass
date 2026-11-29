@@ -111,3 +111,54 @@ values
    3, 6, 15, 'YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'Build season, November to February.', 6, '{FALL,WINTER}',
    'Riverbend Coach', 'coach@riverbend-hs.test', null, 'Email the coach.', 'Room B12.',
    'NO', null, null, null, null, now() - interval '20 days', now() - interval '20 days', now() - interval '25 days');
+
+-- Milestone 3: join answers, schedules, events.
+update public.activity_profiles set join_any_time = 'NO', join_after_start = 'NO',
+  join_window_start = '2026-08-24', join_window_end = '2026-09-18',
+  join_window_note = 'Interest meeting in late August; placement test in mid-September.'
+  where id = '00000000-0000-4000-d000-000000000001';
+update public.activity_profiles set join_any_time = 'YES', join_after_start = 'YES'
+  where id = '00000000-0000-4000-d000-000000000002';
+update public.activity_profiles set join_any_time = 'YES', join_after_start = 'YES'
+  where id = '00000000-0000-4000-d000-000000000003';
+update public.activity_profiles set join_any_time = 'NO', join_after_start = 'VARIES'
+  where id = '00000000-0000-4000-d000-000000000004';
+update public.activity_profiles set join_any_time = 'NO', join_after_start = 'NO',
+  join_window_start = '2026-09-01', join_window_end = '2026-09-30'
+  where id = '00000000-0000-4000-d000-000000000101';
+
+insert into public.recurring_meetings (school_id, activity_id, profile_id, title, recurrence_type, weekdays, start_time, end_time,
+  start_date, end_date, season, location, attendance_requirement, schedule_precision, notes, sort_order)
+values
+  -- Science Olympiad: regular season plus extra build sessions before state.
+  ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000001', '00000000-0000-4000-d000-000000000001',
+   'Team practice', 'WEEKLY', '{2}', '15:30', '17:00', '2026-09-08', '2027-04-24', null, 'Room 214', 'REQUIRED', 'EXACT', null, 1),
+  ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000001', '00000000-0000-4000-d000-000000000001',
+   'Build sessions', 'WEEKLY', '{4}', '15:30', '17:30', '2027-01-07', '2027-04-22', 'WINTER', 'Engineering lab', 'OPTIONAL', 'APPROXIMATE',
+   'Extra build time for device events before invitationals.', 2),
+  -- Science Bowl
+  ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000002', '00000000-0000-4000-d000-000000000002',
+   'Practice', 'WEEKLY', '{4}', '15:30', '16:30', '2026-11-05', '2027-02-25', 'WINTER', 'Room 214', 'OPTIONAL', 'EXACT', null, 1),
+  -- Key Club: first Monday monthly is irregular, so "varies".
+  ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000003', '00000000-0000-4000-d000-000000000003',
+   'General meeting', 'VARIES', '{}', null, null, null, null, null, 'Cafeteria', 'REQUIRED', 'APPROXIMATE',
+   'First Monday of each month at 3:30 PM; service projects are scheduled separately.', 1),
+  -- Riverbend Robotics
+  ('00000000-0000-4000-a000-000000000002', '00000000-0000-4000-c000-000000000101', '00000000-0000-4000-d000-000000000101',
+   'Build', 'WEEKLY', '{1,3,5}', '15:15', '17:45', '2026-09-08', '2027-02-26', null, 'Room B12', 'REQUIRED', 'EXACT', null, 1);
+
+insert into public.activity_events (school_id, activity_id, profile_id, title, event_type, starts_at, ends_at, all_day,
+  location, attendance_requirement, event_status, description, travel_note)
+values
+  ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000001', '00000000-0000-4000-d000-000000000001',
+   'Placement test', 'TRYOUT', '2026-09-15 15:30-05', '2026-09-15 17:00-05', false, 'Room 214', 'REQUIRED', 'CONFIRMED',
+   'Short multiple-choice test to help place new members into events.', null),
+  ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000001', '00000000-0000-4000-d000-000000000001',
+   'Regional tournament', 'TOURNAMENT', '2027-02-20 07:00-06', '2027-02-20 17:00-06', false, 'Naperville Central HS', 'REQUIRED', 'CONFIRMED',
+   null, 'Team bus leaves NNHS at 6:30 AM.'),
+  ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000001', '00000000-0000-4000-d000-000000000001',
+   'State tournament', 'TOURNAMENT', '2027-04-24 00:00-05', null, true, 'University of Illinois', 'REQUIRED', 'TENTATIVE',
+   'Only if we qualify at regionals.', 'Overnight trip.'),
+  ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000002', '00000000-0000-4000-d000-000000000002',
+   'Regional Science Bowl', 'COMPETITION', '2027-02-06 08:00-06', '2027-02-06 15:00-06', false, 'Argonne National Laboratory', 'OPTIONAL', 'CONFIRMED',
+   null, 'Parents drive.');

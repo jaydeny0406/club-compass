@@ -6,10 +6,16 @@ import { STEPS, type StepDef } from "@/lib/activities/questionnaire";
 import { toFormValues, type ActivityRecord } from "@/lib/activities/records";
 import { loadEditableRecord, loadTaxonomy, type Taxonomy } from "./queries";
 
-/** Publish requirements that are not single questionnaire fields. Milestone 3 adds the schedule. */
+/** Publish requirements that are not single questionnaire fields (mirrors the database). */
 export async function extraChecks(record: ActivityRecord): Promise<ExtraCheck[]> {
-  void record;
-  return [];
+  return [
+    {
+      key: "meeting_schedule",
+      label: "Meeting schedule (add a meeting time, or explain the schedule in the notes)",
+      step: 5,
+      done: record.meetings.length > 0 || Boolean(record.profile.schedule_notes?.trim()),
+    },
+  ];
 }
 
 /** Fills taxonomy-driven options so a step can be sent to the client form. */

@@ -7,12 +7,19 @@ const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 /** "About 4 hrs/week (2-10)" style summary. */
 export function formatWeeklyHours(min: number | null, typical: number | null, max: number | null): string {
   if (typical === null && min === null && max === null) return NOT_PROVIDED;
-  const range = min !== null && max !== null ? `${num(min)}–${num(max)}` : min !== null ? `${num(min)}+` : max !== null ? `up to ${num(max)}` : null;
+  const range =
+    min !== null && max !== null
+      ? `${num(min)}–${num(max)} depending on the week`
+      : min !== null
+        ? `at least ${num(min)}`
+        : max !== null
+          ? `up to ${num(max)} in busy weeks`
+          : null;
   if (typical !== null) {
     const base = `About ${num(typical)} ${typical === 1 ? "hr" : "hrs"}/week`;
-    return range ? `${base} (${range} depending on the week)` : base;
+    return range ? `${base} (${range})` : base;
   }
-  return `${range} hrs/week`;
+  return min !== null && max !== null ? `${num(min)}–${num(max)} hrs/week` : min !== null ? `At least ${num(min)} hrs/week` : `Up to ${num(max!)} hrs/week`;
 }
 
 export function formatAnswer(value: Answer | null | undefined): string {

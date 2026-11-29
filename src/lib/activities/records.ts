@@ -3,6 +3,7 @@
 import type { Database } from "@/types/database";
 import { STEPS } from "./questionnaire";
 import type { FormValues } from "@/lib/validation/activity";
+import type { ActivityEvent, Meeting } from "./schedule";
 
 export type ProfileRow = Database["public"]["Tables"]["activity_profiles"]["Row"];
 
@@ -23,6 +24,10 @@ export type ActivityRecord = {
   };
   categories: CategoryRef[];
   profile: ProfileRow;
+  /** Recurring meetings, ordered. */
+  meetings: Meeting[];
+  /** Dated events, ordered by start. */
+  events: ActivityEvent[];
   year: { id: string; label: string; startDate: string; endDate: string };
 };
 

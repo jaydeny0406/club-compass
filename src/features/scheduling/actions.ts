@@ -1,0 +1,131 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { requireArea } from "@/lib/auth/session";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { describeDatabaseError } from "@/lib/activities/errors";
+import { eventSchema, issuesToErrors, meetingSchema } from "@/lib/validation/schedule";
+import { loadEditableRecord } from "@/features/activities/queries";
+
+export type ScheduleActionResult = { ok: true; message: string } | { ok: false; message: string; errors?: Record<string, string> };
+
+const DENIED: ScheduleActionResult = { ok: false, message: "You don't have permission to change this activity." };
+
+function revalidate(schoolSlug: string, activitySlug: string) {
+  revalidatePath(`/s/${schoolSlug}/staff`, "layout");
+  revalidatePath(`/s/${schoolSlug}/explore`);
+  revalidatePath(`/s/${schoolSlug}/activities/${activitySlug}`);
+}
+
+const isUuid = (v: string | null) => v === null || /^[0-9a-f-]{36}$/i.test(v);
+
+export async function saveMeetingAction(
+  schoolSlug: string,
+  activityId: string,
+  meetingId: string | null,
+  values: Record<string, unknown>,
+): Promise<ScheduleActionResult> {
+  const ctx = await requireArea(schoolSlug, "staff");
+  if (!isUuid(meetingId)) return DENIED;
+  const record = await loadEditableRecord(ctx, activityId);
+  if (!record) return DENIED;
+
+  const parsed = meetingSchema.safeParse(values);
+  if (!parsed.success) return { ok: false, message: "Please fix the highlighted answers.", errors: issuesToErrors(parsed.error.issues) };
+
+  const supabase = await createSupabaseServerClient();
+  if (meetingId) {
+    const { data, error } = await supabase
+      .from("recurring_meetings")
+      .update(parsed.data)
+      .eq("id", meetingId)
+      .eq("profile_id", record.profile.id)
+      .select("id");
+    if (error) return { ok: false, message: describeDatabaseError(error) };
+    if (!data?.length) return DENIED;
+  } else {
+    const nextOrder = record.meetings.reduce((max, m) => Math.max(max, m.sort_order), 0) + 1;
+    const { error } = await supabase.from("recurring_meetings").insert({
+      ...parsed.data,
+      school_id: ctx.school.id,
+      activity_id: activityId,
+      profile_id: record.profile.id,
+      sort_order: nextOrder,
+    });
+    if (error) return { ok: false, message: describeDatabaseError(error) };
+  }
+  revalidate(schoolSlug, record.activity.slug);
+  return { ok: true, message: meetingId ? "Meeting time updated." : "Meeting time added." };
+}
+
+export async function deleteMeetingAction(schoolSlug: string, activityId: string, meetingId: string): Promise<ScheduleActionResult> {
+  const ctx = await requireArea(schoolSlug, "staff");
+  if (!isUuid(meetingId)) return DENIED;
+  const record = await loadEditableRecord(ctx, activityId);
+  if (!record) return DENIED;
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("recurring_meetings")
+    .delete()
+    .eq("id", meetingId)
+    .eq("profile_id", record.profile.id)
+    .select("id");
+  if (error) return { ok: false, message: describeDatabaseError(error) };
+  if (!data?.length) return DENIED;
+  revalidate(schoolSlug, record.activity.slug);
+  return { ok: true, message: "Meeting time removed." };
+}
+
+export async function saveEventAction(
+  schoolSlug: string,
+  activityId: string,
+  eventId: string | null,
+  values: Record<string, unknown>,
+): Promise<ScheduleActionResult> {
+  const ctx = await requireArea(schoolSlug, "staff");
+  if (!isUuid(eventId)) return DENIED;
+  const record = await loadEditableRecord(ctx, activityId);
+  if (!record) return DENIED;
+
+  const parsed = eventSchema(ctx.school.timezone).safeParse(values);
+  if (!parsed.success) return { ok: false, message: "Please fix the highlighted answers.", errors: issuesToErrors(parsed.error.issues) };
+
+  const supabase = await createSupabaseServerClient();
+  if (eventId) {
+    const { data, error } = await supabase
+      .from("activity_events")
+      .update(parsed.data)
+      .eq("id", eventId)
+      .eq("profile_id", record.profile.id)
+      .select("id");
+    if (error) return { ok: false, message: describeDatabaseError(error) };
+    if (!data?.length) return DENIED;
+  } else {
+    const { error } = await supabase.from("activity_events").insert({
+      ...parsed.data,
+      school_id: ctx.school.id,
+      activity_id: activityId,
+      profile_id: record.profile.id,
+    });
+    if (error) return { ok: false, message: describeDatabaseError(error) };
+  }
+  revalidate(schoolSlug, record.activity.slug);
+  return { ok: true, message: eventId ? "Event updated." : "Event added." };
+}
+
+export async function deleteEventAction(schoolSlug: string, activityId: string, eventId: string): Promise<ScheduleActionResult> {
+  const ctx = await requireArea(schoolSlug, "staff");
+  if (!isUuid(eventId)) return DENIED;
+  const record = await loadEditableRecord(ctx, activityId);
+  if (!record) return DENIED;
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("activity_events")
+    .delete()
+    .eq("id", eventId)
+    .eq("profile_id", record.profile.id)
+    .select("id");
+  if (error) return { ok: false, message: describeDatabaseError(error) };
+  if (!data?.length) return DENIED;
+  revalidate(schoolSlug, record.activity.slug);
+  return { ok: true, message: "Event removed." };
+}

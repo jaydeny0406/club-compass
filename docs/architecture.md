@@ -172,8 +172,8 @@ A profile is **stale** when it has not been verified since the current year's `s
     /activities                     My Activities
     /activities/new
     /activities/[activityId]/edit?step=1..9   questionnaire (steps 5/6 link to the pages below)
-    /activities/[activityId]/schedule
-    /activities/[activityId]/events
+    /activities/[activityId]/schedule   → redirects to edit?step=5
+    /activities/[activityId]/events     → redirects to edit?step=6
     /activities/[activityId]/preview
   /admin                            layout: ADMIN
     /activities                     all activities, statuses, review actions
@@ -282,10 +282,10 @@ docs/                     this package, decisions, milestone reports
 
 | # | Milestone | Gate | State |
 |---|---|---|---|
-| 0 | Architecture & repo foundation | docs, app boots, env template, migrations folder, no secrets | this rebuild |
-| 1 | School, auth, roles, security | 3 roles sign in; protected routes; staff can't edit unassigned; cross-school tests pass | this rebuild |
-| 2 | Staff activity creation & maintenance | create/complete/edit later; required fields validate; draft persists; preview renders | this rebuild |
-| 3 | Schedules, events, joining windows | complex schedules; event CRUD; profile answers when/how to join | this rebuild |
+| 0 | Architecture & repo foundation | docs, app boots, env template, migrations folder, no secrets | done (docs/milestones/m0) |
+| 1 | School, auth, roles, security | 3 roles sign in; protected routes; staff can't edit unassigned; cross-school tests pass | done (m1) |
+| 2 | Staff activity creation & maintenance | create/complete/edit later; required fields validate; draft persists; preview renders | done (m2) |
+| 3 | Schedules, events, joining windows | complex schedules; event CRUD; profile answers when/how to join | done (m3) |
 | 4 | Student Explore directory | search, filters, sorting, category colors, detail pages | next |
 | 5 | Save, My Plan, Compare | | |
 | 6 | Personal calendar & conflicts | | |

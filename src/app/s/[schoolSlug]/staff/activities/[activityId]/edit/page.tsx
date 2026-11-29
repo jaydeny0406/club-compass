@@ -9,6 +9,10 @@ import { StatusActions } from "@/features/activities/status-actions";
 import { StatusBadge } from "@/components/activity/badges";
 import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
+import { JoinAnswer } from "@/components/activity/schedule-view";
+import { MeetingEditor } from "@/features/scheduling/meeting-editor";
+import { EventEditor } from "@/features/scheduling/event-editor";
+import { todayInZone } from "@/lib/dates/zoned";
 
 export const metadata: Metadata = { title: "Edit activity" };
 
@@ -24,6 +28,8 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
   const prev = STEPS.find((s) => s.number === step.number - 1);
   const next = STEPS.find((s) => s.number === step.number + 1);
   const { profile, activity } = record;
+  const today = todayInZone(ctx.school.timezone);
+  const dynamic = { activityTypeIds: taxonomy.activityTypes.map((t) => t.id), categoryIds: taxonomy.categories.map((c) => c.id) };
 
   return (
     <div className="space-y-6">
@@ -71,13 +77,33 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
             <p className="text-ink-muted">{step.intro}</p>
           </div>
 
-          {step.kind === "form" ? (
+          {step.slug === "joining" ? (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold">What students see right now (based on your saved answers):</p>
+              <JoinAnswer record={record} timeZone={ctx.school.timezone} today={today} />
+            </div>
+          ) : null}
+
+          {step.kind === "schedule" ? (
+            <div className="space-y-6">
+              <MeetingEditor
+                schoolSlug={schoolSlug}
+                activityId={activityId}
+                meetings={record.meetings}
+                yearStart={record.year.startDate}
+                yearEnd={record.year.endDate}
+              />
+              <hr className="border-line" />
+            </div>
+          ) : null}
+
+          {step.kind === "form" || step.kind === "schedule" ? (
             <StepForm
               key={step.number}
               schoolSlug={schoolSlug}
               activityId={activityId}
               step={resolveStep(step, taxonomy)}
-              dynamic={{ activityTypeIds: taxonomy.activityTypes.map((t) => t.id), categoryIds: taxonomy.categories.map((c) => c.id) }}
+              dynamic={dynamic}
               defaultValues={values}
               isPublished={profile.status === "PUBLISHED"}
               prevHref={prev ? `${editHref}?step=${prev.number}` : null}
@@ -85,9 +111,9 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
             />
           ) : null}
 
-          {step.kind === "schedule" || step.kind === "events" ? (
+          {step.kind === "events" ? (
             <div className="space-y-4">
-              <Notice tone="info">This step arrives in the next update.</Notice>
+              <EventEditor schoolSlug={schoolSlug} activityId={activityId} events={record.events} timeZone={ctx.school.timezone} today={today} />
               <div className="flex gap-3 border-t border-line pt-5">
                 {prev ? (
                   <Link href={`${editHref}?step=${prev.number}`} className={buttonClass("secondary")}>

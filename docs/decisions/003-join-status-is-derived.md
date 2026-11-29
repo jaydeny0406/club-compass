@@ -11,10 +11,13 @@ what students will see.
 
 **Rules (in order).**
 1. Rolling join = Yes → "Join any time".
-2. A join window is set → before it: "Opens on…"; inside: "Open now (closes …)"; after: "Closed for
-   this season".
+2. A join window is set → before it: "Opens on…"; inside: "Open now (join by …)"; after: "Closed for
+   this season", unless staff said students can join after the year starts (then "Open now", late
+   joiners welcome).
 3. Otherwise, upcoming tryout/audition/application deadline events → "Upcoming: … on …"; all of them
    past → "Closed for this season", unless staff said students can join after the year starts.
 4. Otherwise "Can join after the year starts" = Yes → "Open now"; No → "Closed for this season" once
    the year has started; Varies or unanswered → "Check with the sponsor".
-"October" applies the same rules across October of the current academic year.
+"October" applies the same rules across October of the current academic year (the October that
+falls between the year's start and end dates). Cancelled deadline events are ignored. After the
+academic year's end date the status is always "Closed for this season".

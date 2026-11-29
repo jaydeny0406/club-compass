@@ -6,7 +6,7 @@ import { useForm, type UseFormRegister, type FieldErrors } from "react-hook-form
 import { zodResolver } from "@hookform/resolvers/zod";
 import clsx from "clsx";
 import type { FieldDef, StepDef } from "@/lib/activities/questionnaire";
-import { stepSchema, type DynamicOptions, type FormValues } from "@/lib/validation/activity";
+import { stepSchema, type DynamicOptions, type FormValue, type FormValues } from "@/lib/validation/activity";
 import { isFilled } from "@/lib/activities/completeness";
 import { buttonClass, inputClass } from "@/components/ui/styles";
 import { saveActivityStepAction } from "./actions";
@@ -53,6 +53,8 @@ export function StepForm({
   const dirtySinceSave = useRef(false);
 
   const values = watch();
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
 
   const saveNow = useCallback(async (): Promise<boolean> => {
     if (timer.current) clearTimeout(timer.current);
@@ -131,11 +133,14 @@ export function StepForm({
         })();
       }}
       className="space-y-6"
+      data-ready={hydrated ? "true" : undefined}
     >
       <SaveIndicator state={save} />
 
       {step.fields.map((field) =>
-        isVisible(field, values) ? <Field key={field.name} field={field} register={register} errors={formState.errors} /> : null,
+        isVisible(field, values) ? (
+          <Field key={field.name} field={field} register={register} errors={formState.errors} initial={defaultValues[field.name]} />
+        ) : null,
       )}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
@@ -188,11 +193,16 @@ function Field({
   field,
   register,
   errors,
+  initial,
 }: {
   field: FieldDef;
   register: UseFormRegister<FormValues>;
   errors: FieldErrors<FormValues>;
+  /** Server-rendered starting value so the form shows saved answers before JavaScript loads. */
+  initial: FormValue | undefined;
 }) {
+  const initialList = Array.isArray(initial) ? initial : initial ? [initial] : [];
+  const initialText = typeof initial === "string" ? initial : "";
   const id = `f-${field.name}`;
   const error = errors[field.name]?.message as string | undefined;
   const describedBy = [field.help ? `${id}-help` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
@@ -225,7 +235,13 @@ function Field({
               key={option.value}
               className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-line bg-surface px-3 py-2 has-[:checked]:border-brand has-[:checked]:bg-brand-soft"
             >
-              <input type={type} value={option.value} {...register(field.name)} className="mt-1 size-4 accent-[var(--color-brand)]" />
+              <input
+                type={type}
+                value={option.value}
+                defaultChecked={initialList.includes(option.value)}
+                {...register(field.name)}
+                className="mt-1 size-4 accent-[var(--color-brand)]"
+              />
               <span>
                 <span className="font-medium">{option.label}</span>
                 {option.description ? <span className="block text-sm text-ink-muted">{option.description}</span> : null}
@@ -240,6 +256,7 @@ function Field({
 
   const common = {
     id,
+    defaultValue: initialText,
     "aria-describedby": describedBy,
     "aria-invalid": error ? true : undefined,
     ...register(field.name),

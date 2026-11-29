@@ -229,6 +229,11 @@ begin
     return new;
   end if;
 
+  -- A pure "touch" (only the timestamps change, e.g. when a meeting or event is edited) is allowed.
+  if (to_jsonb(new) - 'updated_at' - 'updated_by') = (to_jsonb(old) - 'updated_at' - 'updated_by') then
+    return new;
+  end if;
+
   v_admin := private.is_admin(old.school_id);
   v_staff := private.is_activity_staff(old.activity_id);
   select s.require_review into v_require_review from public.schools s where s.id = old.school_id;

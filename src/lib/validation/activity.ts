@@ -139,6 +139,15 @@ export function stepSchema(step: StepDef, dynamic: DynamicOptions) {
       }
     }) as unknown as typeof schema;
   }
+  if (step.slug === "joining") {
+    schema = schema.superRefine((v, ctx) => {
+      const start = v.join_window_start as string | null;
+      const end = v.join_window_end as string | null;
+      if (start && end && end < start) {
+        ctx.addIssue({ code: "custom", path: ["join_window_end"], message: "The window can't close before it opens." });
+      }
+    }) as unknown as typeof schema;
+  }
   if (step.slug === "identity") {
     schema = schema.superRefine((v, ctx) => {
       const name = v.name as string | null;

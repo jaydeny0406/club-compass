@@ -14,6 +14,8 @@ async function waitForSave(page: Page) {
 async function goToStep(page: Page, step: number) {
   await page.goto(`${editUrl}?step=${step}`);
   await expect(page.getByText(`Step ${step} of 9`)).toBeVisible();
+  // Wait for the form to hydrate before typing.
+  if (![6, 9].includes(step)) await expect(page.locator("form[data-ready=true]").last()).toBeAttached();
 }
 
 test("staff sees only the activities they maintain", async ({ page }) => {
@@ -44,6 +46,7 @@ test("staff creates a draft and it autosaves", async ({ page }) => {
 
   // Draft persists across a reload.
   await page.reload();
+  await expect(page.locator("form[data-ready=true]")).toBeAttached();
   await expect(page.getByLabel("One-sentence summary")).toHaveValue("Play chess, learn openings, and compete in friendly tournaments.");
   await expect(page.getByLabel("Competitive", { exact: true })).toBeChecked();
 });
@@ -67,6 +70,7 @@ test("staff completes the profile and submits it", async ({ page }) => {
   await goToStep(page, 3);
   await page.getByLabel("Open to anyone").check();
   await page.getByLabel("Beginner friendly").check();
+  await page.getByRole("group", { name: /join after the school year begins/ }).getByLabel("Yes").check();
   await page.getByLabel("Step-by-step: how does a student join?").fill("Come to any Wednesday meeting in the library.");
   await waitForSave(page);
 
@@ -76,6 +80,14 @@ test("staff completes the profile and submits it", async ({ page }) => {
   await page.getByLabel("Fall").check();
   await page.getByLabel("Winter").check();
   await waitForSave(page);
+
+  await goToStep(page, 5);
+  await page.getByRole("group", { name: "Days" }).getByLabel("Wed").check();
+  await page.getByLabel("Start time").fill("15:30");
+  await page.getByLabel("End time").fill("16:30");
+  await page.getByLabel("Location").fill("Library");
+  await page.getByRole("button", { name: "Add meeting time" }).click();
+  await expect(page.getByText("Meeting time added.")).toBeVisible();
 
   await goToStep(page, 7);
   await page.getByLabel("Teacher, coach or sponsor name(s)").fill("Ms. Patel");

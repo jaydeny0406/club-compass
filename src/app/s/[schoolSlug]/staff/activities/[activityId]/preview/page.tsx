@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { loadEditor } from "@/features/activities/editor-data";
 import { ActivityProfileView } from "@/components/activity/profile-view";
+import { scheduleSections } from "@/components/activity/schedule-view";
+import { todayInZone } from "@/lib/dates/zoned";
 import { StatusBadge } from "@/components/activity/badges";
 import { StatusActions } from "@/features/activities/status-actions";
 import { buttonClass, cardClass } from "@/components/ui/styles";
@@ -31,7 +33,7 @@ export default async function PreviewPage({ params }: PageProps<"/s/[schoolSlug]
         </div>
       </div>
 
-      <ActivityProfileView record={record} />
+      <ActivityProfileView record={record} {...scheduleSections(record, ctx.school.timezone, todayInZone(ctx.school.timezone))} />
 
       {ctx.role === "ADMIN" ? (
         <section aria-labelledby="admin-review" className={`${cardClass} space-y-3 p-5`}>

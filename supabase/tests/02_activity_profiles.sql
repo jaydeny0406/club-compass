@@ -75,7 +75,8 @@ select throws_ok(
 
 update public.activity_profiles set
   description = 'Track and field.', what_students_do = 'Train and compete.', experience_level = 'NONE',
-  join_steps = 'Come to the first practice.', contact_email = 'coach@naperville203.org', has_fees = 'NO'
+  join_steps = 'Come to the first practice.', contact_email = 'coach@naperville203.org', has_fees = 'NO',
+  join_after_start = 'YES', schedule_notes = 'Practice daily after school in spring.'
 where id = '00000000-0000-4000-d000-000000000004';
 update public.activity_profiles set status = 'SUBMITTED' where id = '00000000-0000-4000-d000-000000000004';
 reset role;
