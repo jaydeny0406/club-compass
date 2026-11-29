@@ -1,11 +1,9 @@
 // Reads connection details from the running local Supabase stack. Local tooling only.
-import { execFileSync } from "node:child_process";
+import { execSync } from "node:child_process";
 
 export function localSupabaseStatus() {
-  const isWindows = process.platform === "win32";
-  const out = execFileSync(isWindows ? "npx.cmd" : "npx", ["supabase", "status", "-o", "json"], {
+  const out = execSync("npx supabase status -o json", {
     encoding: "utf8",
-    shell: isWindows,
     stdio: ["ignore", "pipe", "pipe"],
   });
   const start = out.indexOf("{");

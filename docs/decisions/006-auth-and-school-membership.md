@@ -1,6 +1,6 @@
 # 006 Sign-in and how people join a school
 
-**Decision (confirmed by product owner 2026-11-28, details pending where noted).**
+**Decision (confirmed by product owner 2026-11-28).**
 * Production sign-in is **Google school accounts** through Supabase Auth's Google provider.
 * Each school lists `student_email_domains` and `staff_email_domains`. For NNHS:
   `stu.naperville203.org` → `STUDENT`, `naperville203.org` → `STAFF`. Domains match exactly
@@ -10,7 +10,7 @@
   `STUDENT` or `STAFF` membership for every school whose domain matches, only if the user has no
   membership there yet. It never upgrades, downgrades or reactivates an existing membership, and it
   can never grant `ADMIN`.
-* Auto-granting `STAFF` to the teacher domain is the current default (pending confirmation). STAFF
+* Auto-granting `STAFF` to the teacher domain is confirmed. STAFF
   can only edit activities they are assigned to or created themselves.
 * `ADMIN` is granted only by an existing admin (M7 UI) or by seed scripts.
 * A signed-in account with no matching domain and no membership sees a "not available for your
@@ -18,3 +18,4 @@
 * **Local development only:** an email + password form for seeded test accounts is shown when
   `NEXT_PUBLIC_ENABLE_PASSWORD_LOGIN=true` and the app is not a production build. Production builds
   never render it, and hosted Supabase should keep email sign-up disabled.
+* Parents will get access later through a separate sign-in (out of scope for now). Roles today: STUDENT, STAFF, ADMIN.

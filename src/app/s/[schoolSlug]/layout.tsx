@@ -1,0 +1,44 @@
+import Link from "next/link";
+import { requireMembership } from "@/lib/auth/session";
+import { canAccessArea, ROLE_LABEL } from "@/lib/permissions/roles";
+import { SchoolNav, type NavItem } from "@/components/layout/school-nav";
+import { SignOutButton } from "@/components/layout/sign-out-button";
+
+export default async function SchoolLayout({ children, params }: LayoutProps<"/s/[schoolSlug]">) {
+  const { schoolSlug } = await params;
+  const { school, role } = await requireMembership(schoolSlug);
+  const base = `/s/${school.slug}`;
+
+  const nav: NavItem[] = [{ href: `${base}/explore`, label: "Explore" }];
+  if (canAccessArea(role, "staff")) nav.push({ href: `${base}/staff`, label: "My Activities" });
+  if (canAccessArea(role, "admin")) nav.push({ href: `${base}/admin`, label: "Admin" });
+  nav.push({ href: `${base}/account`, label: "Account" });
+
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <header className="border-b border-line bg-surface">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center justify-between gap-3">
+            <Link href={base} className="flex flex-col leading-tight">
+              <span className="text-xs font-semibold uppercase tracking-wide text-brand">Club Compass</span>
+              <span className="font-semibold">{school.name}</span>
+            </Link>
+            <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand-strong sm:hidden">
+              {ROLE_LABEL[role]}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <SchoolNav items={nav} />
+            <span className="hidden rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand-strong sm:inline">
+              {ROLE_LABEL[role]}
+            </span>
+            <SignOutButton />
+          </div>
+        </div>
+      </header>
+      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-8">
+        {children}
+      </main>
+    </div>
+  );
+}

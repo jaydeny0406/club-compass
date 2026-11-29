@@ -1,6 +1,6 @@
 # 004 Staff edits to a published activity go live immediately
 
-**Decision (default, awaiting product confirmation).** The first publish needs admin approval when the
+**Decision (confirmed by product owner 2026-11-28).** The first publish needs admin approval when the
 school has `require_review = true`. After an activity is published, staff edits keep it published and
 are visible to students right away. `updated_at` / `updated_by` record every change. Admins can
 unpublish or return a profile for revision at any time.
