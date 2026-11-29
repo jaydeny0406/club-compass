@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { CONNECTION_ERROR } from "@/lib/activities/errors";
 import { ChoiceGroup, SelectField, TextField, formDataToObject } from "@/components/forms/fields";
 import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
@@ -32,7 +33,7 @@ export function MeetingEditor({ schoolSlug, activityId, meetings, yearStart, yea
   function remove(id: string) {
     if (!window.confirm("Remove this meeting time?")) return;
     startTransition(async () => {
-      const res = await deleteMeetingAction(schoolSlug, activityId, id);
+      const res = await deleteMeetingAction(schoolSlug, activityId, id).catch(() => ({ ok: false as const, message: CONNECTION_ERROR }));
       setFlash(res);
       if (res.ok) router.refresh();
     });
@@ -142,10 +143,10 @@ function MeetingForm({
   function submit(formData: FormData) {
     const values = formDataToObject(formData, ["weekdays"]);
     startTransition(async () => {
-      const res = await saveMeetingAction(schoolSlug, activityId, meeting?.id ?? null, values);
+      const res = await saveMeetingAction(schoolSlug, activityId, meeting?.id ?? null, values).catch(() => ({ ok: false as const, message: CONNECTION_ERROR }));
       if (res.ok) onDone(res.message);
       else {
-        setErrors(res.errors ?? {});
+        setErrors("errors" in res && res.errors ? res.errors : {});
         setMessage(res.message);
       }
     });

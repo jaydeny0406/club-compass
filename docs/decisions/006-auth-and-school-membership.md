@@ -6,7 +6,9 @@
   `stu.naperville203.org` → `STUDENT`, `naperville203.org` → `STAFF`. Domains match exactly
   (`a@stu.naperville203.org` does not match `naperville203.org`).
 * After sign-in, `/auth/callback` calls `claim_school_memberships()`. That `SECURITY DEFINER`
-  function reads the verified email from `auth.users` (never from the browser), and creates a
+  function only acts for accounts that signed in with Google (an `auth.identities` row with provider
+  `google`), so an email/password account can never gain a role from its domain. It reads the
+  verified email from `auth.users` (never from the browser), and creates a
   `STUDENT` or `STAFF` membership for every school whose domain matches, only if the user has no
   membership there yet. It never upgrades, downgrades or reactivates an existing membership, and it
   can never grant `ADMIN`.

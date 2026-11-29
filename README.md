@@ -87,6 +87,7 @@ For a hosted Supabase project, enable the Google provider in the dashboard, add
 | `dev` | Start the app (webpack dev server) |
 | `build` / `start` | Production build / serve |
 | `check` | Unit tests + typecheck + lint + secret scan |
+| `verify` | Everything: `check`, database tests, production build, browser tests |
 | `test` | Vitest unit and component tests |
 | `test:e2e` | Playwright journeys (uses installed Microsoft Edge; set `PLAYWRIGHT_CHANNEL=chromium` otherwise) |
 | `db:start` / `db:stop` / `db:status` | Local Supabase stack |

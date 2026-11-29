@@ -19,6 +19,8 @@ create type public.app_role as enum ('STUDENT', 'STAFF', 'ADMIN');
 -- ---------------------------------------------------------------------------------------------
 -- Generic helpers
 -- ---------------------------------------------------------------------------------------------
+-- True when Postgres recognises the IANA timezone name. Declared immutable so it can be used in a
+-- CHECK constraint; the timezone database only changes with Postgres upgrades.
 create function private.is_valid_timezone(tz text) returns boolean
 language plpgsql immutable set search_path = '' as $$
 begin
@@ -35,13 +37,28 @@ language sql immutable set search_path = '' as $$
   from unnest(domains) as d;
 $$;
 
--- Sets updated_at, and updated_by when the table has that column.
+-- Sets updated_at, and updated_by (when the table has it and a user is signed in).
 create function private.touch_row() returns trigger
 language plpgsql set search_path = '' as $$
 begin
   new.updated_at := now();
-  if to_jsonb(new) ? 'updated_by' then
+  if auth.uid() is not null and to_jsonb(new) ? 'updated_by' then
     new := jsonb_populate_record(new, jsonb_build_object('updated_by', auth.uid()));
+  end if;
+  return new;
+end;
+$$;
+
+-- On insert, records the signed-in user in created_by (and updated_by, when present) so callers
+-- cannot attribute rows to someone else. Maintenance inserts (no signed-in user) keep their values.
+create function private.stamp_created_by() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if auth.uid() is not null then
+    new := jsonb_populate_record(new, jsonb_build_object('created_by', auth.uid()));
+    if to_jsonb(new) ? 'updated_by' then
+      new := jsonb_populate_record(new, jsonb_build_object('updated_by', auth.uid()));
+    end if;
   end if;
   return new;
 end;
@@ -189,8 +206,9 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- ---------------------------------------------------------------------------------------------
--- Membership claiming by verified email domain (Google sign-in). Never grants ADMIN and never
--- changes an existing membership.
+-- Membership claiming by verified email domain. Only accounts signed in with Google count (the
+-- school's Google Workspace vouches for the address); email/password accounts never claim a role.
+-- Never grants ADMIN and never changes an existing membership.
 -- ---------------------------------------------------------------------------------------------
 create function public.claim_school_memberships()
 returns table (school_slug text, school_name text, role public.app_role, is_active boolean)
@@ -200,6 +218,7 @@ declare
   v_email text;
   v_confirmed timestamptz;
   v_domain text;
+  v_google boolean;
 begin
   if v_uid is null then
     raise exception 'Sign in first.' using errcode = '42501';
@@ -207,8 +226,9 @@ begin
 
   select lower(u.email), u.email_confirmed_at into v_email, v_confirmed
   from auth.users u where u.id = v_uid;
+  select exists (select 1 from auth.identities i where i.user_id = v_uid and i.provider = 'google') into v_google;
 
-  if v_email is not null and v_confirmed is not null and position('@' in v_email) > 1 then
+  if v_google and v_email is not null and v_confirmed is not null and position('@' in v_email) > 1 then
     v_domain := split_part(v_email, '@', 2);
 
     insert into public.school_memberships (school_id, user_id, role)
@@ -229,8 +249,8 @@ begin
 end;
 $$;
 
--- An admin cannot demote or deactivate themselves (prevents a school locking itself out), and
--- membership keys are immutable.
+-- An admin cannot demote, deactivate or delete their own admin membership (prevents a school
+-- locking itself out). Membership keys are kept immutable by the "keys" trigger below.
 create function private.guard_membership_change() returns trigger
 language plpgsql set search_path = '' as $$
 begin
@@ -400,7 +420,8 @@ create trigger touch before update on public.activities for each row execute fun
 
 create trigger keys before update on public.schools for each row execute function private.prevent_key_changes('id');
 create trigger keys before update on public.academic_years for each row execute function private.prevent_key_changes('id', 'school_id');
-create trigger keys before update on public.user_profiles for each row execute function private.prevent_key_changes('id', 'email');
+-- user_profiles.email is kept in sync from auth.users by a trigger; users cannot write it (no column grant).
+create trigger keys before update on public.user_profiles for each row execute function private.prevent_key_changes('id');
 create trigger keys before update on public.school_memberships for each row execute function private.prevent_key_changes('id', 'school_id', 'user_id');
 create trigger keys before update on public.activity_types for each row execute function private.prevent_key_changes('id', 'school_id', 'code');
 create trigger keys before update on public.categories for each row execute function private.prevent_key_changes('id', 'school_id', 'code');
@@ -412,24 +433,8 @@ create trigger guard before update or delete on public.school_memberships
 create trigger guard before insert or update on public.activity_staff
   for each row execute function private.guard_activity_staff();
 
--- Email sync trigger writes email, which the keys trigger blocks for normal users. Allow the
--- definer-owned sync by excluding it: the sync runs as the function owner with no auth.uid().
-create or replace function private.prevent_key_changes() returns trigger
-language plpgsql set search_path = '' as $$
-declare
-  col text;
-begin
-  foreach col in array tg_argv loop
-    if (to_jsonb(new) -> col) is distinct from (to_jsonb(old) -> col) then
-      if col = 'email' and auth.uid() is null then
-        continue;
-      end if;
-      raise exception 'The % of this record cannot be changed.', col using errcode = '42501';
-    end if;
-  end loop;
-  return new;
-end;
-$$;
+create trigger stamp before insert on public.activities for each row execute function private.stamp_created_by();
+create trigger stamp before insert on public.activity_staff for each row execute function private.stamp_created_by();
 
 -- ---------------------------------------------------------------------------------------------
 -- Row Level Security

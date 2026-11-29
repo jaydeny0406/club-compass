@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getStep, STEPS } from "@/lib/activities/questionnaire";
 import { formatDate } from "@/lib/activities/format";
+import { todayInZone } from "@/lib/dates/zoned";
 import { loadEditor, resolveStep } from "@/features/activities/editor-data";
+import { ReviewStep } from "@/features/activities/review-step";
 import { StepForm } from "@/features/activities/step-form";
 import { StepNav } from "@/features/activities/step-nav";
-import { StatusActions } from "@/features/activities/status-actions";
+import { EventEditor } from "@/features/scheduling/event-editor";
+import { MeetingEditor } from "@/features/scheduling/meeting-editor";
+import { JoinAnswer } from "@/components/activity/schedule-view";
 import { StatusBadge } from "@/components/activity/badges";
 import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
-import { JoinAnswer } from "@/components/activity/schedule-view";
-import { MeetingEditor } from "@/features/scheduling/meeting-editor";
-import { EventEditor } from "@/features/scheduling/event-editor";
-import { todayInZone } from "@/lib/dates/zoned";
 
 export const metadata: Metadata = { title: "Edit activity" };
 
@@ -22,14 +22,16 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
   const { ctx, record, taxonomy, values, completeness } = await loadEditor(schoolSlug, activityId);
 
   const requested = Number(typeof query.step === "string" ? query.step : "1");
-  const step = getStep(Number.isInteger(requested) ? requested : 1) ?? STEPS[0]!;
+  const step = getStep(requested) ?? STEPS[0]!;
   const base = `/s/${schoolSlug}/staff/activities/${activityId}`;
   const editHref = `${base}/edit`;
-  const prev = STEPS.find((s) => s.number === step.number - 1);
-  const next = STEPS.find((s) => s.number === step.number + 1);
+  const stepHref = (n: number | undefined) => (n ? `${editHref}?step=${n}` : null);
+  const prevHref = stepHref(getStep(step.number - 1)?.number);
+  const nextHref = stepHref(getStep(step.number + 1)?.number);
   const { profile, activity } = record;
-  const today = todayInZone(ctx.school.timezone);
-  const dynamic = { activityTypeIds: taxonomy.activityTypes.map((t) => t.id), categoryIds: taxonomy.categories.map((c) => c.id) };
+  const timeZone = ctx.school.timezone;
+  const today = todayInZone(timeZone);
+  const lastUpdated = profile.updated_at > activity.updatedAt ? profile.updated_at : activity.updatedAt;
 
   return (
     <div className="space-y-6">
@@ -43,7 +45,7 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
             <StatusBadge status={profile.status} />
             <span>{record.year.label} school year</span>
             <span aria-hidden="true">·</span>
-            <span>Last updated {formatDate(profile.updated_at > activity.updatedAt ? profile.updated_at : activity.updatedAt, ctx.school.timezone)}</span>
+            <span>Last updated {formatDate(lastUpdated, timeZone)}</span>
           </div>
         </div>
         <Link href={`${base}/preview`} className={buttonClass("secondary")}>
@@ -80,7 +82,7 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
           {step.slug === "joining" ? (
             <div className="space-y-2">
               <p className="text-sm font-semibold">What students see right now (based on your saved answers):</p>
-              <JoinAnswer record={record} timeZone={ctx.school.timezone} today={today} />
+              <JoinAnswer record={record} timeZone={timeZone} today={today} />
             </div>
           ) : null}
 
@@ -103,25 +105,25 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
               schoolSlug={schoolSlug}
               activityId={activityId}
               step={resolveStep(step, taxonomy)}
-              dynamic={dynamic}
+              dynamic={{ activityTypeIds: taxonomy.activityTypes.map((t) => t.id), categoryIds: taxonomy.categories.map((c) => c.id) }}
               defaultValues={values}
               isPublished={profile.status === "PUBLISHED"}
-              prevHref={prev ? `${editHref}?step=${prev.number}` : null}
-              nextHref={next ? `${editHref}?step=${next.number}` : null}
+              prevHref={prevHref}
+              nextHref={nextHref}
             />
           ) : null}
 
           {step.kind === "events" ? (
             <div className="space-y-4">
-              <EventEditor schoolSlug={schoolSlug} activityId={activityId} events={record.events} timeZone={ctx.school.timezone} today={today} />
+              <EventEditor schoolSlug={schoolSlug} activityId={activityId} events={record.events} timeZone={timeZone} today={today} />
               <div className="flex gap-3 border-t border-line pt-5">
-                {prev ? (
-                  <Link href={`${editHref}?step=${prev.number}`} className={buttonClass("secondary")}>
+                {prevHref ? (
+                  <Link href={prevHref} className={buttonClass("secondary")}>
                     Back
                   </Link>
                 ) : null}
-                {next ? (
-                  <Link href={`${editHref}?step=${next.number}`} className={buttonClass("primary")}>
+                {nextHref ? (
+                  <Link href={nextHref} className={buttonClass("primary")}>
                     Continue
                   </Link>
                 ) : null}
@@ -130,53 +132,15 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
           ) : null}
 
           {step.kind === "review" ? (
-            <div className="space-y-6">
-              <div className="space-y-2">
-                <h3 className="font-semibold">
-                  {completeness.missing.length === 0
-                    ? "All required answers are complete."
-                    : `${completeness.missing.length} required ${completeness.missing.length === 1 ? "answer is" : "answers are"} missing`}
-                </h3>
-                {completeness.missing.length > 0 ? (
-                  <ul className="space-y-1">
-                    {completeness.missing.map((m) => (
-                      <li key={m.key}>
-                        <Link href={`${editHref}?step=${m.step}`} className="text-brand underline">
-                          Step {m.step}: {m.label}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
-              <p>
-                <Link href={`${base}/preview`} className="font-semibold text-brand underline">
-                  Preview exactly what students will see
-                </Link>
-              </p>
-              <dl className="grid gap-2 text-sm sm:grid-cols-3">
-                <div>
-                  <dt className="text-ink-muted">Submitted</dt>
-                  <dd>{profile.submitted_at ? formatDate(profile.submitted_at, ctx.school.timezone) : "Not yet"}</dd>
-                </div>
-                <div>
-                  <dt className="text-ink-muted">First published</dt>
-                  <dd>{profile.published_at ? formatDate(profile.published_at, ctx.school.timezone) : "Not yet"}</dd>
-                </div>
-                <div>
-                  <dt className="text-ink-muted">Last confirmed up to date</dt>
-                  <dd>{profile.last_verified_at ? formatDate(profile.last_verified_at, ctx.school.timezone) : "Not yet"}</dd>
-                </div>
-              </dl>
-              <StatusActions
-                schoolSlug={schoolSlug}
-                activityId={activityId}
-                status={profile.status}
-                isAdmin={ctx.role === "ADMIN"}
-                requireReview={ctx.school.requireReview}
-                canSubmit={completeness.missing.length === 0}
-              />
-            </div>
+            <ReviewStep
+              schoolSlug={schoolSlug}
+              activityId={activityId}
+              profile={profile}
+              completeness={completeness}
+              timeZone={timeZone}
+              isAdmin={ctx.role === "ADMIN"}
+              requireReview={ctx.school.requireReview}
+            />
           ) : null}
         </section>
       </div>

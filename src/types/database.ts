@@ -329,10 +329,7 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "activity_profile_missing_fields":
-{ Args: { "p_profile_id": string }; Returns: (string)[]
-                           },
-"claim_school_memberships":
+            "claim_school_memberships":
 { Args: Record<PropertyKey, never>; Returns: {
               "is_active": boolean,"role": Database["public"]['Enums']["app_role"],"school_name": string,"school_slug": string
             }[]

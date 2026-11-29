@@ -1,5 +1,8 @@
 import { fieldByMissingKey } from "./questionnaire";
 
+/** Shown when a server action could not be reached (offline, server restarting). */
+export const CONNECTION_ERROR = "We couldn't reach the server. Check your connection and try again.";
+
 type DbError = { code?: string; message?: string; hint?: string | null } | null | undefined;
 
 /** Turns a Postgres/PostgREST error into teacher-friendly language (no database terms). */

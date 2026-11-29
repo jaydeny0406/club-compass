@@ -2,6 +2,7 @@
 /* eslint-disable react-hooks/incompatible-library -- React Hook Form's watch() is used for autosave; this app does not use the React Compiler. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CONNECTION_ERROR } from "@/lib/activities/errors";
 import { useForm, type UseFormRegister, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import clsx from "clsx";
@@ -77,12 +78,21 @@ export function StepForm({
       }
       setSave({ kind: "saving" });
       dirtySinceSave.current = false;
-      const result = await saveActivityStepAction(schoolSlug, activityId, step.number, current);
+      let result: Awaited<ReturnType<typeof saveActivityStepAction>>;
+      try {
+        result = await saveActivityStepAction(schoolSlug, activityId, step.number, current);
+      } catch {
+        dirtySinceSave.current = true;
+        setSave({ kind: "error", message: `${CONNECTION_ERROR} Your answers are still here.` });
+        return false;
+      }
       if (result.ok) {
         setSave({ kind: "saved", at: result.savedAt });
         router.refresh();
         return true;
       }
+      // Not saved: keep the "unsaved changes" warning on.
+      dirtySinceSave.current = true;
       for (const [name, message] of Object.entries(result.errors ?? {})) setError(name, { message });
       setSave({ kind: "error", message: result.message });
       return false;

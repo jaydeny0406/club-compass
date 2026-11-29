@@ -1,6 +1,6 @@
 -- Milestone 1: roles, membership claiming, staff assignment, cross-school isolation.
 begin;
-select plan(34);
+select plan(35);
 select tests.setup();
 
 -- ---------------------------------------------------------------- membership claiming by domain
@@ -9,6 +9,7 @@ select tests.make_user('20000000-0000-4000-8000-000000000002', 'newteacher@naper
 select tests.make_user('20000000-0000-4000-8000-000000000003', 'sneaky@stu.naperville203.org.evil.com');
 select tests.make_user('20000000-0000-4000-8000-000000000004', 'unverified@stu.naperville203.org');
 update auth.users set email_confirmed_at = null where id = '20000000-0000-4000-8000-000000000004';
+select tests.make_user('20000000-0000-4000-8000-000000000005', 'password.only@naperville203.org', null, 'email');
 
 select tests.act_as('20000000-0000-4000-8000-000000000001');
 select results_eq(
@@ -33,6 +34,10 @@ select is_empty($$ select * from public.claim_school_memberships() $$, 'unverifi
 
 select tests.act_as('10000000-0000-4000-8000-000000000008');
 select is_empty($$ select * from public.claim_school_memberships() $$, 'outside domain gets nothing');
+
+select tests.act_as('20000000-0000-4000-8000-000000000005');
+select is_empty($$ select * from public.claim_school_memberships() $$,
+  'an email/password account never claims a role, even with a school domain');
 
 -- Claiming never changes an existing membership (an admin-deactivated student stays deactivated).
 reset role;

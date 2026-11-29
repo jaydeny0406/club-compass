@@ -1,5 +1,6 @@
 // Local test accounts (local development only). Shared by the seed script and e2e tests.
 // Password: LOCAL_TEST_PASSWORD, or this local-only default. Never used in production.
+
 export const PASSWORD = process.env.LOCAL_TEST_PASSWORD ?? "compass-local-only-2026";
 export const NNHS = "00000000-0000-4000-a000-000000000001";
 export const RIVERBEND = "00000000-0000-4000-a000-000000000002";

@@ -1,7 +1,9 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { changeStatusAction, markVerifiedAction, type StatusAction } from "./actions";
+import { CONNECTION_ERROR } from "@/lib/activities/errors";
+import { changeStatusAction, markVerifiedAction } from "./actions";
+import { availableActions, NEEDS_COMPLETE_PROFILE, type StatusAction } from "@/lib/activities/lifecycle";
 import { buttonClass, inputClass } from "@/components/ui/styles";
 import { Notice } from "@/components/ui/notice";
 import type { ProfileStatus } from "@/lib/activities/catalog";
@@ -15,25 +17,6 @@ type Props = {
   canSubmit: boolean;
 };
 
-/** Which actions to offer, mirroring the database's lifecycle rules. */
-export function availableActions({ status, isAdmin, requireReview }: Pick<Props, "status" | "isAdmin" | "requireReview">): StatusAction[] {
-  const actions: StatusAction[] = [];
-  const editable = ["SETUP", "STAFF_ASSIGNED", "INVITED", "DRAFT", "NEEDS_REVISION"].includes(status);
-  if (isAdmin) {
-    if (editable || status === "SUBMITTED" || status === "APPROVED") actions.push("publish");
-    if (status === "SUBMITTED") actions.push("approve", "return");
-    if (status === "APPROVED") actions.push("return");
-    if (editable) actions.push("submit");
-    if (status === "PUBLISHED") actions.push("unpublish");
-    if (status === "INACTIVE") actions.push("reactivate");
-    else actions.push("deactivate");
-  } else {
-    if (editable) actions.push(requireReview ? "submit" : "publish");
-    if (status === "APPROVED") actions.push("publish");
-  }
-  return actions;
-}
-
 const LABEL: Record<StatusAction, string> = {
   submit: "Submit for review",
   publish: "Publish",
@@ -44,7 +27,11 @@ const LABEL: Record<StatusAction, string> = {
   reactivate: "Reactivate",
 };
 
-const NEEDS_COMPLETE: StatusAction[] = ["submit", "publish", "approve"];
+/** Actions that hide the activity from students get a confirmation first. */
+const CONFIRM: Partial<Record<StatusAction, string>> = {
+  unpublish: "Unpublish this activity? Students will no longer see it until it is published again.",
+  deactivate: "Mark this activity inactive? Students will no longer see it.",
+};
 
 export function StatusActions(props: Props) {
   const router = useRouter();
@@ -54,9 +41,10 @@ export function StatusActions(props: Props) {
   const actions = availableActions(props);
 
   function run(action: StatusAction) {
+    if (CONFIRM[action] && !window.confirm(CONFIRM[action])) return;
     setResult(null);
     startTransition(async () => {
-      const res = await changeStatusAction(props.schoolSlug, props.activityId, action, action === "return" ? note : undefined);
+      const res = await changeStatusAction(props.schoolSlug, props.activityId, action, action === "return" ? note : undefined).catch(() => ({ ok: false as const, message: CONNECTION_ERROR }));
       setResult({ ok: res.ok, message: res.ok ? (res.message ?? "Done.") : res.message });
       if (res.ok) {
         setNote("");
@@ -68,7 +56,7 @@ export function StatusActions(props: Props) {
   function verify() {
     setResult(null);
     startTransition(async () => {
-      const res = await markVerifiedAction(props.schoolSlug, props.activityId);
+      const res = await markVerifiedAction(props.schoolSlug, props.activityId).catch(() => ({ ok: false as const, message: CONNECTION_ERROR }));
       setResult({ ok: res.ok, message: res.ok ? (res.message ?? "Done.") : res.message });
       if (res.ok) router.refresh();
     });
@@ -89,7 +77,7 @@ export function StatusActions(props: Props) {
 
       <div className="flex flex-wrap gap-3">
         {actions.map((action) => {
-          const blocked = NEEDS_COMPLETE.includes(action) && !props.canSubmit;
+          const blocked = NEEDS_COMPLETE_PROFILE.includes(action) && !props.canSubmit;
           const variant = action === "publish" || action === "submit" ? "primary" : action === "deactivate" || action === "unpublish" ? "danger" : "secondary";
           return (
             <button
@@ -110,7 +98,7 @@ export function StatusActions(props: Props) {
           </button>
         ) : null}
       </div>
-      {actions.some((a) => NEEDS_COMPLETE.includes(a)) && !props.canSubmit ? (
+      {actions.some((a) => NEEDS_COMPLETE_PROFILE.includes(a)) && !props.canSubmit ? (
         <p id="missing-help" className="text-sm text-ink-muted">
           Finish the required answers above to submit or publish.
         </p>

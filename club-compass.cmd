@@ -23,6 +23,7 @@ exit /b %errorlevel%
 echo Usage: .\club-compass.cmd SCRIPT
 echo   dev            Start the web app on http://localhost:3000
 echo   check          Unit tests, typecheck, lint, secret scan
+echo   verify         check + database tests + build + browser tests
 echo   build          Production build
 echo   db:start       Start local Supabase (Docker required)
 echo   db:configure   Write .env.local from the running local Supabase

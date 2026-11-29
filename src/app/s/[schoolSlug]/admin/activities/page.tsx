@@ -1,24 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import clsx from "clsx";
 import { requireArea } from "@/lib/auth/session";
 import { listSchoolActivities } from "@/features/activities/queries";
-import { STATUS_LABEL, type ProfileStatus } from "@/lib/activities/catalog";
+import { ADMIN_FILTERS, adminFilterHref, findAdminFilter } from "@/features/admin/activity-filters";
 import { formatDate } from "@/lib/activities/format";
 import { CategoryChip, StatusBadge } from "@/components/activity/badges";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 
 export const metadata: Metadata = { title: "All activities" };
 
-const FILTERS: (ProfileStatus | "ALL")[] = ["ALL", "SUBMITTED", "NEEDS_REVISION", "DRAFT", "SETUP", "PUBLISHED", "INACTIVE"];
-
 export default async function AdminActivitiesPage({ params, searchParams }: PageProps<"/s/[schoolSlug]/admin/activities">) {
   const { schoolSlug } = await params;
-  const { status } = await searchParams;
+  const { show } = await searchParams;
   const ctx = await requireArea(schoolSlug, "admin");
   const all = await listSchoolActivities(ctx.school.id);
-  const filter = (typeof status === "string" && (FILTERS as string[]).includes(status) ? status : "ALL") as ProfileStatus | "ALL";
-  const rows = filter === "ALL" ? all : all.filter((a) => a.status === filter);
+  const filter = findAdminFilter(show);
+  const rows = all.filter(filter.matches);
   const base = `/s/${schoolSlug}`;
 
   return (
@@ -31,19 +28,16 @@ export default async function AdminActivitiesPage({ params, searchParams }: Page
       </div>
 
       <nav aria-label="Filter by status" className="flex flex-wrap gap-2">
-        {FILTERS.map((f) => {
-          const count = f === "ALL" ? all.length : all.filter((a) => a.status === f).length;
-          return (
-            <Link
-              key={f}
-              href={f === "ALL" ? `${base}/admin/activities` : `${base}/admin/activities?status=${f}`}
-              aria-current={f === filter ? "page" : undefined}
-              className={clsx(buttonClass(f === filter ? "primary" : "secondary", "sm"))}
-            >
-              {f === "ALL" ? "All" : STATUS_LABEL[f]} ({count})
-            </Link>
-          );
-        })}
+        {ADMIN_FILTERS.map((f) => (
+          <Link
+            key={f.key}
+            href={adminFilterHref(schoolSlug, f.key)}
+            aria-current={f.key === filter.key ? "page" : undefined}
+            className={buttonClass(f.key === filter.key ? "primary" : "secondary", "sm")}
+          >
+            {f.label} ({all.filter(f.matches).length})
+          </Link>
+        ))}
       </nav>
 
       <div className={`${cardClass} overflow-x-auto`}>
@@ -64,7 +58,7 @@ export default async function AdminActivitiesPage({ params, searchParams }: Page
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={7} className="px-4 py-6 text-center text-ink-muted">
-                  No activities with this status.
+                  No activities match this filter.
                 </td>
               </tr>
             ) : (

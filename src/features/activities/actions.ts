@@ -8,18 +8,18 @@ import { getStep } from "@/lib/activities/questionnaire";
 import { parseStep, splitForDatabase } from "@/lib/validation/activity";
 import { describeDatabaseError } from "@/lib/activities/errors";
 import type { ProfileStatus } from "@/lib/activities/catalog";
+import { isStatusAction, STATUS_ACTION_TARGET, type StatusAction } from "@/lib/activities/lifecycle";
 import { loadEditableRecord, loadTaxonomy } from "./queries";
 
 const NOT_SAVED = "You don't have permission to change this activity.";
 
 export type ActionResult = { ok: true; savedAt: string; message?: string } | { ok: false; message: string; errors?: Record<string, string> };
 
-function revalidateActivity(schoolSlug: string, activityId: string, activitySlug?: string) {
+function revalidateActivity(schoolSlug: string, activitySlug?: string) {
   revalidatePath(`/s/${schoolSlug}/staff`, "layout");
   revalidatePath(`/s/${schoolSlug}/admin`, "layout");
   revalidatePath(`/s/${schoolSlug}/explore`);
   if (activitySlug) revalidatePath(`/s/${schoolSlug}/activities/${activitySlug}`);
-  void activityId;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -53,7 +53,7 @@ export async function createActivityAction(
     p_primary_category_id: parsed.data.primary_category_id,
   });
   if (error || !data) return { message: describeDatabaseError(error) };
-  revalidateActivity(schoolSlug, data);
+  revalidateActivity(schoolSlug);
   redirect(`/s/${schoolSlug}/staff/activities/${data}/edit?step=1&created=1`);
 }
 
@@ -67,6 +67,7 @@ export async function saveActivityStepAction(
   values: Record<string, unknown>,
 ): Promise<ActionResult> {
   const ctx = await requireArea(schoolSlug, "staff");
+  if (typeof values !== "object" || values === null) return { ok: false, message: "Nothing to save." };
   const step = getStep(stepNumber);
   if (!step || step.fields.length === 0) return { ok: false, message: "That step can't be saved here." };
 
@@ -108,24 +109,13 @@ export async function saveActivityStepAction(
     if (!data?.length) return { ok: false, message: NOT_SAVED };
   }
 
-  revalidateActivity(schoolSlug, activityId, record.activity.slug);
+  revalidateActivity(schoolSlug, record.activity.slug);
   return { ok: true, savedAt: new Date().toISOString() };
 }
 
 // ------------------------------------------------------------------------------------------------
 // Status changes (submit, publish, review)
 // ------------------------------------------------------------------------------------------------
-const STATUS_ACTIONS = {
-  submit: "SUBMITTED",
-  publish: "PUBLISHED",
-  approve: "APPROVED",
-  return: "NEEDS_REVISION",
-  unpublish: "DRAFT",
-  deactivate: "INACTIVE",
-  reactivate: "DRAFT",
-} as const satisfies Record<string, ProfileStatus>;
-export type StatusAction = keyof typeof STATUS_ACTIONS;
-
 const SUCCESS_MESSAGE: Record<StatusAction, string> = {
   submit: "Submitted for review. An administrator will publish it or send it back with notes.",
   publish: "Published. Students can see this activity now.",
@@ -143,14 +133,15 @@ export async function changeStatusAction(
   note?: string,
 ): Promise<ActionResult> {
   const ctx = await requireArea(schoolSlug, "staff");
-  const to = STATUS_ACTIONS[action];
-  if (!to) return { ok: false, message: "Unknown action." };
+  // Arguments come from the browser: accept only known actions.
+  if (!isStatusAction(action)) return { ok: false, message: "Unknown action." };
+  const to = STATUS_ACTION_TARGET[action];
   const record = await loadEditableRecord(ctx, activityId);
   if (!record) return { ok: false, message: "You don't have access to this activity." };
 
   const update: { status: ProfileStatus; review_note?: string | null } = { status: to };
   if (action === "return") {
-    const trimmed = (note ?? "").trim();
+    const trimmed = typeof note === "string" ? note.trim() : "";
     if (!trimmed) return { ok: false, message: "Add a note so staff know what to change." };
     update.review_note = trimmed.slice(0, 2000);
   } else if (ctx.role === "ADMIN" && (action === "publish" || action === "approve")) {
@@ -162,7 +153,7 @@ export async function changeStatusAction(
   if (error) return { ok: false, message: describeDatabaseError(error) };
   if (!data?.length) return { ok: false, message: NOT_SAVED };
 
-  revalidateActivity(schoolSlug, activityId, record.activity.slug);
+  revalidateActivity(schoolSlug, record.activity.slug);
   return { ok: true, savedAt: new Date().toISOString(), message: SUCCESS_MESSAGE[action] };
 }
 
@@ -178,6 +169,6 @@ export async function markVerifiedAction(schoolSlug: string, activityId: string)
     .select("id");
   if (error) return { ok: false, message: describeDatabaseError(error) };
   if (!data?.length) return { ok: false, message: NOT_SAVED };
-  revalidateActivity(schoolSlug, activityId, record.activity.slug);
+  revalidateActivity(schoolSlug, record.activity.slug);
   return { ok: true, savedAt: new Date().toISOString(), message: "Thanks! Marked as up to date." };
 }

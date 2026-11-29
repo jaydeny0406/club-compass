@@ -167,3 +167,20 @@ export function formatEventWhen(e: Pick<ActivityEvent, "starts_at" | "ends_at" |
 export function eventLocalDate(e: Pick<ActivityEvent, "starts_at">, timeZone: string): string {
   return utcToZoned(e.starts_at, timeZone).date;
 }
+
+/**
+ * Last local date an event occupies. All-day events end at the following midnight, so their last
+ * day is the day before `ends_at`.
+ */
+export function eventLastLocalDate(e: Pick<ActivityEvent, "starts_at" | "ends_at" | "all_day">, timeZone: string): string {
+  if (!e.ends_at) return eventLocalDate(e, timeZone);
+  const end = utcToZoned(e.ends_at, timeZone);
+  const last = e.all_day || end.time === "00:00" ? addDays(end.date, -1) : end.date;
+  const start = eventLocalDate(e, timeZone);
+  return last < start ? start : last;
+}
+
+/** Events still happening or ahead of `today` (school-local date), in start order. */
+export function upcomingEvents<T extends Pick<ActivityEvent, "starts_at" | "ends_at" | "all_day">>(events: T[], timeZone: string, today: string): T[] {
+  return events.filter((e) => eventLastLocalDate(e, timeZone) >= today);
+}

@@ -97,21 +97,10 @@ create index activity_events_school_time on public.activity_events (school_id, s
 -- ---------------------------------------------------------------------------------------------
 -- Triggers
 -- ---------------------------------------------------------------------------------------------
-create function private.set_created_by() returns trigger
-language plpgsql set search_path = '' as $$
-begin
-  if auth.uid() is not null then
-    new.created_by := auth.uid();
-    new.updated_by := auth.uid();
-  end if;
-  return new;
-end;
-$$;
-
 create trigger touch before update on public.recurring_meetings for each row execute function private.touch_row();
 create trigger touch before update on public.activity_events for each row execute function private.touch_row();
-create trigger stamp before insert on public.recurring_meetings for each row execute function private.set_created_by();
-create trigger stamp before insert on public.activity_events for each row execute function private.set_created_by();
+create trigger stamp before insert on public.recurring_meetings for each row execute function private.stamp_created_by();
+create trigger stamp before insert on public.activity_events for each row execute function private.stamp_created_by();
 create trigger keys before update on public.recurring_meetings
   for each row execute function private.prevent_key_changes('id', 'school_id', 'activity_id', 'profile_id', 'created_by');
 create trigger keys before update on public.activity_events
@@ -225,5 +214,5 @@ grant update (title, event_type, starts_at, ends_at, all_day, location, attendan
   description, external_url, travel_note, show_on_calendar)
   on public.activity_events to authenticated;
 
+-- New trigger helpers in this migration are only called by triggers; nothing to grant.
 revoke execute on all functions in schema private from public, anon;
-grant execute on function private.profile_missing_fields(public.activity_profiles) to authenticated;

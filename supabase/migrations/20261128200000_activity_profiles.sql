@@ -196,20 +196,6 @@ begin
 end;
 $$;
 
--- Callable by editors (RLS-checked) so the UI can show what the database will require.
-create function public.activity_profile_missing_fields(p_profile_id uuid) returns text[]
-language plpgsql stable security definer set search_path = '' as $$
-declare
-  v public.activity_profiles;
-begin
-  if not private.can_view_profile(p_profile_id) then
-    raise exception 'Not allowed.' using errcode = '42501';
-  end if;
-  select * into v from public.activity_profiles where id = p_profile_id;
-  return private.profile_missing_fields(v);
-end;
-$$;
-
 -- ---------------------------------------------------------------------------------------------
 -- Status guard: lifecycle transitions, role checks, timestamps, review fields, publish rules.
 -- ---------------------------------------------------------------------------------------------
@@ -294,6 +280,18 @@ begin
 end;
 $$;
 
+-- New profiles start before publishing (rollover and setup create them as drafts); publishing
+-- always goes through the update guard above, which checks required answers.
+create function private.guard_profile_insert() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if auth.uid() is not null and new.status not in ('SETUP', 'STAFF_ASSIGNED', 'INVITED', 'DRAFT') then
+    raise exception 'New activity profiles start as drafts.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
 -- Only admins retire an activity or bring it back.
 create function private.guard_activity_update() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -311,6 +309,10 @@ create trigger keys before update on public.activity_profiles
   for each row execute function private.prevent_key_changes('id', 'school_id', 'activity_id', 'academic_year_id', 'created_by');
 create trigger guard before update on public.activity_profiles
   for each row execute function private.guard_profile_update();
+create trigger guard_insert before insert on public.activity_profiles
+  for each row execute function private.guard_profile_insert();
+create trigger stamp before insert on public.activity_profiles
+  for each row execute function private.stamp_created_by();
 create trigger guard_retire before update on public.activities
   for each row execute function private.guard_activity_update();
 
@@ -464,18 +466,25 @@ grant update (
   last_verified_at, review_note
 ) on public.activity_profiles to authenticated;
 
-revoke execute on all functions in schema public from public, anon;
-revoke execute on all functions in schema private from public, anon;
+-- Functions are not executable by default (Postgres grants EXECUTE to PUBLIC); re-grant only what
+-- policies and the app call directly. Helpers used inside SECURITY DEFINER code need no grant.
+revoke execute on all functions in schema public from public, anon, authenticated;
+revoke execute on all functions in schema private from public, anon, authenticated;
 grant execute on function
-  private.current_academic_year(uuid),
-  private.is_published_now(uuid),
+  private.has_role(uuid, public.app_role[]),
+  private.is_member(uuid),
+  private.is_admin(uuid),
+  private.is_staff_or_admin(uuid),
+  private.administers_user(uuid),
+  private.is_activity_staff(uuid),
+  private.can_edit_activity(uuid),
   private.can_view_activity(uuid),
   private.can_view_profile(uuid),
-  private.profile_missing_fields(public.activity_profiles),
-  private.slugify(text)
+  private.is_valid_timezone(text),
+  private.valid_domains(text[])
 to authenticated;
 grant execute on function
+  public.claim_school_memberships(),
   public.create_activity_draft(uuid, text, uuid, uuid, text),
-  public.set_activity_categories(uuid, uuid, uuid[]),
-  public.activity_profile_missing_fields(uuid)
+  public.set_activity_categories(uuid, uuid, uuid[])
 to authenticated;

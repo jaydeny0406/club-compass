@@ -7,7 +7,7 @@ import { toFormValues, type ActivityRecord } from "@/lib/activities/records";
 import { loadEditableRecord, loadTaxonomy, type Taxonomy } from "./queries";
 
 /** Publish requirements that are not single questionnaire fields (mirrors the database). */
-export async function extraChecks(record: ActivityRecord): Promise<ExtraCheck[]> {
+export function extraChecks(record: ActivityRecord): ExtraCheck[] {
   return [
     {
       key: "meeting_schedule",
@@ -37,8 +37,8 @@ export async function loadEditor(schoolSlug: string, activityId: string) {
   const ctx = await requireArea(schoolSlug, "staff");
   const record = await loadEditableRecord(ctx, activityId);
   if (!record) notFound();
-  const [taxonomy, extras] = await Promise.all([loadTaxonomy(ctx.school.id), extraChecks(record)]);
+  const taxonomy = await loadTaxonomy(ctx.school.id);
   const values = toFormValues(record);
-  const completeness = computeCompleteness(values, extras);
+  const completeness = computeCompleteness(values, extraChecks(record));
   return { ctx, record, taxonomy, values, completeness, steps: STEPS };
 }

@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { CONNECTION_ERROR } from "@/lib/activities/errors";
 import clsx from "clsx";
 import { ChoiceGroup, SelectField, TextField, formDataToObject } from "@/components/forms/fields";
 import { Notice } from "@/components/ui/notice";
@@ -12,6 +13,7 @@ import {
   EVENT_TYPE_OPTIONS,
   eventTypeLabel,
   formatEventWhen,
+  upcomingEvents,
   type ActivityEvent,
 } from "@/lib/activities/schedule";
 import { deleteEventAction, saveEventAction } from "./actions";
@@ -24,13 +26,13 @@ export function EventEditor({ schoolSlug, activityId, events, timeZone, today }:
   const [flash, setFlash] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const upcoming = events.filter((e) => utcToZoned(e.ends_at ?? e.starts_at, timeZone).date >= today);
+  const upcoming = upcomingEvents(events, timeZone, today);
   const past = events.filter((e) => !upcoming.includes(e));
 
   function remove(id: string) {
     if (!window.confirm("Remove this event?")) return;
     startTransition(async () => {
-      const res = await deleteEventAction(schoolSlug, activityId, id);
+      const res = await deleteEventAction(schoolSlug, activityId, id).catch(() => ({ ok: false as const, message: CONNECTION_ERROR }));
       setFlash(res);
       if (res.ok) router.refresh();
     });
@@ -145,10 +147,10 @@ function EventForm({
     values.all_day = formData.get("all_day") === "on";
     values.show_on_calendar = formData.get("show_on_calendar") === "on";
     startTransition(async () => {
-      const res = await saveEventAction(schoolSlug, activityId, event?.id ?? null, values);
+      const res = await saveEventAction(schoolSlug, activityId, event?.id ?? null, values).catch(() => ({ ok: false as const, message: CONNECTION_ERROR }));
       if (res.ok) onDone(res.message);
       else {
-        setErrors(res.errors ?? {});
+        setErrors("errors" in res && res.errors ? res.errors : {});
         setMessage(res.message);
       }
     });

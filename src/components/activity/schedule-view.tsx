@@ -1,10 +1,9 @@
 // Student-facing schedule, events, and "Can I join?" blocks. Text and icons carry meaning, not color.
 import clsx from "clsx";
 import type { ActivityRecord } from "@/lib/activities/records";
-import { describeMeeting, eventTypeLabel, formatEventWhen } from "@/lib/activities/schedule";
+import { describeMeeting, eventTypeLabel, formatEventWhen, upcomingEvents } from "@/lib/activities/schedule";
 import { canJoinInOctober, computeJoinStatus, type JoinState } from "@/lib/activities/join-status";
 import { joinInputFor } from "@/lib/activities/join-input";
-import { utcToZoned } from "@/lib/dates/zoned";
 import { NOT_PROVIDED } from "@/lib/activities/format";
 
 const STATE_STYLE: Record<JoinState, { icon: string; className: string }> = {
@@ -83,7 +82,7 @@ export function MeetingsView({ record }: { record: ActivityRecord }) {
 }
 
 export function EventsView({ record, timeZone, today }: { record: ActivityRecord; timeZone: string; today: string }) {
-  const upcoming = record.events.filter((e) => utcToZoned(e.ends_at ?? e.starts_at, timeZone).date >= today);
+  const upcoming = upcomingEvents(record.events, timeZone, today);
   if (upcoming.length === 0) return <p className="text-ink-muted">No upcoming events listed.</p>;
   return (
     <ul className="space-y-3">

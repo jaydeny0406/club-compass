@@ -107,7 +107,7 @@ test("staff completes the profile and submits it", async ({ page }) => {
 
 test("admin reviews and publishes; student sees it", async ({ page, browser }) => {
   await signIn(page, ACCOUNTS.admin);
-  await page.goto("/s/nnhs/admin/activities?status=SUBMITTED");
+  await page.goto("/s/nnhs/admin/activities?show=review");
   const row = page.getByRole("row").filter({ hasText: NAME });
   await row.getByRole("link", { name: /Review/ }).click();
   await expect(page.getByRole("heading", { name: NAME })).toBeVisible();

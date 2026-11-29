@@ -4,6 +4,7 @@ import { requireArea } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { listSchoolActivities } from "@/features/activities/queries";
 import { buttonClass, cardClass } from "@/components/ui/styles";
+import { adminFilterHref, findAdminFilter } from "@/features/admin/activity-filters";
 
 export const metadata: Metadata = { title: "Admin" };
 
@@ -16,24 +17,17 @@ export default async function AdminHome({ params }: PageProps<"/s/[schoolSlug]/a
     listSchoolActivities(school.id),
   ]);
   const byRole = (role: string) => (members ?? []).filter((m) => m.role === role).length;
-  const byStatus = (...s: string[]) => activities.filter((a) => s.includes(a.status)).length;
-  const base = `/s/${schoolSlug}/admin/activities`;
-
-  const stats: [string, number, string][] = [
-    ["Total activities", activities.length, base],
-    ["Published", byStatus("PUBLISHED"), `${base}?status=PUBLISHED`],
-    ["Waiting for review", byStatus("SUBMITTED"), `${base}?status=SUBMITTED`],
-    ["Needs changes", byStatus("NEEDS_REVISION"), `${base}?status=NEEDS_REVISION`],
-    ["Drafts", byStatus("DRAFT"), `${base}?status=DRAFT`],
-    ["Not started", byStatus("SETUP", "STAFF_ASSIGNED", "INVITED"), `${base}?status=SETUP`],
-    ["No staff assigned", activities.filter((a) => a.maintainers.length === 0).length, base],
-  ];
+  const statKeys = ["all", "published", "review", "changes", "draft", "not-started", "unassigned"];
+  const stats = statKeys.map((key) => {
+    const filter = findAdminFilter(key);
+    return { key, label: key === "all" ? "Total activities" : filter.label, value: activities.filter(filter.matches).length };
+  });
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold tracking-tight">Admin</h1>
-        <Link href={base} className={buttonClass("primary")}>
+        <Link href={adminFilterHref(schoolSlug, "all")} className={buttonClass("primary")}>
           All activities
         </Link>
       </div>
@@ -42,11 +36,11 @@ export default async function AdminHome({ params }: PageProps<"/s/[schoolSlug]/a
           Activities this year
         </h2>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {stats.map(([label, value, href]) => (
-            <li key={label}>
-              <Link href={href} className={`${cardClass} block p-4 hover:border-brand`}>
-                <span className="block text-sm text-ink-muted">{label}</span>
-                <span className="block text-3xl font-bold">{value}</span>
+          {stats.map((stat) => (
+            <li key={stat.key}>
+              <Link href={adminFilterHref(schoolSlug, stat.key)} className={`${cardClass} block p-4 hover:border-brand`}>
+                <span className="block text-sm text-ink-muted">{stat.label}</span>
+                <span className="block text-3xl font-bold">{stat.value}</span>
               </Link>
             </li>
           ))}

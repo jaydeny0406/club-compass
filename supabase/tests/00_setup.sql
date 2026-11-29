@@ -5,12 +5,15 @@ select plan(1);
 
 create schema if not exists tests;
 
-create or replace function tests.make_user(p_id uuid, p_email text, p_name text default null)
+-- Creates an auth user with a sign-in identity ('google' by default, or 'email').
+create or replace function tests.make_user(p_id uuid, p_email text, p_name text default null, p_provider text default 'google')
 returns uuid language plpgsql as $$
 begin
   insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, raw_user_meta_data, created_at, updated_at)
   values ('00000000-0000-0000-0000-000000000000', p_id, 'authenticated', 'authenticated', p_email, now(),
           jsonb_build_object('full_name', coalesce(p_name, p_email)), now(), now());
+  insert into auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at)
+  values (p_id::text, p_id, jsonb_build_object('sub', p_id::text, 'email', p_email), p_provider, now(), now());
   return p_id;
 end;
 $$;
