@@ -34,14 +34,14 @@ $$;
 -- NNHS school 00000000-0000-4000-a000-000000000001, Riverbend ...02 (from seed.sql)
 create or replace function tests.setup() returns void language plpgsql as $$
 begin
-  perform tests.make_user('10000000-0000-4000-8000-000000000001', 'student1@stu.naperville203.org', 'Student One');
-  perform tests.make_user('10000000-0000-4000-8000-000000000002', 'student2@stu.naperville203.org', 'Student Two');
-  perform tests.make_user('10000000-0000-4000-8000-000000000003', 'sponsor@naperville203.org', 'Assigned Sponsor');
-  perform tests.make_user('10000000-0000-4000-8000-000000000004', 'teacher@naperville203.org', 'Unassigned Teacher');
-  perform tests.make_user('10000000-0000-4000-8000-000000000005', 'admin@naperville203.org', 'NNHS Admin');
-  perform tests.make_user('10000000-0000-4000-8000-000000000006', 'admin@riverbend-hs.test', 'Riverbend Admin');
-  perform tests.make_user('10000000-0000-4000-8000-000000000007', 'coach@riverbend-hs.test', 'Riverbend Coach');
-  perform tests.make_user('10000000-0000-4000-8000-000000000008', 'someone@gmail.com', 'Outsider');
+  perform tests.make_user('10000000-0000-4000-8000-000000000001', 'pgtap.student1@stu.naperville203.org', 'Student One');
+  perform tests.make_user('10000000-0000-4000-8000-000000000002', 'pgtap.student2@stu.naperville203.org', 'Student Two');
+  perform tests.make_user('10000000-0000-4000-8000-000000000003', 'pgtap.sponsor@naperville203.org', 'Assigned Sponsor');
+  perform tests.make_user('10000000-0000-4000-8000-000000000004', 'pgtap.teacher@naperville203.org', 'Unassigned Teacher');
+  perform tests.make_user('10000000-0000-4000-8000-000000000005', 'pgtap.admin@naperville203.org', 'NNHS Admin');
+  perform tests.make_user('10000000-0000-4000-8000-000000000006', 'pgtap.admin@riverbend-hs.test', 'Riverbend Admin');
+  perform tests.make_user('10000000-0000-4000-8000-000000000007', 'pgtap.coach@riverbend-hs.test', 'Riverbend Coach');
+  perform tests.make_user('10000000-0000-4000-8000-000000000008', 'pgtap.someone@gmail.com', 'Outsider');
 
   insert into public.school_memberships (school_id, user_id, role) values
     ('00000000-0000-4000-a000-000000000001', '10000000-0000-4000-8000-000000000001', 'STUDENT'),

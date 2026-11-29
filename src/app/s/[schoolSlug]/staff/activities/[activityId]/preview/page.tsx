@@ -1,0 +1,53 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { loadEditor } from "@/features/activities/editor-data";
+import { ActivityProfileView } from "@/components/activity/profile-view";
+import { StatusBadge } from "@/components/activity/badges";
+import { StatusActions } from "@/features/activities/status-actions";
+import { buttonClass, cardClass } from "@/components/ui/styles";
+
+export const metadata: Metadata = { title: "Preview" };
+
+export default async function PreviewPage({ params }: PageProps<"/s/[schoolSlug]/staff/activities/[activityId]/preview">) {
+  const { schoolSlug, activityId } = await params;
+  const { ctx, record, completeness } = await loadEditor(schoolSlug, activityId);
+  const base = `/s/${schoolSlug}/staff/activities/${activityId}`;
+
+  return (
+    <div className="space-y-6">
+      <div className={`${cardClass} flex flex-wrap items-center justify-between gap-3 border-dashed p-4`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <strong>Student preview</strong>
+          <StatusBadge status={record.profile.status} />
+          <span className="text-sm text-ink-muted">This is exactly what students see once it is published.</span>
+        </div>
+        <div className="flex gap-2">
+          <Link href={`${base}/edit?step=1`} className={buttonClass("secondary", "sm")}>
+            Edit
+          </Link>
+          <Link href={`${base}/edit?step=9`} className={buttonClass("primary", "sm")}>
+            Review and publish
+          </Link>
+        </div>
+      </div>
+
+      <ActivityProfileView record={record} />
+
+      {ctx.role === "ADMIN" ? (
+        <section aria-labelledby="admin-review" className={`${cardClass} space-y-3 p-5`}>
+          <h2 id="admin-review" className="text-lg font-semibold">
+            Admin review
+          </h2>
+          <StatusActions
+            schoolSlug={schoolSlug}
+            activityId={activityId}
+            status={record.profile.status}
+            isAdmin
+            requireReview={ctx.school.requireReview}
+            canSubmit={completeness.missing.length === 0}
+          />
+        </section>
+      ) : null}
+    </div>
+  );
+}

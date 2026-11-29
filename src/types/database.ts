@@ -63,6 +63,76 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"activity_categories": {
+                  Row: {
+                    "activity_id": string,"category_id": string,"created_at": string,"is_primary": boolean,"school_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activity_id": string,"category_id": string,"created_at"?: string,"is_primary"?: boolean,"school_id": string
+                  }
+                  Update: {
+                    "activity_id"?: string,"category_id"?: string,"created_at"?: string,"is_primary"?: boolean,"school_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "activity_categories_activity_id_school_id_fkey"
+      columns: ["activity_id","school_id"]
+isOneToOne: false
+      referencedRelation: "activities"
+      referencedColumns: ["id","school_id"]
+    },{
+      foreignKeyName: "activity_categories_category_id_school_id_fkey"
+      columns: ["category_id","school_id"]
+isOneToOne: false
+      referencedRelation: "categories"
+      referencedColumns: ["id","school_id"]
+    }
+                  ]
+                },"activity_profiles": {
+                  Row: {
+                    "academic_year_id": string,"activity_id": string,"additional_costs": string | null,"approx_participants": number | null,"busy_periods": string | null,"contact_email": string | null,"course_prerequisites": string | null,"created_at": string,"created_by": string | null,"description": string | null,"equipment": string | null,"evening_commitment": Database["public"]['Enums']["answer"] | null,"experience_level": Database["public"]['Enums']["experience_level"] | null,"experience_notes": string | null,"fee_amount": number | null,"fee_notes": string | null,"fundraising": string | null,"goals": string | null,"grade_levels": (number)[],"has_fees": Database["public"]['Enums']["answer"] | null,"id": string,"ideal_student": string | null,"join_steps": string | null,"join_type": Database["public"]['Enums']["join_type"] | null,"join_type_other": string | null,"last_verified_at": string | null,"major_events_per_year": number | null,"max_participants": number | null,"nature": Database["public"]['Enums']["activity_nature"] | null,"next_meeting_info": string | null,"outside_work": Database["public"]['Enums']["answer"] | null,"overnight_travel": Database["public"]['Enums']["answer"] | null,"practical_notes": string | null,"prerequisites": string | null,"published_at": string | null,"question_instructions": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"school_id": string,"seasonal_variation": Database["public"]['Enums']["answer"] | null,"seasons": (Database["public"]['Enums']["season"])[],"signup_url": string | null,"social_links": (string)[],"sponsor_names": string | null,"status": Database["public"]['Enums']["profile_status"],"student_leaders": string | null,"submitted_at": string | null,"summary": string | null,"transportation": string | null,"travel_required": Database["public"]['Enums']["answer"] | null,"typical_session": string | null,"updated_at": string,"updated_by": string | null,"website_url": string | null,"weekend_commitment": Database["public"]['Enums']["answer"] | null,"weekly_hours_max": number | null,"weekly_hours_min": number | null,"weekly_hours_typical": number | null,"what_students_do": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "academic_year_id": string,"activity_id": string,"additional_costs"?: string | null,"approx_participants"?: number | null,"busy_periods"?: string | null,"contact_email"?: string | null,"course_prerequisites"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"equipment"?: string | null,"evening_commitment"?: Database["public"]['Enums']["answer"] | null,"experience_level"?: Database["public"]['Enums']["experience_level"] | null,"experience_notes"?: string | null,"fee_amount"?: number | null,"fee_notes"?: string | null,"fundraising"?: string | null,"goals"?: string | null,"grade_levels"?: (number)[],"has_fees"?: Database["public"]['Enums']["answer"] | null,"id"?: string,"ideal_student"?: string | null,"join_steps"?: string | null,"join_type"?: Database["public"]['Enums']["join_type"] | null,"join_type_other"?: string | null,"last_verified_at"?: string | null,"major_events_per_year"?: number | null,"max_participants"?: number | null,"nature"?: Database["public"]['Enums']["activity_nature"] | null,"next_meeting_info"?: string | null,"outside_work"?: Database["public"]['Enums']["answer"] | null,"overnight_travel"?: Database["public"]['Enums']["answer"] | null,"practical_notes"?: string | null,"prerequisites"?: string | null,"published_at"?: string | null,"question_instructions"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"school_id": string,"seasonal_variation"?: Database["public"]['Enums']["answer"] | null,"seasons"?: (Database["public"]['Enums']["season"])[],"signup_url"?: string | null,"social_links"?: (string)[],"sponsor_names"?: string | null,"status"?: Database["public"]['Enums']["profile_status"],"student_leaders"?: string | null,"submitted_at"?: string | null,"summary"?: string | null,"transportation"?: string | null,"travel_required"?: Database["public"]['Enums']["answer"] | null,"typical_session"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"website_url"?: string | null,"weekend_commitment"?: Database["public"]['Enums']["answer"] | null,"weekly_hours_max"?: number | null,"weekly_hours_min"?: number | null,"weekly_hours_typical"?: number | null,"what_students_do"?: string | null
+                  }
+                  Update: {
+                    "academic_year_id"?: string,"activity_id"?: string,"additional_costs"?: string | null,"approx_participants"?: number | null,"busy_periods"?: string | null,"contact_email"?: string | null,"course_prerequisites"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"equipment"?: string | null,"evening_commitment"?: Database["public"]['Enums']["answer"] | null,"experience_level"?: Database["public"]['Enums']["experience_level"] | null,"experience_notes"?: string | null,"fee_amount"?: number | null,"fee_notes"?: string | null,"fundraising"?: string | null,"goals"?: string | null,"grade_levels"?: (number)[],"has_fees"?: Database["public"]['Enums']["answer"] | null,"id"?: string,"ideal_student"?: string | null,"join_steps"?: string | null,"join_type"?: Database["public"]['Enums']["join_type"] | null,"join_type_other"?: string | null,"last_verified_at"?: string | null,"major_events_per_year"?: number | null,"max_participants"?: number | null,"nature"?: Database["public"]['Enums']["activity_nature"] | null,"next_meeting_info"?: string | null,"outside_work"?: Database["public"]['Enums']["answer"] | null,"overnight_travel"?: Database["public"]['Enums']["answer"] | null,"practical_notes"?: string | null,"prerequisites"?: string | null,"published_at"?: string | null,"question_instructions"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"school_id"?: string,"seasonal_variation"?: Database["public"]['Enums']["answer"] | null,"seasons"?: (Database["public"]['Enums']["season"])[],"signup_url"?: string | null,"social_links"?: (string)[],"sponsor_names"?: string | null,"status"?: Database["public"]['Enums']["profile_status"],"student_leaders"?: string | null,"submitted_at"?: string | null,"summary"?: string | null,"transportation"?: string | null,"travel_required"?: Database["public"]['Enums']["answer"] | null,"typical_session"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"website_url"?: string | null,"weekend_commitment"?: Database["public"]['Enums']["answer"] | null,"weekly_hours_max"?: number | null,"weekly_hours_min"?: number | null,"weekly_hours_typical"?: number | null,"what_students_do"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "activity_profiles_academic_year_id_school_id_fkey"
+      columns: ["academic_year_id","school_id"]
+isOneToOne: false
+      referencedRelation: "academic_years"
+      referencedColumns: ["id","school_id"]
+    },{
+      foreignKeyName: "activity_profiles_activity_id_school_id_fkey"
+      columns: ["activity_id","school_id"]
+isOneToOne: false
+      referencedRelation: "activities"
+      referencedColumns: ["id","school_id"]
+    },{
+      foreignKeyName: "activity_profiles_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "activity_profiles_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "activity_profiles_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"activity_staff": {
                   Row: {
                     "activity_id": string,"created_at": string,"created_by": string | null,"school_id": string,"title": string | null,"user_id": string
@@ -195,14 +265,23 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "claim_school_memberships":
+            "activity_profile_missing_fields":
+{ Args: { "p_profile_id": string }; Returns: (string)[]
+                           },
+"claim_school_memberships":
 { Args: Record<PropertyKey, never>; Returns: {
               "is_active": boolean,"role": Database["public"]['Enums']["app_role"],"school_name": string,"school_slug": string
             }[]
+                           },
+"create_activity_draft":
+{ Args: { "p_activity_type_id": string,"p_name": string,"p_primary_category_id": string,"p_school_id": string,"p_short_name"?: string }; Returns: string
+                           },
+"set_activity_categories":
+{ Args: { "p_activity_id": string,"p_additional_category_ids"?: (string)[],"p_primary_category_id": string }; Returns: undefined
                            }
           }
           Enums: {
-            "app_role": "STUDENT"|"STAFF"|"ADMIN"
+            "activity_nature": "COMPETITIVE"|"RECREATIONAL"|"SERVICE"|"CREATIVE"|"ACADEMIC"|"MIXED","answer": "YES"|"NO"|"VARIES"|"NOT_APPLICABLE","app_role": "STUDENT"|"STAFF"|"ADMIN","experience_level": "NONE"|"BEGINNER_FRIENDLY"|"SOME_HELPFUL"|"ADVANCED","join_type": "OPEN"|"APPLICATION"|"TRYOUT"|"AUDITION"|"INVITATION"|"COURSE_BASED"|"OTHER","profile_status": "SETUP"|"STAFF_ASSIGNED"|"INVITED"|"DRAFT"|"SUBMITTED"|"NEEDS_REVISION"|"APPROVED"|"PUBLISHED"|"INACTIVE","season": "FALL"|"WINTER"|"SPRING"|"SUMMER"|"YEAR_ROUND"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -318,7 +397,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "app_role": ["STUDENT", "STAFF", "ADMIN"]
+            "activity_nature": ["COMPETITIVE", "RECREATIONAL", "SERVICE", "CREATIVE", "ACADEMIC", "MIXED"],"answer": ["YES", "NO", "VARIES", "NOT_APPLICABLE"],"app_role": ["STUDENT", "STAFF", "ADMIN"],"experience_level": ["NONE", "BEGINNER_FRIENDLY", "SOME_HELPFUL", "ADVANCED"],"join_type": ["OPEN", "APPLICATION", "TRYOUT", "AUDITION", "INVITATION", "COURSE_BASED", "OTHER"],"profile_status": ["SETUP", "STAFF_ASSIGNED", "INVITED", "DRAFT", "SUBMITTED", "NEEDS_REVISION", "APPROVED", "PUBLISHED", "INACTIVE"],"season": ["FALL", "WINTER", "SPRING", "SUMMER", "YEAR_ROUND"]
           }
         }
 } as const
