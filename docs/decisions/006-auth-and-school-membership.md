@@ -1,0 +1,20 @@
+# 006 Sign-in and how people join a school
+
+**Decision (confirmed by product owner 2026-11-28, details pending where noted).**
+* Production sign-in is **Google school accounts** through Supabase Auth's Google provider.
+* Each school lists `student_email_domains` and `staff_email_domains`. For NNHS:
+  `stu.naperville203.org` → `STUDENT`, `naperville203.org` → `STAFF`. Domains match exactly
+  (`a@stu.naperville203.org` does not match `naperville203.org`).
+* After sign-in, `/auth/callback` calls `claim_school_memberships()`. That `SECURITY DEFINER`
+  function reads the verified email from `auth.users` (never from the browser), and creates a
+  `STUDENT` or `STAFF` membership for every school whose domain matches, only if the user has no
+  membership there yet. It never upgrades, downgrades or reactivates an existing membership, and it
+  can never grant `ADMIN`.
+* Auto-granting `STAFF` to the teacher domain is the current default (pending confirmation). STAFF
+  can only edit activities they are assigned to or created themselves.
+* `ADMIN` is granted only by an existing admin (M7 UI) or by seed scripts.
+* A signed-in account with no matching domain and no membership sees a "not available for your
+  account" page.
+* **Local development only:** an email + password form for seeded test accounts is shown when
+  `NEXT_PUBLIC_ENABLE_PASSWORD_LOGIN=true` and the app is not a production build. Production builds
+  never render it, and hosted Supabase should keep email sign-up disabled.

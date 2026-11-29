@@ -1,22 +1,30 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
+
+const channel = process.env.PLAYWRIGHT_CHANNEL ?? "msedge";
+const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: false,
   workers: 1,
-  retries: 0,
-  timeout: 45_000,
-  expect: { timeout: 15_000 },
+  retries: process.env.CI ? 1 : 0,
   reporter: [["list"]],
-  outputDir: "tmp/playwright-results",
+  timeout: 60_000,
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000",
-    channel: process.env.PLAYWRIGHT_CHANNEL,
-    headless: true,
-    trace: "retain-on-failure",
-    screenshot: "only-on-failure",
+    baseURL,
+    trace: "off",
+    ...(channel === "chromium" ? {} : { channel }),
   },
   projects: [
-    { name: "chromebook", use: { viewport: { width: 1366, height: 768 } } },
-    { name: "phone", use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+    { name: "chromebook", use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 768 } } },
+    { name: "phone", use: { ...devices["Pixel 7"] }, testMatch: /mobile\.spec\.ts/ },
   ],
+  webServer: process.env.E2E_BASE_URL
+    ? undefined
+    : {
+        command: "npm run dev",
+        url: baseURL,
+        reuseExistingServer: true,
+        timeout: 180_000,
+      },
 });

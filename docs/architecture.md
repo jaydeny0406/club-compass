@@ -1,156 +1,295 @@
-# Club Compass v3 architecture
+# Club Compass architecture package
 
-Source: Club_Compass_Codex_Master_Build_Prompt_v3.docx, sections 1–20 and appendices, supplied November 11, 2026. This replaces the September phase plan. The current delivery stops at Milestones 0 and 1.
+This document is the "first task" deliverable from the v3 build spec (section 20). It locks the
+entity model, permissions, routes, form architecture, time model and test strategy before feature
+code is written. Decisions that the spec leaves open are recorded in `docs/decisions/`.
 
-## Product and scope
+Status: covers Milestones 0-3 in detail and reserves the shape of Milestones 4-10.
 
-Club Compass is a school-agnostic, browser-first activity discovery and planning service. NNHS is the first pilot; school identity, timezone, academic years, types, and categories are database configuration. The supplied research (662 survey responses, 300 comments, 77% wishing they had learned of an activity earlier, 54% very likely to use the site, and 14% participating in zero activities) motivates discovery, current joining information, mobile usability, and practical scheduling. These are supplied research claims, not independently validated analytics.
+---
 
-A modular Next.js App Router monolith uses React, TypeScript, Tailwind, Zod, Supabase Auth, and PostgreSQL. Server Components render data; interactive forms use Client Components. Session cookies are refreshed by the Supabase SSR client in proxy.ts. Runtime queries always use the public key plus the user's identity. Privileged bootstrap scripts run locally, never in a browser bundle.
+## 1. Entity relationship model
 
-Milestone 1 includes minimal Activity, ActivityProfile, AcademicYear, ActivityType and ActivityStaff records to prove assignment permissions. These are security fixtures and read-only portal foundations, not a completed activity authoring feature. Milestone 2 extends these tables with the questionnaire rather than replacing them.
+```
+schools 1──* academic_years
+schools 1──* school_memberships *──1 user_profiles (1──1 auth.users)
+schools 1──* activity_types
+schools 1──* categories
+schools 1──* activities
+activities *──1 activity_types
+activities *──* categories            (through activity_categories, one row flagged is_primary)
+activities *──* user_profiles         (staff maintainers, through activity_staff)
+activities 1──* activity_profiles     (one per academic year; holds status + questionnaire answers)
+activity_profiles 1──* recurring_meetings
+activity_profiles 1──* activity_events
 
-## Complete relationship model
-
-```mermaid
-erDiagram
-  AUTH_USER ||--|| USER_PROFILE : identifies
-  SCHOOL ||--o{ SCHOOL_MEMBERSHIP : grants
-  USER_PROFILE ||--o{ SCHOOL_MEMBERSHIP : joins
-  SCHOOL ||--o{ ACADEMIC_YEAR : defines
-  SCHOOL ||--o{ ACTIVITY_TYPE : configures
-  SCHOOL ||--o{ CATEGORY : configures
-  SCHOOL ||--o{ ACTIVITY : owns
-  ACTIVITY_TYPE ||--o{ ACTIVITY : classifies
-  ACTIVITY ||--o{ ACTIVITY_PROFILE : versions
-  ACADEMIC_YEAR ||--o{ ACTIVITY_PROFILE : scopes
-  ACTIVITY_PROFILE ||--o{ ACTIVITY_CATEGORY : tags
-  CATEGORY ||--o{ ACTIVITY_CATEGORY : labels
-  ACTIVITY ||--o{ ACTIVITY_STAFF : assigns
-  SCHOOL_MEMBERSHIP ||--o{ ACTIVITY_STAFF : authorizes
-  ACTIVITY_PROFILE ||--o{ RECURRING_MEETING : schedules
-  ACTIVITY_PROFILE ||--o{ ACTIVITY_EVENT : announces
-  ACTIVITY ||--o{ INVITATION : onboards
-  USER_PROFILE ||--o{ STUDENT_PLAN : owns
-  STUDENT_PLAN ||--o{ STUDENT_PLAN_ACTIVITY : contains
-  ACTIVITY_PROFILE ||--o{ STUDENT_PLAN_ACTIVITY : references
-  USER_PROFILE ||--o{ PERSONAL_BUSY_BLOCK : owns
+Reserved for later milestones (not created yet):
+schools 1──* invitations              (M7)
+user_profiles 1──* student_plans *──* activities  (through student_plan_activities, M5)
+user_profiles 1──* personal_busy_blocks           (M6)
 ```
 
-See [entity-model.md](entity-model.md) for required/optional fields, keys, ownership and rollout. Activities have one structural type and multiple discovery categories in v3; see decision 002. A profile's publication state and facts are versioned by academic year, while the Activity UUID and slug remain stable.
+Why the profile is versioned by academic year: activity identity (name, type, categories, slug)
+is stable across years, but the questionnaire answers, schedule and events change every year.
+Keeping one `activity_profiles` row per `(activity, academic_year)` lets the admin prepare next
+year's version (M7 rollover) without touching what students see this year, and keeps history.
+Students always read the profile for the school's **current** academic year with status
+`PUBLISHED`.
 
-## Role and permission matrix
+Every school-scoped row carries `school_id`. Child tables use **composite foreign keys**
+`(parent_id, school_id) → parent(id, school_id)`, so the database itself guarantees that an
+activity can never point at another school's category, type, academic year or staff member.
 
-An ACTIVE membership grants one role per school. A person can belong to multiple schools with different roles. No role supplied by a browser, email domain, URL, or auth user_metadata grants privileges.
+## 2. Entities, required vs optional fields
 
-| Operation | Visitor | STUDENT | STAFF | ADMIN |
-| --- | --- | --- | --- | --- |
-| Read school portal and current published profiles | No | Own schools | Own schools | Own schools |
-| Read draft / historical profiles | No | No | Assigned activities | All own-school activities |
-| Edit activity name or profile description (M1 DB boundary) | No | No | Assigned only | Own school |
-| Create/submit profiles (M2) | No | No | School policy / assigned | Own school |
-| Publish/unpublish (M2/M7) | No | No | Only via future explicit school policy | Own school |
-| Change membership roles or assignments | No | No | No | Controlled future admin workflow |
-| Read/write private plans and busy blocks (M5/M6) | No | Own records | No | No normal admin access |
-| Cross-school private read/write | No | No | No | No |
-| Read own minimal user profile | No | Yes | Yes | Yes |
+`*` = required (NOT NULL). Everything else is optional. All tables have `created_at`, and mutable
+tables have `updated_at` (maintained by trigger).
 
-M1 deliberately grants no application INSERT/UPDATE/DELETE on memberships or assignments, and no profile status update. Bootstrap is the only membership provisioning path until controlled onboarding exists. ADMIN is school-scoped; a future PLATFORM_ADMIN must use a separate audited access model.
+| Entity | Fields |
+|---|---|
+| schools | id*, slug* (unique, `a-z0-9-`), name*, timezone* (IANA, validated), student_email_domains* / staff_email_domains* (text[], may be empty), staff_can_create_activities* (default true), require_review* (default true) |
+| academic_years | id*, school_id*, label* (e.g. `2026-2027`), start_date*, end_date*, is_current* (max one per school) |
+| user_profiles | id* (= auth.users.id), email*, display_name |
+| school_memberships | id*, school_id*, user_id*, role* (`STUDENT`/`STAFF`/`ADMIN`), is_active* |
+| activity_types | id*, school_id*, code*, name*, sort_order*, is_active* |
+| categories | id*, school_id*, code*, name*, color_key*, sort_order*, is_active* |
+| activities | id*, school_id*, slug* (unique per school), name*, short_name, activity_type_id*, tags* (text[]), is_retired*, created_by, updated_by |
+| activity_categories | activity_id*, category_id*, school_id*, is_primary* |
+| activity_staff | activity_id*, user_id*, school_id*, title (e.g. "Head coach"), created_by |
+| activity_profiles | id*, school_id*, activity_id*, academic_year_id*, status*; questionnaire fields (all optional at the database level while drafting; see section 8); submitted_at, published_at, last_verified_at, review_note, reviewed_by, updated_by |
+| recurring_meetings | id*, school_id*, activity_id*, profile_id*, title, recurrence_type*, weekdays* (ISO 1-7), start_time, end_time, start_date, end_date, season, location, attendance_requirement*, schedule_precision*, notes, sort_order* |
+| activity_events | id*, school_id*, activity_id*, profile_id*, title*, event_type*, starts_at* (timestamptz), ends_at, all_day*, location, attendance_requirement*, event_status*, description, external_url, travel_note, show_on_calendar* |
 
-## Authorization and RLS
+Database checks enforce shape rules that never depend on the step a staff member is on: time
+ranges are ordered, weekly hours are `min <= typical <= max`, weekdays are 1-7, a meeting that is
+not `VARIES` has days and times, and a `VARIES` meeting has an explanatory note.
 
-Each protected route checks a verified auth user and ACTIVE membership for the URL school. Nested staff/admin layouts check allowed roles; each page/data query also checks so a layout is never the sole boundary. Server Actions re-check before any mutation. Missing login redirects to /login; authenticated but wrong-school access returns a non-disclosing 404; wrong-role access redirects to that school's authorized landing page.
+## 3. Role-permission matrix
 
-RLS is enabled on every exposed table. Explicit table/column grants are separate from row predicates. Composite foreign keys include school_id on every child relationship. Helper functions in a non-exposed private schema have fixed empty search_path and narrowly scoped boolean outputs. SECURITY DEFINER helpers avoid recursive membership policies; they derive identity from auth.uid(). They never accept an arbitrary caller user ID.
+Roles are stored in `school_memberships` and only ever read from the database. The browser never
+supplies a role.
 
-Student visibility requires active school + active membership + active activity + PUBLISHED profile in the current academic year. STAFF can additionally see and update assigned activities. ADMIN can read its school's activities and profiles; it cannot administer another school. Students cannot modify activity data; staff cannot publish, reassign, change school ownership or self-promote. Immutable school ownership and column grants prevent moving records across tenants.
+| Capability | STUDENT | STAFF | ADMIN |
+|---|---|---|---|
+| Read school name/slug/timezone | ✓ | ✓ | ✓ |
+| Read published activities, current-year profile, meetings, events in own school | ✓ | ✓ | ✓ |
+| Read unpublished profile | ✗ | assigned only | ✓ (own school) |
+| Create activity draft | ✗ | if `staff_can_create_activities` | ✓ |
+| Edit activity identity, profile, meetings, events | ✗ | assigned only | ✓ (own school) |
+| Save draft / submit for review | ✗ | assigned only | ✓ |
+| Publish | ✗ | only if school has `require_review = false` | ✓ |
+| Return for revision, approve, deactivate | ✗ | ✗ | ✓ |
+| Assign staff to activities | ✗ | ✗ | ✓ |
+| Manage memberships, categories, types, years, settings | ✗ | ✗ | ✓ |
+| Read own memberships / own user profile | ✓ | ✓ | ✓ |
+| Read other users' profiles | ✗ | ✗ | members of own school |
+| Anything in another school | ✗ | ✗ | ✗ |
+| Private plans / busy blocks (M5-M6) | own only | ✗ | ✗ in normal UI |
 
-## Lifecycle and rollover
+`ADMIN` is the school-level operations role. It can later be split into `SCHOOL_ADMIN` and
+`PLATFORM_ADMIN` by adding an enum value and a separate platform table, without touching
+activity entities.
 
-Profile status: SETUP → STAFF_ASSIGNED → INVITED → DRAFT → SUBMITTED → APPROVED → PUBLISHED; SUBMITTED → NEEDS_REVISION → DRAFT/SUBMITTED; PUBLISHED → INACTIVE. ADMIN approves/publishes or returns for revision. STAFF may edit assigned descriptive facts; publishing is an explicit server/database workflow, not a free-form status field.
+## 4. RLS and authorization strategy
 
-Each Activity has one ActivityProfile per AcademicYear. Rollover creates a new year's DRAFT profile with selected copied descriptive fields. It does not update or delete the previous year's profile. Schedules and events reference the profile's year; dates must fit the intended season/year. Activation of a new current year is atomic, with at most one current year per school. Copied schedules, deadlines, costs and contacts need verification; last_verified_at is cleared. Historical student plan items retain their original year and are not silently transferred.
+* RLS is enabled on every table in `public`. Default grants are revoked from `anon` and
+  `authenticated`, then only the needed operations are granted back table by table.
+* Permission predicates live in a non-exposed `private` schema as `SECURITY DEFINER`,
+  `STABLE` SQL functions with an empty `search_path`:
+  `private.is_member(school)`, `private.has_role(school, roles[])`, `private.is_admin(school)`,
+  `private.is_activity_staff(activity)`, `private.can_edit_activity(activity)`,
+  `private.can_view_profile(profile)`. Policies call them as `(select private.fn(...))` so they
+  are evaluated once per statement.
+* Cross-school isolation comes from two layers: every policy is scoped by the row's
+  `school_id` through those predicates, and composite foreign keys make cross-school references
+  impossible to write.
+* Trigger guards cover what RLS cannot express per column:
+  * ids and `school_id` are immutable after insert;
+  * `activity_profiles.status` transitions follow the lifecycle matrix and check the caller's
+    role (section 5); review fields are admin-only;
+  * a profile can only enter `SUBMITTED`/`APPROVED`/`PUBLISHED` when the publish-required fields
+    are present;
+  * `activity_staff.user_id` must hold an active STAFF or ADMIN membership in the same school;
+  * an admin cannot demote or deactivate their own membership (prevents lockout).
+* Multi-row creates that must be atomic (activity + primary category + current-year profile +
+  creator assignment) go through one `SECURITY DEFINER` RPC, `create_activity_draft`, which
+  re-checks permissions itself. Membership claiming after Google sign-in goes through `claim_school_memberships`, which
+  reads the verified email server-side and only grants `STUDENT` or `STAFF` by school email domain,
+  never `ADMIN`, and never changes an existing membership.
+* The Next.js server re-checks the same rules (`src/lib/permissions`) to give friendly
+  redirects, but the database is the source of truth. The service-role key is only used by local
+  scripts and is never imported by app code (`scripts/check-secrets.mjs` fails the build if it is).
 
-M1 implements academic-year identity and profile separation; copy-forward, status transitions and verification UI are deferred.
+## 5. Activity lifecycle and academic-year rollover
 
-## Routes and layouts
+Profile status (`activity_profiles.status`):
 
-| Route | Access / implementation |
-| --- | --- |
-| / | Public neutral welcome and sign-in entry |
-| /login, /auth/callback | Public authentication endpoints |
-| /schools | Signed-in school chooser; redirects single-membership users |
-| /s/[schoolSlug] | Protected school entry; redirects by role |
-| /s/[schoolSlug]/explore | Any active member; current published fixtures only in M1 |
-| /s/[schoolSlug]/activities/[activitySlug] | Current published profile; M1 foundation |
-| /s/[schoolSlug]/account | Own membership and account |
-| /s/[schoolSlug]/staff | STAFF or ADMIN; assigned activity summary |
-| /s/[schoolSlug]/admin | ADMIN only; own-school counts |
-| /s/[schoolSlug]/staff/activities/... | M2 authoring/edit/preview; M3 schedule/events |
-| /s/[schoolSlug]/my-plan, /compare | M5 |
-| /s/[schoolSlug]/calendar | M6 |
-| /s/[schoolSlug]/admin/{activities,staff,invitations,categories,settings} | M7 operational tools |
-
-Root layout supplies accessible framing. School layout supplies identity and role-aware navigation. Staff/admin layouts reinforce role boundaries. Login success goes to the user's role landing page, or school chooser for multiple memberships. Sign out clears the browser session and refreshes all layouts. Visiting Explore never changes the signed-in identity.
-
-## Source boundaries
-
-```text
-src/app/                         routes, layouts, route handlers
-src/components/layout/          shared presentation
-src/features/auth/              login/sign-out forms and actions
-src/features/activities/        authorized read queries, later authoring
-src/lib/auth/                   verified session, membership and route guards
-src/lib/permissions/            pure role and assignment rules
-src/lib/validation/             runtime schemas
-src/lib/supabase/               browser/server clients and environment parsing
-src/types/                      domain and generated database types
-src/test/                       unit tests
-tests/e2e/                      repeatable browser regression checks
-supabase/migrations/            ordered forward-only v3 schema
-supabase/tests/                 transactional pgTAP allow/deny tests
-scripts/                       local bootstrap, config, validation
-docs/decisions/                 explicit assumptions and tradeoffs
+```
+SETUP → STAFF_ASSIGNED → INVITED → DRAFT → SUBMITTED → APPROVED → PUBLISHED → INACTIVE
+                                     ↑         │
+                                     └─ NEEDS_REVISION ←┘ (admin returns it)
 ```
 
-## Questionnaire architecture (M2)
+Allowed transitions:
 
-Nine steps: identity/classification; purpose; eligibility/joining; commitment; recurring schedule; events/deadlines; leadership/contact; practical costs/equipment/transport; review. Use a mature form library (React Hook Form planned), Zod schemas per step, and a server save service that verifies assignment and school on every write. Nullable drafts permit partial progress; a separate publication schema validates required descriptions, joining instructions, contact, and commitment. Structured choices use enums, numeric ranges, IDs and arrays; narrative notes supplement rather than replace structured data.
+| From | To | Who |
+|---|---|---|
+| SETUP, STAFF_ASSIGNED, INVITED, NEEDS_REVISION | DRAFT | assigned staff, admin |
+| DRAFT, NEEDS_REVISION | SUBMITTED | assigned staff, admin |
+| SUBMITTED | NEEDS_REVISION, APPROVED, PUBLISHED | admin |
+| APPROVED | PUBLISHED, NEEDS_REVISION | admin |
+| DRAFT, NEEDS_REVISION | PUBLISHED | assigned staff only when `require_review = false`; admin |
+| PUBLISHED | DRAFT (unpublish), INACTIVE | admin |
+| any | INACTIVE | admin |
+| INACTIVE | DRAFT | admin |
+| SETUP → STAFF_ASSIGNED → INVITED | automatic as admin assigns/invites (M7) |
 
-Server autosave is debounced and versioned with updated_at/optimistic concurrency to detect lost updates. Display saving/saved/offline/error states. Preserve local recovery drafts keyed by user/school/profile; clear only after confirmed persistence. Local recovery is not the source of truth. Staff can return after publication; draft revisions and publication policy must be explicit. No questionnaire/UI saves are implemented in M1.
+Editing the answers of a `PUBLISHED` profile does **not** change its status: staff are the source
+of truth, so corrections go live immediately (see decision 004). `published_at` records the
+first publish, `updated_at`/`updated_by` record every change, and `last_verified_at` is set when
+staff press "Mark as verified" or submit/publish.
 
-## Scheduling and conflict strategy (M3/M6)
+Rollover (M7): admin creates the next `academic_years` row, then "Copy to next academic year"
+clones a profile and its meetings (not dated events) into the new year as `DRAFT`. When the admin
+flips `is_current`, students start seeing the new year's published profiles. Nothing is deleted.
+A profile is **stale** when it has not been verified since the current year's `start_date`.
 
-School timezone is an IANA identifier supplied by school configuration, not a framework default. Recurring times are local date/time values plus weekday numbers (ISO Monday=1…Sunday=7), recurrence and effective date range. Events store start/end timestamptz in UTC. Busy blocks use the student's school timezone and optional dates; no timezone inference from the computer.
+## 6. Route map and role-based layouts
 
-Project recurrences into actual dated intervals for the requested visible range before comparing. Convert using a timezone-aware library with explicit DST policy: skip nonexistent local occurrences with a visible warning; select the earlier offset for ambiguous times and label it. Reject zero/negative durations; split overnight recurring blocks into adjacent day rows initially. Permit multi-day dated events. Date endpoints for recurrence are inclusive; intervals are half-open [start,end). Conflicts satisfy startA < endB AND startB < endA. Touching boundaries do not overlap. Return both IDs, date, intersection start/end and precision; tentative/varied schedules generate possible-conflict warnings. Never block saving an activity or automatically remove it.
+```
+/                                   school picker + sign-in entry
+/login                              "Continue with Google" (+ local-only password form)
+/auth/callback                      OAuth code exchange, then claim memberships by email domain
+/no-access                          signed in, but no school membership
+/auth/signout                       POST, clears session
 
-Required fixtures: M/W/F work 17:00–19:00 against Monday 16:30–17:30 yields 17:00–17:30; touching Tuesday times do not conflict; different weekdays do not conflict; Friday 18:00–20:00 event against work yields 18:00–19:00. Compare event/event, event/recurrence and recurrence/recurrence with date ranges and DST. Unknown/varies is not interpreted as free time.
+/s/[schoolSlug]                     layout: must be signed in and a member; redirects to role home
+  /explore                          STUDENT+ (M4 builds the full directory)
+  /activities/[activitySlug]        STUDENT+  published profile view
+  /account                          STUDENT+
+  /my-plan, /compare, /calendar     reserved (M5, M6)
+  /staff                            layout: STAFF or ADMIN
+    /activities                     My Activities
+    /activities/new
+    /activities/[activityId]/edit?step=1..9   questionnaire (steps 5/6 link to the pages below)
+    /activities/[activityId]/schedule
+    /activities/[activityId]/events
+    /activities/[activityId]/preview
+  /admin                            layout: ADMIN
+    /activities                     all activities, statuses, review actions
+    /staff, /invitations, /categories, /settings   reserved (M7)
+```
 
-## Privacy threat review
+`src/proxy.ts` refreshes the Supabase session cookie on every request and does an optimistic
+redirect to `/login` for `/s/*` when there is no session. Real checks happen in the layouts
+(`requireMembership`, `requireRole`) and, finally, in RLS.
 
-| Threat | Boundary / mitigation |
-| --- | --- |
-| School ID tampering | Verify membership at DAL and action; composite keys; RLS checks active membership and school |
-| Role spoofing / self-promotion | Membership roles in protected rows, no browser writes, never trust user_metadata |
-| Unassigned staff writes | RLS checks ActivityStaff and active STAFF membership, including direct API calls |
-| Private student schedules leaked to staff/admin | Future plans/busy blocks have owner-only policies, no admin override or global support UI |
-| Sensitive busy labels (religion, employment, health) | Labels/notes optional; generic Busy default; no logs, telemetry or client analytics of content |
-| Service credentials in browser | Public key only in runtime; privileged local scripts kept outside src; secret check |
-| Session theft / stale role | SSR cookie refresh, verified getUser, per-request membership checks, safe internal redirects, no shared user data cache |
-| Old-year/private drafts exposed | Published-current-year visibility, no fallback fixture bypass when backend fails |
-| Invitation theft | Future random single-use expiring tokens stored hashed; bind acceptance to authenticated email and activity |
-| Auth/database failures mistaken for empty data | Error boundaries and actionable setup instructions; fail closed |
-| Excess data collection | No GPA, grades, student IDs, demographics, college preferences, advertising or behavioral profiling |
+## 7. Folder structure
 
-Plans, busy blocks and invitations are design-only until their milestones; do not claim implemented privacy tests for absent tables.
+```
+src/
+  app/                    routes only; thin pages that call features/ and lib/
+  components/             presentational building blocks
+    activity/  forms/  layout/  ui/
+  features/               server actions + client components per domain
+    auth/  activities/  admin/  staff/  scheduling/
+  lib/
+    supabase/             server/browser clients, proxy session helper
+    auth/                 session + membership loading, role guards
+    permissions/          pure permission helpers mirrored from SQL
+    validation/           zod schemas (questionnaire steps, meetings, events)
+    dates/                school-timezone conversion, formatting
+    activities/           completeness, join status, schedule summaries, catalog values
+  types/database.ts       generated by `supabase gen types` (committed)
+  test/                   vitest unit + component tests
+supabase/
+  migrations/             ordered SQL migrations (source of truth for schema)
+  tests/                  pgTAP RLS allow/deny tests
+  seed.sql                local demo data only
+scripts/                  local tooling (env configure, seed users, type gen, secret scan)
+tests/e2e/                Playwright journeys
+docs/                     this package, decisions, milestone reports
+```
 
-## Migration, seeding and testing
+## 8. Staff questionnaire form architecture
 
-Fresh v3 project uses separate project ID/ports and new migration history. Old code remains recoverable at git commit 055557b and its database volumes remain untouched. Do not run v3 migrations against the old project. Production upgrades require explicit reviewed export/transform/import, not a reset.
+* Nine steps, matching spec section 5. Steps 1-4, 7 and 8 are forms on
+  `/staff/activities/[id]/edit?step=N`. Step 5 (schedule) and step 6 (events) are list editors on
+  their own pages because each holds many rows. Step 9 is the review page.
+* One zod schema per step in `src/lib/validation/activity.ts`. Draft saves validate **types and
+  shapes only** (every field optional) so partial work always saves. Publish-required fields are
+  declared once in `src/lib/activities/completeness.ts` and drive the progress indicator, the
+  "missing" list, the completion percentage, and the submit button. The same rule is enforced
+  again by a database trigger when status moves to SUBMITTED/APPROVED/PUBLISHED.
+* Client forms use React Hook Form with the zod resolver. Autosave: after 1.2 s without changes
+  the form calls a server action (`saveActivityStep`) that re-validates with the same schema,
+  checks permissions, and writes. The header shows "Saving…", "Saved 3:42 PM" or a retry error.
+  Leaving a step also saves.
+* Teacher-facing copy never shows database terms (no "enum", "null", "row"). Every structured
+  question that might not apply offers "Varies" and/or "Not applicable".
+* Preview renders the exact same `ActivityProfileView` component students see.
 
-Migrations are transactional, immutable after application, and applied in order. Seed contains only clearly fictional activities for the NNHS demo and a second fictional school; no real survey respondents or staff are imported. Local bootstrap creates three roles per school and assigns staff using a privileged client only after enforcing loopback/project identity. Accounts are email-confirmed locally. Hosted accounts require trusted administrative provisioning; local fixed passwords are never seeded remotely.
+## 9. Scheduling, time model and conflict strategy
 
-Unit tests exercise role decisions, tenant matching, safe return URLs and input/configuration validation. SQL tests impersonate anon, students, assigned/unassigned staff, admins, suspended members and other schools. Assert allowed and denied operations, immutable ownership, forbidden publication and self-promotion, and draft/history visibility. Browser tests use the real login forms, inspect cookies through behavior, test refresh/signout, role/wrong-school routes, and phone/Chromebook widths. Typecheck, ESLint, production build and secret checks gate each milestone. M0 has no database tables and records SQL gate as not applicable, not passed.
+* Each school has an IANA `timezone`; nothing hard-codes `America/Chicago`.
+* **Recurring meetings** store local wall-clock `time` values plus ISO weekdays and an optional
+  local `date` range, because "Tuesdays 3:30" means 3:30 at the school regardless of daylight
+  saving.
+* **Dated events** store `timestamptz` (UTC). Staff type local date/time; the server converts
+  with the school timezone (`src/lib/dates/zoned.ts`, `Intl`-based, DST-safe, unit tested). The UI
+  formats back to the school timezone.
+* **Join status** (`src/lib/activities/join-status.ts`) is a pure function of the profile's join
+  fields, deadline-type events, the school's "today" and the academic year. It answers
+  "Can I join now?" (Open now / Rolling / Opens on… / Closed for this season / Check with the
+  sponsor) and "Can I still join in October?" with an explanation.
+* **Conflict engine** (M6) will be a pure function over projected intervals using
+  `startA < endB && startB < endA` (touching boundaries do not conflict), with confirmed vs
+  possible conflicts depending on `schedule_precision` / `event_status`. Meetings are projected
+  into concrete local intervals per week; events are already concrete.
 
-See [implementation-plan.md](implementation-plan.md), [design-system.md](design-system.md), [decisions/001-v3-restart.md](decisions/001-v3-restart.md) and the milestone reports for evidence.
+## 10. Privacy threat review
+
+| Threat | Mitigation |
+|---|---|
+| Another student reads my busy blocks / plans (M5-6) | Owner-only RLS on those tables (`user_id = auth.uid()`), no staff/admin policies, pgTAP deny tests |
+| Staff or admin browses student schedules | No policy grants it; admin UI never queries those tables. Any future support tool must be a separate, audited, consent-based design |
+| School A reads School B drafts or users | All policies scoped by `school_id` membership; composite FKs; cross-school pgTAP tests |
+| Self-promotion to STAFF/ADMIN | Memberships writable only by that school's admins; the claim RPC derives the role from the verified Google email domain and never grants ADMIN |
+| Service-role key leaks to browser | Only `NEXT_PUBLIC_SUPABASE_URL` and publishable key reach the client; secret scan in `npm run check` |
+| Over-collection | No GPA, grades, student ID, demographics. Profiles hold email + optional display name only |
+| Student leader contact details exposed | Questionnaire collects leader names/titles only, no personal contact fields |
+| Event spam / profiling | No ads, no tracking scripts, no analytics in V1 |
+
+## 11. Migration, seed and testing strategy
+
+* Migrations are plain SQL in `supabase/migrations`, applied with `supabase db reset` locally and
+  `supabase db push` for a hosted project. Types are regenerated with `npm run db:types` and
+  committed.
+* `supabase/seed.sql` creates two demo schools (NNHS and a second school for isolation tests),
+  academic years and representative activities. Local test accounts are created by
+  `npm run db:seed-users` through the Auth admin API (never in production).
+* Tests:
+  * Vitest unit tests for join status, schedule summaries, timezone conversion, validation
+    schemas, completeness and permission helpers; React Testing Library for key form components.
+  * pgTAP (`npm run db:test`) for RLS allow/deny by role and across schools, status guards,
+    self-promotion, and composite-FK isolation.
+  * Playwright (`npm run test:e2e`) for sign-in per role, protected routes, and the staff
+    create → autosave → schedule → event → preview → submit → admin publish → student view loop.
+* `npm run check` = unit tests + typecheck + lint + secret scan. Every milestone runs it plus
+  `db:test`, `build` and the e2e suite.
+
+## 12. Milestone checklist
+
+| # | Milestone | Gate | State |
+|---|---|---|---|
+| 0 | Architecture & repo foundation | docs, app boots, env template, migrations folder, no secrets | this rebuild |
+| 1 | School, auth, roles, security | 3 roles sign in; protected routes; staff can't edit unassigned; cross-school tests pass | this rebuild |
+| 2 | Staff activity creation & maintenance | create/complete/edit later; required fields validate; draft persists; preview renders | this rebuild |
+| 3 | Schedules, events, joining windows | complex schedules; event CRUD; profile answers when/how to join | this rebuild |
+| 4 | Student Explore directory | search, filters, sorting, category colors, detail pages | next |
+| 5 | Save, My Plan, Compare | | |
+| 6 | Personal calendar & conflicts | | |
+| 7 | Admin portal & resilience | assignment, invitations, rollover, stale data | |
+| 8 | Mobile / a11y / performance QA | | |
+| 9 | Demo data & deployment | | |
+| 10 | Optional "Find activities that fit me" | | |

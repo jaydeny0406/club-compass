@@ -1,14 +1,29 @@
-import type { Metadata } from "next";
-import type { ReactNode } from "react";
-import Link from "next/link";
-import { AccountNavigation } from "@/components/layout/account-navigation";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
-export const metadata: Metadata = { title: { default: "Club Compass", template: "%s | Club Compass" }, description: "Discover, understand and plan your school activities." };
-export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="en"><body>
-    <a className="skip-link" href="#main-content">Skip to content</a>
-    <header className="site-header shell"><Link className="brand" href="/"><span className="brand-mark" aria-hidden="true">C</span>Club Compass</Link><AccountNavigation /></header>
-    {children}
-    <footer className="shell site-footer"><span>Club Compass</span><p>A place for every interest. A plan that fits your life.</p></footer>
-  </body></html>;
+
+export const metadata: Metadata = {
+  title: { default: "Club Compass", template: "%s · Club Compass" },
+  description: "Discover, compare, and plan school activities that fit your interests and your time.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#1f4e79",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en">
+      <body className="min-h-dvh">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:shadow"
+        >
+          Skip to content
+        </a>
+        {children}
+      </body>
+    </html>
+  );
 }
