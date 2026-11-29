@@ -112,3 +112,24 @@ const CATEGORY_CLASSES: Record<CategoryColorKey, string> = {
 export function categoryClasses(colorKey: string): string {
   return CATEGORY_CLASSES[(CATEGORY_COLOR_KEYS as readonly string[]).includes(colorKey) ? (colorKey as CategoryColorKey) : "other"];
 }
+
+const CATEGORY_ACCENT: Record<CategoryColorKey, string> = {
+  stem: "border-t-cat-stem",
+  business: "border-t-cat-business",
+  arts: "border-t-cat-arts",
+  music: "border-t-cat-music",
+  writing: "border-t-cat-writing",
+  service: "border-t-cat-service",
+  culture: "border-t-cat-culture",
+  civics: "border-t-cat-civics",
+  health: "border-t-cat-health",
+  athletics: "border-t-cat-athletics",
+  recreation: "border-t-cat-recreation",
+  academic: "border-t-cat-academic",
+  other: "border-t-cat-other",
+};
+
+/** Top-border accent color for cards (paired with a text category chip). */
+export function categoryAccentClass(colorKey: string): string {
+  return CATEGORY_ACCENT[(CATEGORY_COLOR_KEYS as readonly string[]).includes(colorKey) ? (colorKey as CategoryColorKey) : "other"];
+}

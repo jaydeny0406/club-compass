@@ -309,6 +309,58 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"student_plan_activities": {
+                  Row: {
+                    "activity_id": string,"added_at": string,"plan_id": string,"school_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activity_id": string,"added_at"?: string,"plan_id": string,"school_id": string,"user_id": string
+                  }
+                  Update: {
+                    "activity_id"?: string,"added_at"?: string,"plan_id"?: string,"school_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_plan_activities_activity_id_school_id_fkey"
+      columns: ["activity_id","school_id"]
+isOneToOne: false
+      referencedRelation: "activities"
+      referencedColumns: ["id","school_id"]
+    },{
+      foreignKeyName: "student_plan_activities_plan_id_school_id_user_id_fkey"
+      columns: ["plan_id","school_id","user_id"]
+isOneToOne: false
+      referencedRelation: "student_plans"
+      referencedColumns: ["id","school_id","user_id"]
+    }
+                  ]
+                },"student_plans": {
+                  Row: {
+                    "created_at": string,"id": string,"is_default": boolean,"name": string,"school_id": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"is_default"?: boolean,"name"?: string,"school_id": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"is_default"?: boolean,"name"?: string,"school_id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_plans_school_id_fkey"
+      columns: ["school_id"]
+isOneToOne: false
+      referencedRelation: "schools"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "student_plans_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"user_profiles": {
                   Row: {
                     "created_at": string,"display_name": string | null,"email": string,"id": string,"updated_at": string
@@ -339,6 +391,9 @@ isOneToOne: false
                            },
 "set_activity_categories":
 { Args: { "p_activity_id": string,"p_additional_category_ids"?: (string)[],"p_primary_category_id": string }; Returns: undefined
+                           },
+"set_activity_saved":
+{ Args: { "p_activity_id": string,"p_saved": boolean }; Returns: boolean
                            }
           }
           Enums: {

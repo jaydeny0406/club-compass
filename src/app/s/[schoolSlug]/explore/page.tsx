@@ -1,70 +1,102 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireArea } from "@/lib/auth/session";
-import { listPublishedActivities } from "@/features/activities/queries";
-import { formatWeeklyHours } from "@/lib/activities/format";
-import { isBeginnerFriendly } from "@/lib/activities/catalog";
-import { primaryCategory } from "@/lib/activities/records";
-import { CategoryChip, Pill } from "@/components/activity/badges";
-import { cardClass } from "@/components/ui/styles";
-import { JoinPill } from "@/components/activity/schedule-view";
-import { summarizeMeetings } from "@/lib/activities/schedule";
+import { listPublishedActivities, loadTaxonomy } from "@/features/activities/queries";
+import { loadSavedActivityIds } from "@/features/plans/queries";
+import { SaveButton } from "@/features/plans/save-button";
+import { CompareToggle } from "@/features/compare/compare-selection";
+import { ExploreControls } from "@/features/explore/explore-controls";
+import { activeFilterCount, categoryCounts, exploreActivities, parseExploreQuery } from "@/lib/activities/directory";
 import { todayInZone } from "@/lib/dates/zoned";
+import { ActivityCard } from "@/components/activity/activity-card";
+import { buttonClass, cardClass } from "@/components/ui/styles";
 
 export const metadata: Metadata = { title: "Explore activities" };
 
-export default async function ExplorePage({ params }: PageProps<"/s/[schoolSlug]/explore">) {
+export default async function ExplorePage({ params, searchParams }: PageProps<"/s/[schoolSlug]/explore">) {
   const { schoolSlug } = await params;
-  const { school } = await requireArea(schoolSlug, "student");
-  const activities = await listPublishedActivities(school.id);
+  const query = parseExploreQuery(await searchParams);
+  const { school, user } = await requireArea(schoolSlug, "student");
+  const [all, taxonomy, saved] = await Promise.all([
+    listPublishedActivities(school.id),
+    loadTaxonomy(school.id),
+    loadSavedActivityIds(school.id, user.id),
+  ]);
   const today = todayInZone(school.timezone);
+  const results = exploreActivities(all, query, school.timezone, today);
+  const counts = categoryCounts(all);
+  const filtered = activeFilterCount(query) > 0 || query.q !== "";
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Explore activities</h1>
-        <p className="text-ink-muted">
-          {activities.length} {activities.length === 1 ? "activity" : "activities"} at {school.name}
-        </p>
+        <p className="text-ink-muted">Clubs, sports, teams and more at {school.name}, kept up to date by the staff who run them.</p>
       </div>
-      {activities.length === 0 ? (
-        <p className={`${cardClass} p-6 text-ink-muted`}>No activities have been published yet. Check back soon.</p>
-      ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {activities.map((record) => {
-            const primary = primaryCategory(record);
-            const { profile, activity } = record;
-            return (
-              <li key={activity.id} className={`${cardClass} flex flex-col gap-3 p-5`}>
-                <div className="flex flex-wrap gap-2">
-                  {primary ? <CategoryChip name={primary.name} colorKey={primary.colorKey} primary /> : null}
-                  <Pill>{activity.typeName}</Pill>
-                  {isBeginnerFriendly(profile.experience_level) ? <Pill tone="success">✓ Beginner friendly</Pill> : null}
-                </div>
-                <h2 className="text-lg font-semibold">
-                  <Link href={`/s/${schoolSlug}/activities/${activity.slug}`} className="hover:underline">
-                    {activity.name}
-                  </Link>
-                </h2>
-                <p className="text-sm">{profile.summary}</p>
-                <dl className="mt-auto space-y-1 text-sm">
-                  <div className="flex gap-1">
-                    <dt className="text-ink-muted">Time:</dt>
-                    <dd>{formatWeeklyHours(profile.weekly_hours_min, profile.weekly_hours_typical, profile.weekly_hours_max)}</dd>
-                  </div>
-                  <div className="flex gap-1">
-                    <dt className="text-ink-muted">Meets:</dt>
-                    <dd>{summarizeMeetings(record.meetings) ?? (profile.schedule_notes ? "See schedule notes" : "Not provided")}</dd>
-                  </div>
-                </dl>
-                <div>
-                  <JoinPill record={record} timeZone={school.timezone} today={today} />
+
+      <ExploreControls
+        query={query}
+        categoryOptions={taxonomy.categories
+          .filter((c) => counts.has(c.code))
+          .map((c) => ({ value: c.code, label: c.name, colorKey: c.colorKey, count: counts.get(c.code) ?? 0 }))}
+        typeOptions={taxonomy.activityTypes.map((t) => ({ value: t.id, label: t.name }))}
+      >
+      <section aria-labelledby="results-heading" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="results-heading" className="text-lg font-semibold" aria-live="polite">
+            {results.length} {results.length === 1 ? "activity" : "activities"}
+            {filtered ? ` match${results.length === 1 ? "es" : ""}` : ""}
+          </h2>
+          {filtered ? (
+            <Link href={`/s/${schoolSlug}/explore`} className={buttonClass("ghost", "sm")}>
+              Clear search and filters
+            </Link>
+          ) : null}
+        </div>
+
+        {results.length === 0 ? (
+          <div className={`${cardClass} space-y-3 p-6`}>
+            <p className="font-semibold">{all.length === 0 ? "No activities have been published yet." : "No activities match."}</p>
+            {all.length > 0 ? (
+              <>
+                <p className="text-ink-muted">Try fewer filters or a different word.</p>
+                <Link href={`/s/${schoolSlug}/explore`} className={buttonClass("primary", "sm")}>
+                  Clear filters
+                </Link>
+              </>
+            ) : (
+              <p className="text-ink-muted">Check back soon.</p>
+            )}
+          </div>
+        ) : (
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {results.map(({ record }) => (
+              <li key={record.activity.id} className="flex">
+                <div className="w-full">
+                  <ActivityCard
+                    record={record}
+                    schoolSlug={schoolSlug}
+                    timeZone={school.timezone}
+                    today={today}
+                    actions={
+                      <>
+                        <CompareToggle id={record.activity.id} name={record.activity.name} />
+                        <SaveButton
+                          schoolSlug={schoolSlug}
+                          activityId={record.activity.id}
+                          activityName={record.activity.name}
+                          initiallySaved={saved.has(record.activity.id)}
+                        />
+                      </>
+                    }
+                  />
                 </div>
               </li>
-            );
-          })}
-        </ul>
-      )}
+            ))}
+          </ul>
+        )}
+      </section>
+      </ExploreControls>
     </div>
   );
 }

@@ -297,8 +297,8 @@ docs/                     this package, decisions, milestone reports
 | 1 | School, auth, roles, security | 3 roles sign in; protected routes; staff can't edit unassigned; cross-school tests pass | done (m1) |
 | 2 | Staff activity creation & maintenance | create/complete/edit later; required fields validate; draft persists; preview renders | done (m2) |
 | 3 | Schedules, events, joining windows | complex schedules; event CRUD; profile answers when/how to join | done (m3) |
-| 4 | Student Explore directory | search, filters, sorting, category colors, detail pages | next |
-| 5 | Save, My Plan, Compare | | |
+| 4 | Student Explore directory | search, filters, sorting, category colors, detail pages | done (m4) |
+| 5 | Save, My Plan, Compare | saved plan persists; 2-4 side by side; never ranks | done (m5) |
 | 6 | Personal calendar & conflicts | | |
 | 7 | Admin portal & resilience | assignment, invitations, rollover, stale data | |
 | 8 | Mobile / a11y / performance QA | | |

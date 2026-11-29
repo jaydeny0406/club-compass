@@ -23,3 +23,18 @@ test("staff can use the questionnaire on a phone", async ({ page }) => {
     await expectNoHorizontalScroll(page);
   }
 });
+
+test("students can filter and compare on a phone", async ({ page }) => {
+  await signIn(page, ACCOUNTS.student);
+  await page.goto("/s/nnhs/explore");
+  // Filters are tucked behind a button on small screens.
+  await expect(page.getByRole("group", { name: "Meets on" })).toBeHidden();
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await expect(page.getByRole("group", { name: "Meets on" })).toBeVisible();
+  await expectNoHorizontalScroll(page);
+
+  await page.goto("/s/nnhs/compare?ids=00000000-0000-4000-c000-000000000001,00000000-0000-4000-c000-000000000002");
+  await expect(page.getByRole("table")).toBeVisible();
+  // The table scrolls sideways inside its own box; the page itself does not.
+  await expectNoHorizontalScroll(page);
+});

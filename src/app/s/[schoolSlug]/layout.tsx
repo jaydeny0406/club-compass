@@ -3,18 +3,23 @@ import { requireMembership } from "@/lib/auth/session";
 import { canAccessArea, ROLE_LABEL } from "@/lib/permissions/roles";
 import { SchoolNav, type NavItem } from "@/components/layout/school-nav";
 import { SignOutButton } from "@/components/layout/sign-out-button";
+import { CompareProvider, CompareTray } from "@/features/compare/compare-selection";
 
 export default async function SchoolLayout({ children, params }: LayoutProps<"/s/[schoolSlug]">) {
   const { schoolSlug } = await params;
   const { school, role } = await requireMembership(schoolSlug);
   const base = `/s/${school.slug}`;
 
-  const nav: NavItem[] = [{ href: `${base}/explore`, label: "Explore" }];
+  const nav: NavItem[] = [
+    { href: `${base}/explore`, label: "Explore" },
+    { href: `${base}/my-plan`, label: "My Plan" },
+  ];
   if (canAccessArea(role, "staff")) nav.push({ href: `${base}/staff/activities`, label: "My Activities" });
   if (canAccessArea(role, "admin")) nav.push({ href: `${base}/admin`, label: "Admin" });
   nav.push({ href: `${base}/account`, label: "Account" });
 
   return (
+    <CompareProvider schoolSlug={school.slug}>
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -39,6 +44,8 @@ export default async function SchoolLayout({ children, params }: LayoutProps<"/s
       <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-8">
         {children}
       </main>
+      <CompareTray schoolSlug={school.slug} />
     </div>
+    </CompareProvider>
   );
 }
