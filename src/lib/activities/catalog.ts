@@ -7,6 +7,7 @@ export type Answer = Enums["answer"];
 export type ActivityNature = Enums["activity_nature"];
 export type ExperienceLevel = Enums["experience_level"];
 export type Season = Enums["season"];
+export type TeamFormat = Enums["team_format"];
 
 export type Option<T extends string = string> = { value: T; label: string; description?: string };
 
@@ -58,6 +59,12 @@ export const NATURE_OPTIONS: Option<ActivityNature>[] = [
   { value: "CREATIVE", label: "Creative" },
   { value: "ACADEMIC", label: "Academic" },
   { value: "MIXED", label: "A mix" },
+];
+
+export const TEAM_FORMAT_OPTIONS: Option<TeamFormat>[] = [
+  { value: "INDIVIDUAL", label: "Individual-based", description: "Students take part or compete on their own." },
+  { value: "TEAM", label: "Team-based", description: "Students work or compete as a team." },
+  { value: "BOTH", label: "Both", description: "A mix of individual and team work, e.g. individual events that score for the team." },
 ];
 
 export const EXPERIENCE_OPTIONS: Option<ExperienceLevel>[] = [

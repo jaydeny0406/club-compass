@@ -9,6 +9,7 @@ import {
   HOURS_OPTIONS,
   SORT_OPTIONS,
   STYLE_OPTIONS,
+  TEAM_FILTER_OPTIONS,
   TIME_OF_DAY_OPTIONS,
   activeFilterCount,
   type ExploreQuery,
@@ -184,6 +185,7 @@ function ControlsForm({ query, categoryOptions, typeOptions, children, onApplied
         {group("How to join", checks("join", JOIN_TYPE_OPTIONS, query.join))}
         {group("Can I join?", checks("open", AVAILABILITY_OPTIONS, query.availability))}
         {group("Season", checks("season", SEASON_OPTIONS, query.seasons))}
+        {group("Individual or team", checks("format", TEAM_FILTER_OPTIONS, query.formats))}
         {group(
           "Other",
           <div className="flex flex-wrap gap-2">

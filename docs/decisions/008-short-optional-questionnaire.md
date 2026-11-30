@@ -23,3 +23,8 @@
 
 Supersedes the required-field list in the architecture package (section 8). Replaces part of
 decision 005's assumptions about `experience_level` being required (it is now optional).
+
+**Addendum (2026-11-30).** New required question in "What it is", right after "Overall, this
+activity is…": **This activity is…** Individual-based / Team-based / Both (`team_format`). It is
+shown on the activity page and in Compare, and Explore has an "Individual or team" filter where
+"Both" matches either choice.

@@ -9,6 +9,7 @@ import {
   JOIN_TYPE_OPTIONS,
   NATURE_OPTIONS,
   SEASON_OPTIONS,
+  TEAM_FORMAT_OPTIONS,
   type Option,
 } from "./catalog";
 
@@ -101,6 +102,7 @@ export const STEPS: StepDef[] = [
       { name: "what_students_do", label: "What do students actually do?", kind: "textarea", target: "profile", maxLength: 3000 },
       { name: "typical_session", label: "What does a typical meeting or practice look like?", kind: "textarea", target: "profile", maxLength: 3000 },
       { name: "natures", label: "Overall, this activity is…", help: "Choose all that apply.", kind: "checkboxes", target: "profile", options: NATURE_OPTIONS },
+      { name: "team_format", label: "This activity is…", help: "Individual-based, team-based, or both.", kind: "radio", target: "profile", required: true, options: TEAM_FORMAT_OPTIONS },
     ],
   },
   {
@@ -174,7 +176,7 @@ export const STEPS: StepDef[] = [
     number: 7,
     slug: "review",
     title: "Review and publish",
-    intro: "Preview the student page and submit. Only the name, type, main category, summary and a meeting schedule are required; everything else helps students decide.",
+    intro: "Preview the student page and submit. Only the name, type, main category, summary, individual-or-team and a meeting schedule are required; everything else helps students decide.",
     kind: "review",
     fields: [],
   },

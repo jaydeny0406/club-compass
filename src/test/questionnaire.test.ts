@@ -33,7 +33,7 @@ describe("questionnaire definition", () => {
     // Keep in sync with private.profile_missing_fields() in the activity_profiles migration.
     const required = ALL_FIELDS.filter((f) => f.required && f.target !== "activity").map((f) => f.missingKey ?? f.name).sort();
     // The schedule requirement is checked separately (a meeting row or schedule notes).
-    expect(required).toEqual(["primary_category", "summary"]);
+    expect(required).toEqual(["primary_category", "summary", "team_format"]);
   });
 });
 
@@ -137,14 +137,14 @@ describe("completeness", () => {
 
   it("lists only the essentials as missing", () => {
     const c = computeCompleteness(toFormValues(record()), [schedule(false)]);
-    expect(c.missing.map((m) => m.key).sort()).toEqual(["meeting_schedule", "summary"]);
+    expect(c.missing.map((m) => m.key).sort()).toEqual(["meeting_schedule", "summary", "team_format"]);
     expect(c.steps[1]).toBe("answered");
     expect(c.steps[2]).toBe("missing-required");
     expect(c.steps[5]).toBe("not-started");
   });
 
   it("is ready to publish with the essentials, while the percentage encourages more", () => {
-    const c = computeCompleteness(toFormValues(record({ summary: "Fun" })), [schedule(true)]);
+    const c = computeCompleteness(toFormValues(record({ summary: "Fun", team_format: "TEAM" })), [schedule(true)]);
     expect(c.missing).toEqual([]);
     expect(c.percent).toBeGreaterThan(0);
     expect(c.percent).toBeLessThan(50);
@@ -152,9 +152,9 @@ describe("completeness", () => {
   });
 
   it("counts optional answers toward the percentage", () => {
-    const few = computeCompleteness(toFormValues(record({ summary: "Fun" })), [schedule(true)]);
+    const few = computeCompleteness(toFormValues(record({ summary: "Fun", team_format: "TEAM" })), [schedule(true)]);
     const more = computeCompleteness(
-      toFormValues(record({ summary: "Fun", description: "d", natures: ["MIXED", "SERVICE"], sponsor_names: "Ms. P" })),
+      toFormValues(record({ summary: "Fun", team_format: "TEAM", description: "d", natures: ["MIXED", "SERVICE"], sponsor_names: "Ms. P" })),
       [schedule(true)],
     );
     expect(more.answered).toBe(few.answered + 3);

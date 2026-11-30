@@ -1,6 +1,6 @@
 // Side-by-side comparison rows. Every row has one cell per activity, aligned in the same order,
 // and missing answers read "Not provided". Nothing is ranked or scored.
-import { EXPERIENCE_OPTIONS, JOIN_TYPE_OPTIONS, NATURE_OPTIONS, labelFor } from "./catalog";
+import { EXPERIENCE_OPTIONS, JOIN_TYPE_OPTIONS, NATURE_OPTIONS, TEAM_FORMAT_OPTIONS, labelFor } from "./catalog";
 import { NOT_PROVIDED, formatGrades, formatSeasons, formatWeeklyHours } from "./format";
 import { canJoinInOctober, computeJoinStatus } from "./join-status";
 import { joinInputFor } from "./join-input";
@@ -28,6 +28,7 @@ export function buildCompareRows(records: ActivityRecord[], timeZone: string, to
     row("summary", "What it is", (r) => orNP(r.profile.summary)),
     row("what", "What students do", (r) => orNP(r.profile.what_students_do)),
     row("type", "Type and categories", (r) => [r.activity.typeName, sortedCategories(r.categories).map((c) => c.name).join(", ")]),
+    row("team", "Individual or team", (r) => [labelFor(TEAM_FORMAT_OPTIONS, r.profile.team_format) ?? NOT_PROVIDED]),
     row("style", "Style", (r) =>
       r.profile.natures.length ? [r.profile.natures.map((n) => labelFor(NATURE_OPTIONS, n)).join(", ")] : [NOT_PROVIDED],
     ),

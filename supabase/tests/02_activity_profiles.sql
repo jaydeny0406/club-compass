@@ -1,7 +1,7 @@
 -- Milestone 2: profile visibility, editing rights, lifecycle/status guard, publish requirements,
 -- create-draft and category RPCs.
 begin;
-select plan(36);
+select plan(37);
 select tests.setup();
 
 -- Sponsor (…003) maintains Science Olympiad (published) and Track (draft) in these tests.
@@ -60,6 +60,9 @@ select tests.act_as('10000000-0000-4000-8000-000000000003');
 select throws_ok(
   $$ update public.activity_profiles set summary = null where id = '00000000-0000-4000-d000-000000000001' $$,
   '23514', null, 'a published profile cannot lose a required field');
+select throws_ok(
+  $$ update public.activity_profiles set team_format = null where id = '00000000-0000-4000-d000-000000000001' $$,
+  '23514', null, 'individual-or-team is required while published');
 select throws_ok(
   $$ update public.activity_profiles set review_note = 'Looks good' where id = '00000000-0000-4000-d000-000000000004' $$,
   '42501', null, 'staff cannot write review notes');

@@ -1,6 +1,6 @@
 // The student-facing activity page. Staff preview renders this exact component.
 import { CategoryChip, Pill } from "./badges";
-import { EXPERIENCE_OPTIONS, JOIN_TYPE_OPTIONS, NATURE_OPTIONS, isBeginnerFriendly, labelFor } from "@/lib/activities/catalog";
+import { EXPERIENCE_OPTIONS, JOIN_TYPE_OPTIONS, NATURE_OPTIONS, TEAM_FORMAT_OPTIONS, isBeginnerFriendly, labelFor } from "@/lib/activities/catalog";
 import {
   NOT_PROVIDED,
   formatAnswer,
@@ -94,6 +94,7 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
         <Prose label="A typical meeting or practice" value={profile.typical_session} />
         <Facts
           items={[
+            ["Individual or team", labelFor(TEAM_FORMAT_OPTIONS, profile.team_format) ?? NOT_PROVIDED],
             [
               "Style",
               profile.natures.length

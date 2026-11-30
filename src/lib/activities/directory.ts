@@ -1,7 +1,7 @@
 // Student Explore directory: search, combinable filters and sorting. Pure functions over published
 // activity records, driven by URL search params so results are linkable and work without JavaScript.
 // Decisions: docs/decisions/009-explore-filters.md.
-import type { ExperienceLevel, JoinType, Season } from "./catalog";
+import type { ExperienceLevel, JoinType, Season, TeamFormat } from "./catalog";
 import type { ActivityRecord } from "./records";
 import { computeJoinStatus, type JoinState } from "./join-status";
 import { joinInputFor } from "./join-input";
@@ -65,6 +65,12 @@ export const AVAILABILITY_OPTIONS: { value: JoinState; label: string }[] = [
   { value: "CLOSED", label: "Closed for this season" },
 ];
 
+/** Individual/team filter. Activities marked "Both" match either choice. */
+export const TEAM_FILTER_OPTIONS: { value: Exclude<TeamFormat, "BOTH">; label: string }[] = [
+  { value: "INDIVIDUAL", label: "Individual-based" },
+  { value: "TEAM", label: "Team-based" },
+];
+
 export const STYLE_OPTIONS = [
   { value: "competitive", label: "Competitive" },
   { value: "noncompetitive", label: "Not competitive" },
@@ -92,6 +98,7 @@ export type ExploreQuery = {
   join: JoinType[];
   availability: JoinState[];
   seasons: Season[];
+  formats: Exclude<TeamFormat, "BOTH">[];
   weekend: boolean;
   style: "competitive" | "noncompetitive" | null;
   sort: SortKey;
@@ -121,6 +128,7 @@ export function parseExploreQuery(params: Params): ExploreQuery {
     join: oneOf(list(params, "join"), ["OPEN", "APPLICATION", "TRYOUT", "AUDITION", "INVITATION", "COURSE_BASED", "OTHER"] as const),
     availability: oneOf(list(params, "open"), ["OPEN_NOW", "ROLLING", "UPCOMING", "CLOSED"] as const),
     seasons: oneOf(list(params, "season"), ["FALL", "WINTER", "SPRING", "SUMMER", "YEAR_ROUND"] as const),
+    formats: oneOf(list(params, "format"), ["INDIVIDUAL", "TEAM"] as const),
     weekend: list(params, "weekend").includes("1"),
     style: style === "competitive" || style === "noncompetitive" ? style : null,
     sort: (SORT_OPTIONS.some((o) => o.value === sortRaw) ? sortRaw : "name") as SortKey,
@@ -131,7 +139,7 @@ export function parseExploreQuery(params: Params): ExploreQuery {
 export function activeFilterCount(q: ExploreQuery): number {
   return (
     q.categories.length + q.types.length + q.days.length + q.times.length + q.hours.length + q.experience.length +
-    q.join.length + q.availability.length + q.seasons.length + (q.weekend ? 1 : 0) + (q.style ? 1 : 0)
+    q.join.length + q.availability.length + q.seasons.length + q.formats.length + (q.weekend ? 1 : 0) + (q.style ? 1 : 0)
   );
 }
 
@@ -195,6 +203,7 @@ export function matchesFilters(record: ActivityRecord, q: ExploreQuery, joinStat
     anyOf(q.join, profile.join_type ? [profile.join_type] : []) &&
     anyOf(q.availability, [joinState]) &&
     anyOf(q.seasons, profile.seasons.includes("YEAR_ROUND") ? ["FALL", "WINTER", "SPRING", "YEAR_ROUND"] : profile.seasons) &&
+    anyOf(q.formats, profile.team_format === "BOTH" ? ["INDIVIDUAL", "TEAM"] : profile.team_format ? [profile.team_format] : []) &&
     (!q.weekend || weekend) &&
     (q.style === null || (q.style === "competitive" ? competitive : !competitive))
   );

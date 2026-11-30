@@ -41,7 +41,7 @@ describe("StepForm", () => {
 
   it("has no manual save button: answers save automatically", () => {
     renderStep(2);
-    expect(screen.getAllByText("Required to publish")).toHaveLength(1);
+    expect(screen.getAllByText("Required to publish")).toHaveLength(2); // summary, individual or team
     expect(screen.queryByRole("button", { name: /save/i })).not.toBeInTheDocument();
     expect(screen.getByText("Changes save automatically.")).toBeInTheDocument();
   });

@@ -158,3 +158,7 @@ values
   ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000002', '00000000-0000-4000-d000-000000000002',
    'Regional Science Bowl', 'COMPETITION', '2027-02-06 08:00-06', '2027-02-06 15:00-06', false, 'Argonne National Laboratory', 'OPTIONAL', 'CONFIRMED',
    null, 'Parents drive.');
+
+-- Individual or team (2026-11-30).
+update public.activity_profiles set team_format = 'BOTH' where id in ('00000000-0000-4000-d000-000000000001', '00000000-0000-4000-d000-000000000004');
+update public.activity_profiles set team_format = 'TEAM' where id in ('00000000-0000-4000-d000-000000000002', '00000000-0000-4000-d000-000000000003', '00000000-0000-4000-d000-000000000101');

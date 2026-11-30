@@ -33,7 +33,8 @@ test("staff creates a draft and it autosaves", async ({ page }) => {
   await page.getByLabel("Type of activity").selectOption({ label: "Club" });
   await page.getByLabel("Main category").selectOption({ label: "Recreation" });
   await page.getByRole("button", { name: "Create draft and continue" }).click();
-  await expect(page.getByText("Draft created.")).toBeVisible();
+  // The first visit to the editor can compile slowly in dev mode.
+  await expect(page.getByText("Draft created.")).toBeVisible({ timeout: 45_000 });
   editUrl = page.url().split("?")[0]!;
 
   await goToStep(page, 2);
@@ -42,6 +43,7 @@ test("staff creates a draft and it autosaves", async ({ page }) => {
   await page.getByLabel("Full description").fill("A relaxed club for players of every level.");
   await page.getByLabel("Competitive", { exact: true }).check();
   await page.getByLabel("Recreational / for fun", { exact: true }).check();
+  await page.getByRole("group", { name: /This activity is/ }).getByLabel(/^Team-based/).check();
   await waitForSave(page);
 
   // Draft persists across a reload, including several "Overall, this activity is" choices.

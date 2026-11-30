@@ -95,18 +95,18 @@ describe("search", () => {
 describe("filters and sorting", () => {
   const chess = activity("Chess", {
     categories: ["RECREATION"],
-    profile: { weekly_hours_typical: 1, natures: ["RECREATIONAL"], experience_level: "NONE", join_any_time: "YES", seasons: ["YEAR_ROUND"] },
+    profile: { team_format: "INDIVIDUAL", weekly_hours_typical: 1, natures: ["RECREATIONAL"], experience_level: "NONE", join_any_time: "YES", seasons: ["YEAR_ROUND"] },
     meetings: [meeting({ weekdays: [3], start_time: "15:30:00" })],
   });
   const robotics = activity("Robotics", {
     categories: ["STEM"],
-    profile: { weekly_hours_typical: 8, natures: ["COMPETITIVE"], experience_level: "BEGINNER_FRIENDLY", join_after_start: "NO", seasons: ["FALL", "WINTER"], weekend_commitment: "YES", updated_at: "2026-11-20T00:00:00Z" },
+    profile: { team_format: "BOTH", weekly_hours_typical: 8, natures: ["COMPETITIVE"], experience_level: "BEGINNER_FRIENDLY", join_after_start: "NO", seasons: ["FALL", "WINTER"], weekend_commitment: "YES", updated_at: "2026-11-20T00:00:00Z" },
     meetings: [meeting({ weekdays: [1, 3], start_time: "15:15:00" }), meeting({ weekdays: [6], start_time: "09:00:00" })],
     events: [event({ starts_at: "2026-12-10T21:30:00Z" })],
   });
   const jazz = activity("Jazz Band", {
     categories: ["PERFORMING_ARTS"],
-    profile: { weekly_hours_typical: null, natures: ["CREATIVE"], seasons: ["SPRING"] },
+    profile: { team_format: "TEAM", weekly_hours_typical: null, natures: ["CREATIVE"], seasons: ["SPRING"] },
     meetings: [meeting({ weekdays: [2], start_time: "07:00:00" })],
   });
   const all = [robotics, jazz, chess];
@@ -128,6 +128,10 @@ describe("filters and sorting", () => {
     expect(run({ style: "noncompetitive" })).toEqual(["Chess", "Jazz Band"]);
     expect(run({ experience: ["NONE", "BEGINNER_FRIENDLY"] })).toEqual(["Chess", "Robotics"]);
     expect(run({ season: "FALL" })).toEqual(["Chess", "Robotics"]); // year-round counts for every season
+  });
+  it("filters individual vs team, with 'Both' matching either", () => {
+    expect(run({ format: "TEAM" })).toEqual(["Jazz Band", "Robotics"]);
+    expect(run({ format: "INDIVIDUAL" })).toEqual(["Chess", "Robotics"]);
   });
   it("filters by whether students can join now", () => {
     expect(run({ open: "ROLLING" })).toEqual(["Chess"]);
