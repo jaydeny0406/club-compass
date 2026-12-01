@@ -74,33 +74,32 @@ describe("schedule wording", () => {
 
 const YEAR = { yearStart: "2026-08-12", yearEnd: "2027-05-28" };
 const base = (over: Partial<JoinInput> = {}): JoinInput => ({
-  joinType: "OPEN", joinAnyTime: null, joinAfterStart: null, windowStart: null, windowEnd: null, deadlines: [], ...YEAR, ...over,
+  joinType: "OPEN", joinAnyTime: null, signupDeadline: null, deadlines: [], ...YEAR, ...over,
 });
 
 describe("can I join now?", () => {
   it("rolling join is always open", () => {
     expect(computeJoinStatus(base({ joinAnyTime: "YES" }), "2027-03-01").state).toBe("ROLLING");
   });
-  it("uses the join window before, during and after", () => {
-    const w = base({ windowStart: "2026-08-24", windowEnd: "2026-09-18" });
-    expect(computeJoinStatus(w, "2026-08-20")).toMatchObject({ state: "UPCOMING", label: "Opens Aug 24, 2026" });
-    expect(computeJoinStatus(w, "2026-09-18")).toMatchObject({ state: "OPEN_NOW", detail: "Join by Sep 18, 2026." });
-    expect(computeJoinStatus(w, "2026-10-01").state).toBe("CLOSED");
-    expect(computeJoinStatus({ ...w, joinAfterStart: "YES" }, "2026-10-01").state).toBe("OPEN_NOW");
+  it("is open until the sign-up deadline and closed after it", () => {
+    const d = base({ joinAnyTime: "NO", signupDeadline: "2026-09-18" });
+    expect(computeJoinStatus(d, "2026-08-20")).toMatchObject({ state: "OPEN_NOW", detail: "Sign up by Sep 18, 2026." });
+    expect(computeJoinStatus(d, "2026-09-18").state).toBe("OPEN_NOW");
+    expect(computeJoinStatus(d, "2026-10-01")).toMatchObject({ state: "CLOSED", detail: "The sign-up deadline was Sep 18, 2026." });
+    expect(computeJoinStatus({ ...d, joinAnyTime: "VARIES" }, "2026-10-01").state).toBe("CHECK");
   });
-  it("uses tryout and deadline events when there is no window", () => {
+  it("uses tryout and deadline events when there is no sign-up deadline", () => {
     const t = base({ joinType: "TRYOUT", deadlines: [
       { type: "TRYOUT", title: "Fall tryouts", date: "2026-11-10", status: "CONFIRMED" },
       { type: "TRYOUT", title: "Cancelled tryout", date: "2026-10-01", status: "CANCELLED" },
     ] });
     expect(computeJoinStatus(t, "2026-09-01")).toMatchObject({ state: "UPCOMING", label: "Fall tryouts: Nov 10" });
     expect(computeJoinStatus(t, "2026-12-01")).toMatchObject({ state: "CLOSED", detail: "Fall tryouts was Nov 10, 2026." });
+    expect(computeJoinStatus({ ...t, joinAnyTime: "VARIES" }, "2026-12-01").state).toBe("CHECK");
   });
-  it("falls back to the join-after-start answer", () => {
-    expect(computeJoinStatus(base({ joinAfterStart: "YES" }), "2027-01-10").state).toBe("OPEN_NOW");
-    expect(computeJoinStatus(base({ joinAfterStart: "NO" }), "2026-08-01").state).toBe("UPCOMING");
-    expect(computeJoinStatus(base({ joinAfterStart: "NO" }), "2026-09-01").state).toBe("CLOSED");
-    expect(computeJoinStatus(base({ joinAfterStart: "VARIES" }), "2026-09-01").state).toBe("CHECK");
+  it("asks students to check with the sponsor when there are no dates", () => {
+    expect(computeJoinStatus(base({ joinAnyTime: "NO" }), "2026-09-01").state).toBe("CHECK");
+    expect(computeJoinStatus(base({ joinAnyTime: "VARIES" }), "2026-09-01").state).toBe("CHECK");
     expect(computeJoinStatus(base(), "2026-09-01").state).toBe("CHECK");
   });
   it("is closed after the school year ends", () => {
@@ -114,19 +113,20 @@ describe("can I still join in October?", () => {
     expect(octoberRange("2027-01-10", "2027-12-10")).toEqual({ start: "2027-10-01", end: "2027-10-31" });
     expect(octoberRange("2027-01-10", "2027-06-10")).toBeNull();
   });
-  it("answers yes for rolling join and for windows that cover October", () => {
+  it("answers yes for rolling join and for sign-up deadlines in or after October", () => {
     expect(canJoinInOctober(base({ joinAnyTime: "YES" }))?.answer).toBe("YES");
-    expect(canJoinInOctober(base({ windowStart: "2026-09-20", windowEnd: "2026-10-05" }))?.answer).toBe("YES");
+    expect(canJoinInOctober(base({ signupDeadline: "2026-10-05" }))).toEqual({ answer: "YES", text: "Yes. Sign up by Oct 5, 2026." });
   });
-  it("answers no when the window or tryouts are over before October", () => {
-    expect(canJoinInOctober(base({ windowStart: "2026-08-24", windowEnd: "2026-09-18" }))).toEqual({ answer: "NO", text: "No. Sign-ups close Sep 18, 2026." });
+  it("answers no when the deadline or tryouts are over before October", () => {
+    expect(canJoinInOctober(base({ signupDeadline: "2026-09-18" }))).toEqual({ answer: "NO", text: "No. The sign-up deadline is Sep 18, 2026." });
     expect(canJoinInOctober(base({ deadlines: [{ type: "TRYOUT", title: "", date: "2026-09-15", status: "CONFIRMED" }] }))?.text).toBe("No. Tryout was Sep 15, 2026.");
   });
-  it("lets late joining override a closed window", () => {
-    expect(canJoinInOctober(base({ windowEnd: "2026-09-18", joinAfterStart: "YES" }))?.answer).toBe("YES");
+  it("answers maybe when staff say joining varies, even after a deadline", () => {
+    expect(canJoinInOctober(base({ signupDeadline: "2026-09-18", joinAnyTime: "VARIES" }))?.answer).toBe("MAYBE");
+    expect(canJoinInOctober(base({ joinAnyTime: "VARIES" }))?.answer).toBe("MAYBE");
+    expect(canJoinInOctober(base({ joinAnyTime: "NO" }))?.answer).toBe("MAYBE");
   });
-  it("answers maybe or unknown when staff say it varies or didn't answer", () => {
-    expect(canJoinInOctober(base({ joinAfterStart: "VARIES" }))?.answer).toBe("MAYBE");
+  it("answers unknown when staff didn't answer", () => {
     expect(canJoinInOctober(base())?.answer).toBe("UNKNOWN");
   });
 });

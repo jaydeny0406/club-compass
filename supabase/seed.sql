@@ -12,18 +12,17 @@ insert into public.academic_years (id, school_id, label, start_date, end_date, i
   ('00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-000000000001', '2026-2027', '2026-08-12', '2027-05-28', true),
   ('00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000001', '2027-2028', '2027-08-11', '2028-05-26', false),
   ('00000000-0000-4000-b000-000000000003', '00000000-0000-4000-a000-000000000002', '2026-2027', '2026-08-17', '2027-05-21', true);
-
--- Activity identity rows. Types are looked up by code so seed data stays school-agnostic.
-insert into public.activities (id, school_id, slug, name, short_name, activity_type_id, tags)
-select v.id::uuid, v.school_id::uuid, v.slug, v.name, v.short_name, t.id, v.tags
+-- Activity identity rows. Formats are looked up by code so seed data stays school-agnostic.
+insert into public.activities (id, school_id, slug, name, activity_type_id, tags)
+select v.id::uuid, v.school_id::uuid, v.slug, v.name, t.id, v.tags
 from (values
-  ('00000000-0000-4000-c000-000000000001', '00000000-0000-4000-a000-000000000001', 'science-olympiad', 'Science Olympiad', 'SciOly', 'COMPETITION_TEAM', array['science', 'engineering', 'competition']),
-  ('00000000-0000-4000-c000-000000000002', '00000000-0000-4000-a000-000000000001', 'science-bowl', 'Science Bowl', null, 'ACADEMIC_TEAM', array['science', 'trivia', 'buzzer']),
-  ('00000000-0000-4000-c000-000000000003', '00000000-0000-4000-a000-000000000001', 'key-club', 'Key Club', null, 'SERVICE_ORGANIZATION', array['volunteering', 'community']),
-  ('00000000-0000-4000-c000-000000000004', '00000000-0000-4000-a000-000000000001', 'boys-track-and-field', 'Boys Track & Field', 'Track', 'SPORT', array['running', 'throwing', 'jumping']),
-  ('00000000-0000-4000-c000-000000000005', '00000000-0000-4000-a000-000000000001', 'north-star-newspaper', 'The North Star Newspaper', 'North Star', 'PUBLICATION_MEDIA', array['journalism', 'writing', 'photography']),
-  ('00000000-0000-4000-c000-000000000101', '00000000-0000-4000-a000-000000000002', 'robotics', 'Riverbend Robotics', null, 'COMPETITION_TEAM', array['robots', 'engineering'])
-) as v(id, school_id, slug, name, short_name, type_code, tags)
+  ('00000000-0000-4000-c000-000000000001', '00000000-0000-4000-a000-000000000001', 'science-olympiad', 'Science Olympiad', 'COMPETITION_TEAM', array['science', 'engineering', 'competition']),
+  ('00000000-0000-4000-c000-000000000002', '00000000-0000-4000-a000-000000000001', 'science-bowl', 'Science Bowl', 'ACADEMIC_TEAM', array['science', 'trivia', 'buzzer']),
+  ('00000000-0000-4000-c000-000000000003', '00000000-0000-4000-a000-000000000001', 'key-club', 'Key Club', 'SERVICE_ORGANIZATION', array['volunteering', 'community']),
+  ('00000000-0000-4000-c000-000000000004', '00000000-0000-4000-a000-000000000001', 'drama-club', 'Drama Club', 'PERFORMING_ARTS', array['theater', 'acting', 'stage crew']),
+  ('00000000-0000-4000-c000-000000000005', '00000000-0000-4000-a000-000000000001', 'north-star-newspaper', 'The North Star Newspaper', 'PUBLICATION_MEDIA', array['journalism', 'writing', 'photography']),
+  ('00000000-0000-4000-c000-000000000101', '00000000-0000-4000-a000-000000000002', 'robotics', 'Riverbend Robotics', 'COMPETITION_TEAM', array['robots', 'engineering'])
+) as v(id, school_id, slug, name, type_code, tags)
 join public.activity_types t on t.school_id = v.school_id::uuid and t.code = v.type_code;
 
 -- Categories (primary first).
@@ -31,13 +30,11 @@ insert into public.activity_categories (activity_id, category_id, school_id, is_
 select v.activity_id::uuid, c.id, c.school_id, v.is_primary
 from (values
   ('00000000-0000-4000-c000-000000000001', '00000000-0000-4000-a000-000000000001', 'STEM', true),
-  ('00000000-0000-4000-c000-000000000001', '00000000-0000-4000-a000-000000000001', 'ACADEMIC_COMPETITION', false),
   ('00000000-0000-4000-c000-000000000002', '00000000-0000-4000-a000-000000000001', 'STEM', true),
-  ('00000000-0000-4000-c000-000000000002', '00000000-0000-4000-a000-000000000001', 'ACADEMIC_COMPETITION', false),
-  ('00000000-0000-4000-c000-000000000003', '00000000-0000-4000-a000-000000000001', 'SERVICE', true),
-  ('00000000-0000-4000-c000-000000000003', '00000000-0000-4000-a000-000000000001', 'CIVICS', false),
-  ('00000000-0000-4000-c000-000000000004', '00000000-0000-4000-a000-000000000001', 'ATHLETICS', true),
-  ('00000000-0000-4000-c000-000000000005', '00000000-0000-4000-a000-000000000001', 'WRITING_MEDIA', true),
+  ('00000000-0000-4000-c000-000000000003', '00000000-0000-4000-a000-000000000001', 'SERVICE_LEADERSHIP', true),
+  ('00000000-0000-4000-c000-000000000004', '00000000-0000-4000-a000-000000000001', 'ARTS', true),
+  ('00000000-0000-4000-c000-000000000005', '00000000-0000-4000-a000-000000000001', 'HUMANITIES', true),
+  ('00000000-0000-4000-c000-000000000005', '00000000-0000-4000-a000-000000000001', 'ARTS', false),
   ('00000000-0000-4000-c000-000000000101', '00000000-0000-4000-a000-000000000002', 'STEM', true)
 ) as v(activity_id, school_id, code, is_primary)
 join public.categories c on c.school_id = v.school_id::uuid and c.code = v.code;
@@ -45,83 +42,67 @@ join public.categories c on c.school_id = v.school_id::uuid and c.code = v.code;
 -- Current-year profiles in different lifecycle states.
 insert into public.activity_profiles (
   id, school_id, activity_id, academic_year_id, status,
-  summary, description, what_students_do, typical_session, natures,
-  join_type, grade_levels, prerequisites, experience_level, experience_notes, approx_participants, join_steps, signup_url,
-  weekly_hours_min, weekly_hours_typical, weekly_hours_max, outside_work, weekend_commitment, evening_commitment,
-  major_events_per_year, seasons,
-  sponsor_names, contact_email, student_leaders, question_instructions, next_meeting_info,
+  summary, typical_session, natures, team_format,
+  join_type, experience_level, experience_notes, approx_participants, signup_url,
+  weekly_hours_typical, weekly_hours_max, weekend_commitment, major_events_per_year, seasons,
+  sponsors, contact_email, student_leaders, next_meeting_info,
+  join_any_time, join_window_end, join_window_note,
   published_at, last_verified_at, submitted_at)
 values
   ('00000000-0000-4000-d000-000000000001', '00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000001',
    '00000000-0000-4000-b000-000000000001', 'PUBLISHED',
-   'A team science competition: build devices and test your knowledge across 23 events.',
-   'Science Olympiad is a team competition with build, lab, and study events spanning biology, chemistry, physics, earth science, and engineering. Members pick 3-4 events and prepare with a partner.',
-   'Study for knowledge events, build devices such as bridges and gliders, and practice lab skills with a partner.',
+   'A team science competition: build devices and test your knowledge across 23 events. Members pick 3-4 events in biology, chemistry, physics, earth science or engineering and prepare with a partner.',
    'Quick announcements, then event partners split up to study, build, or take practice tests.',
-   '{COMPETITIVE,ACADEMIC}', 'TRYOUT', '{9,10,11,12}', null, 'BEGINNER_FRIENDLY',
-   'No experience needed. Freshmen are paired with experienced partners.', 45,
-   'Come to the interest meeting in early September, then take the short placement test.', null,
-   2, 4, 10, 'YES', 'YES', 'NO', 8, '{FALL,WINTER,SPRING}',
-   'Ms. Patel', 'sponsor@naperville203.org', 'Captains: two seniors (names shared at the first meeting)',
-   'Email Ms. Patel or stop by room 214 after school.', 'Room 214, Tuesdays after school.',
+   '{COMPETITIVE,ACADEMIC}', 'BOTH', 'TRYOUT', 'BEGINNER_FRIENDLY',
+   'No experience needed. Freshmen are paired with experienced partners.', 45, null,
+   4, 10, 'YES', 8, '{FALL,WINTER,SPRING}',
+   '[{"name": "Ms. Patel", "title": "Head sponsor"}]', 'sponsor@naperville203.org',
+   '[{"name": "Priya S.", "title": "Captain"}, {"name": "Marcus L.", "title": "Captain"}]',
+   'Room 214, Tuesdays after school.',
+   'NO', '2026-09-18', 'Interest meeting in late August; placement test in mid-September.',
    now() - interval '60 days', now() - interval '10 days', now() - interval '70 days'),
   ('00000000-0000-4000-d000-000000000002', '00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000002',
    '00000000-0000-4000-b000-000000000001', 'PUBLISHED',
-   'Fast-paced buzzer quiz on science and math against other schools.',
-   'Science Bowl is a Jeopardy-style quiz competition. Teams of four answer toss-up and bonus questions in biology, chemistry, physics, math, earth and space science, and energy.',
-   'Practice buzzer rounds, review question sets, and compete at the regional Science Bowl.',
+   'Fast-paced buzzer quiz on science and math against other schools. Teams of four answer toss-up and bonus questions, Jeopardy-style.',
    'Two practice rounds on the buzzer system, then a review of missed questions.',
-   '{ACADEMIC,COMPETITIVE}', 'OPEN', '{9,10,11,12}', null, 'SOME_HELPFUL', 'Strong interest in science or math helps.', 16,
-   'Just show up to any practice and tell the coach you are interested.', null,
-   1, 2, 4, 'NO', 'NO', 'NO', 3, '{WINTER}',
-   'Ms. Patel', 'sponsor@naperville203.org', null, 'Talk to Ms. Patel in room 214.', 'Room 214 on Thursdays.',
+   '{ACADEMIC,COMPETITIVE}', 'TEAM', 'OPEN', 'SOME_HELPFUL', 'Strong interest in science or math helps.', 16, null,
+   2, 4, 'NO', 3, '{WINTER}',
+   '[{"name": "Ms. Patel", "title": "Coach"}]', 'sponsor@naperville203.org', '[]', 'Room 214 on Thursdays.',
+   'YES', null, null,
    now() - interval '30 days', now() - interval '30 days', now() - interval '35 days'),
   ('00000000-0000-4000-d000-000000000003', '00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000003',
    '00000000-0000-4000-b000-000000000001', 'SUBMITTED',
-   'Student-led service club that volunteers in Naperville.',
-   'Key Club is part of Kiwanis International. Members plan and attend service projects across the community.',
-   'Volunteer at food drives, tutoring, and community events.', 'Project sign-ups and a short service talk.',
-   '{SERVICE}', 'OPEN', '{9,10,11,12}', null, 'NONE', null, 120,
-   'Fill out the sign-up form at the first meeting.', null,
-   1, 2, 5, 'YES', 'YES', 'NO', 20, '{YEAR_ROUND}',
-   'Mr. Lee', 'teacher@naperville203.org', null, 'Email Mr. Lee.', 'Cafeteria, first Monday of each month.',
+   'Student-led service club that volunteers in Naperville. Part of Kiwanis International: members plan and attend food drives, tutoring and community events.',
+   'Project sign-ups and a short service talk.',
+   '{SERVICE}', 'TEAM', 'OPEN', 'NONE', null, 120, null,
+   2, 5, 'YES', 20, '{YEAR_ROUND}',
+   '[{"name": "Mr. Lee", "title": "Sponsor"}]', 'teacher@naperville203.org', '[]', 'Cafeteria, first Monday of each month.',
+   'YES', null, null,
    null, now() - interval '3 days', now() - interval '3 days'),
   ('00000000-0000-4000-d000-000000000004', '00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000004',
    '00000000-0000-4000-b000-000000000001', 'DRAFT',
-   null, null, null, null, '{COMPETITIVE}',
-   'OPEN', '{}', null, null, null, null, null, null,
-   null, 10, null, null, null, null, null, '{SPRING}',
-   'Coach Johnson', null, null, null, null,
+   null, null, '{CREATIVE}', 'TEAM',
+   'AUDITION', null, null, null, null,
+   6, null, null, null, '{FALL,SPRING}',
+   '[{"name": "Mr. Rivera", "title": "Director"}]', null, '[]', null,
+   'NO', null, null,
    null, null, null),
   ('00000000-0000-4000-d000-000000000005', '00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000005',
    '00000000-0000-4000-b000-000000000001', 'SETUP',
-   null, null, null, null, '{}', null, '{}', null, null, null, null, null, null,
-   null, null, null, null, null, null, null, '{}',
+   null, null, '{}', null,
    null, null, null, null, null,
+   null, null, null, null, '{}',
+   '[]', null, '[]', null,
+   null, null, null,
    null, null, null),
   ('00000000-0000-4000-d000-000000000101', '00000000-0000-4000-a000-000000000002', '00000000-0000-4000-c000-000000000101',
    '00000000-0000-4000-b000-000000000003', 'PUBLISHED',
-   'Design, build, and program competition robots.', 'Riverbend Robotics competes in FIRST Tech Challenge.',
-   'Build and code robots.', 'Build sessions in the shop.',
-   '{COMPETITIVE,CREATIVE}', 'APPLICATION', '{9,10,11,12}', null, 'BEGINNER_FRIENDLY', null, 25, 'Apply in September.', null,
-   3, 6, 15, 'YES', 'YES', 'YES', 6, '{FALL,WINTER}',
-   'Riverbend Coach', 'coach@riverbend-hs.test', null, 'Email the coach.', 'Room B12.',
+   'Design, build, and program competition robots for FIRST Tech Challenge.', 'Build sessions in the shop.',
+   '{COMPETITIVE,CREATIVE}', 'TEAM', 'APPLICATION', 'BEGINNER_FRIENDLY', null, 25, null,
+   6, 15, 'YES', 6, '{FALL,WINTER}',
+   '[{"name": "Riverbend Coach", "title": null}]', 'coach@riverbend-hs.test', '[]', 'Room B12.',
+   'NO', '2026-09-30', null,
    now() - interval '20 days', now() - interval '20 days', now() - interval '25 days');
-
--- Milestone 3: join answers, schedules, events.
-update public.activity_profiles set join_any_time = 'NO', join_after_start = 'NO',
-  join_window_start = '2026-08-24', join_window_end = '2026-09-18',
-  join_window_note = 'Interest meeting in late August; placement test in mid-September.'
-  where id = '00000000-0000-4000-d000-000000000001';
-update public.activity_profiles set join_any_time = 'YES', join_after_start = 'YES'
-  where id = '00000000-0000-4000-d000-000000000002';
-update public.activity_profiles set join_any_time = 'YES', join_after_start = 'YES'
-  where id = '00000000-0000-4000-d000-000000000003';
-update public.activity_profiles set join_any_time = 'NO', join_after_start = 'VARIES'
-  where id = '00000000-0000-4000-d000-000000000004';
-update public.activity_profiles set join_any_time = 'NO', join_after_start = 'NO',
-  join_window_start = '2026-09-01', join_window_end = '2026-09-30'
-  where id = '00000000-0000-4000-d000-000000000101';
 
 insert into public.recurring_meetings (school_id, activity_id, profile_id, title, recurrence_type, weekdays, start_time, end_time,
   start_date, end_date, season, location, attendance_requirement, schedule_precision, notes, sort_order)
@@ -158,7 +139,3 @@ values
   ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000002', '00000000-0000-4000-d000-000000000002',
    'Regional Science Bowl', 'COMPETITION', '2027-02-06 08:00-06', '2027-02-06 15:00-06', false, 'Argonne National Laboratory', 'OPTIONAL', 'CONFIRMED',
    null, 'Parents drive.');
-
--- Individual or team (2026-11-30).
-update public.activity_profiles set team_format = 'BOTH' where id in ('00000000-0000-4000-d000-000000000001', '00000000-0000-4000-d000-000000000004');
-update public.activity_profiles set team_format = 'TEAM' where id in ('00000000-0000-4000-d000-000000000002', '00000000-0000-4000-d000-000000000003', '00000000-0000-4000-d000-000000000101');

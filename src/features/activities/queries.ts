@@ -37,7 +37,7 @@ export const loadCurrentYear = cache(async (schoolId: string) => {
 });
 
 const ACTIVITY_SELECT = `
-  id, school_id, slug, name, short_name, activity_type_id, tags, is_retired, updated_at,
+  id, school_id, slug, name, activity_type_id, tags, is_retired, updated_at,
   activity_type:activity_types!inner(name),
   activity_categories(is_primary, category:categories!inner(id, name, code, color_key)),
   activity_profiles!inner(*, recurring_meetings(*), activity_events(*))
@@ -48,7 +48,6 @@ type ActivityRow = {
   school_id: string;
   slug: string;
   name: string;
-  short_name: string | null;
   activity_type_id: string;
   tags: string[];
   is_retired: boolean;
@@ -75,7 +74,6 @@ function toRecord(row: ActivityRow, year: NonNullable<Awaited<ReturnType<typeof 
       schoolId: row.school_id,
       slug: row.slug,
       name: row.name,
-      shortName: row.short_name,
       activityTypeId: row.activity_type_id,
       typeName: row.activity_type.name,
       tags: row.tags,

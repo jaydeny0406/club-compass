@@ -5,11 +5,12 @@
 // "Required to publish" is checked separately (completeness.ts) and again by the database.
 import { z } from "zod";
 import { STEPS, type FieldDef, type StepDef } from "@/lib/activities/questionnaire";
+import { PERSON_NAME_MAX, PERSON_TITLE_MAX, type Person, type PersonInput } from "@/lib/activities/people";
 
-/** What a form holds: strings for inputs, string arrays for checkbox groups. */
-export type FormValue = string | string[];
+/** What a form holds: strings for inputs, string arrays for checkbox groups, rows for people. */
+export type FormValue = string | string[] | PersonInput[];
 export type FormValues = Record<string, FormValue>;
-export type ParsedValue = string | number | string[] | number[] | null;
+export type ParsedValue = string | number | string[] | Person[] | null;
 
 export type DynamicOptions = { activityTypeIds: string[]; categoryIds: string[] };
 
@@ -20,11 +21,47 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const asText = (v: unknown) => (typeof v === "string" ? v.replace(/\s+$/u, "").replace(/^\s+/u, "") : v == null ? "" : String(v));
 const emptyToNull = (v: string) => (v === "" ? null : v);
 
+/** Whitespace-separated words, the same rule the database uses for the summary. */
+export function countWords(text: string): number {
+  const trimmed = text.trim();
+  return trimmed === "" ? 0 : trimmed.split(/\s+/u).length;
+}
+
 function allowedValues(field: FieldDef, dynamic: DynamicOptions): string[] | null {
   if (field.optionsFrom === "activityTypes") return dynamic.activityTypeIds;
   if (field.optionsFrom === "categories") return dynamic.categoryIds;
   if (field.options) return field.options.map((o) => o.value);
   return null;
+}
+
+function peopleSchema(field: FieldDef): z.ZodType<ParsedValue> {
+  const maxItems = field.maxItems ?? 10;
+  return z
+    .preprocess((v) => (Array.isArray(v) ? v : []), z.array(z.unknown()))
+    .transform((items, ctx) => {
+      const people: Person[] = [];
+      for (const item of items) {
+        if (!item || typeof item !== "object") continue;
+        const row = item as Record<string, unknown>;
+        const name = asText(row.name);
+        const title = asText(row.title);
+        if (!name && !title) continue; // an empty box is ignored
+        if (!name) {
+          ctx.addIssue({ code: "custom", message: "Add a name in every box that has a title." });
+          return z.NEVER;
+        }
+        if (name.length > PERSON_NAME_MAX || title.length > PERSON_TITLE_MAX) {
+          ctx.addIssue({ code: "custom", message: `Keep each name and title under ${PERSON_NAME_MAX} characters.` });
+          return z.NEVER;
+        }
+        people.push({ name, title: title || null });
+      }
+      if (people.length > maxItems) {
+        ctx.addIssue({ code: "custom", message: `Add up to ${maxItems} people.` });
+        return z.NEVER;
+      }
+      return people;
+    });
 }
 
 export function fieldSchema(field: FieldDef, dynamic: DynamicOptions): z.ZodType<ParsedValue> {
@@ -33,7 +70,11 @@ export function fieldSchema(field: FieldDef, dynamic: DynamicOptions): z.ZodType
     case "text":
     case "textarea": {
       const max = field.maxLength ?? 5000;
-      return z.preprocess(asText, z.string().max(max, tooLong || `Keep this under ${max} characters.`)).transform(emptyToNull);
+      const maxWords = field.maxWords;
+      return z
+        .preprocess(asText, z.string().max(max, tooLong || `Keep this under ${max} characters.`))
+        .refine((v) => !maxWords || countWords(v) <= maxWords, `Keep this to ${maxWords} words or fewer.`)
+        .transform(emptyToNull);
     }
     case "email":
       return z
@@ -91,8 +132,7 @@ export function fieldSchema(field: FieldDef, dynamic: DynamicOptions): z.ZodType
         .preprocess((v) => (Array.isArray(v) ? v : v == null || v === "" ? [] : [v]), z.array(z.string()))
         .transform((values) => Array.from(new Set(values)))
         .refine((values) => !allowed || values.every((v) => allowed.includes(v)), "Choose from the listed options.")
-        .refine((values) => !field.maxItems || values.length <= field.maxItems, `Choose up to ${field.maxItems}.`)
-        .transform((values) => (field.integerValues ? values.map(Number).sort((a, b) => a - b) : values));
+        .refine((values) => !field.maxItems || values.length <= field.maxItems, `Choose up to ${field.maxItems}.`);
     }
     case "lines":
       return z
@@ -115,6 +155,8 @@ export function fieldSchema(field: FieldDef, dynamic: DynamicOptions): z.ZodType
         )
         .refine((items) => !field.maxItems || items.length <= field.maxItems, `Use up to ${field.maxItems} keywords.`)
         .refine((items) => items.every((s) => s.length <= (field.maxLength ?? 30)), `Keep each keyword under ${field.maxLength ?? 30} characters.`);
+    case "people":
+      return peopleSchema(field);
   }
 }
 
@@ -125,26 +167,10 @@ export function stepSchema(step: StepDef, dynamic: DynamicOptions) {
 
   if (step.slug === "time") {
     schema = schema.superRefine((v, ctx) => {
-      const min = v.weekly_hours_min as number | null;
       const typical = v.weekly_hours_typical as number | null;
       const max = v.weekly_hours_max as number | null;
-      if (min !== null && typical !== null && min > typical) {
-        ctx.addIssue({ code: "custom", path: ["weekly_hours_min"], message: "Lightest weeks can't be more than a typical week." });
-      }
       if (typical !== null && max !== null && typical > max) {
         ctx.addIssue({ code: "custom", path: ["weekly_hours_max"], message: "Busiest weeks can't be less than a typical week." });
-      }
-      if (min !== null && max !== null && min > max) {
-        ctx.addIssue({ code: "custom", path: ["weekly_hours_max"], message: "Busiest weeks can't be less than lightest weeks." });
-      }
-    }) as unknown as typeof schema;
-  }
-  if (step.slug === "joining") {
-    schema = schema.superRefine((v, ctx) => {
-      const start = v.join_window_start as string | null;
-      const end = v.join_window_end as string | null;
-      if (start && end && end < start) {
-        ctx.addIssue({ code: "custom", path: ["join_window_end"], message: "The window can't close before it opens." });
       }
     }) as unknown as typeof schema;
   }
@@ -152,7 +178,7 @@ export function stepSchema(step: StepDef, dynamic: DynamicOptions) {
     schema = schema.superRefine((v, ctx) => {
       const name = v.name as string | null;
       if (!name || name.length < 2) ctx.addIssue({ code: "custom", path: ["name"], message: "Enter the activity name." });
-      if (!v.activity_type_id) ctx.addIssue({ code: "custom", path: ["activity_type_id"], message: "Choose a type." });
+      if (!v.activity_type_id) ctx.addIssue({ code: "custom", path: ["activity_type_id"], message: "Choose a format." });
       if (!v.primary_category_id) ctx.addIssue({ code: "custom", path: ["primary_category_id"], message: "Choose a main category." });
     }) as unknown as typeof schema;
   }
@@ -186,7 +212,7 @@ export function splitForDatabase(step: StepDef, data: Record<string, ParsedValue
   for (const field of step.fields) {
     const value = data[field.name] ?? null;
     if (field.target === "activity") activity[field.name] = value;
-    else if (field.target === "profile") profile[field.name] = value;
+    else if (field.target === "profile") profile[field.name] = field.kind === "people" ? (value ?? []) : value;
     else {
       categories ??= { primary: null, additional: [] };
       if (field.name === "primary_category_id") categories.primary = (value as string | null) ?? null;

@@ -64,7 +64,7 @@ export function StepNav({
                 >
                   {step.kind === "review" ? step.number : icon}
                 </span>
-                <span className="whitespace-nowrap">
+                <span className="whitespace-nowrap lg:whitespace-normal">
                   {step.number}. {step.title}
                   {step.kind !== "review" ? <span className="sr-only"> ({stateText})</span> : null}
                 </span>

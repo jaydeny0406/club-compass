@@ -1,9 +1,10 @@
 import { computeCompleteness } from "@/lib/activities/completeness";
 import { ALL_FIELDS, STEPS, getStep } from "@/lib/activities/questionnaire";
 import { toFormValues, type ActivityRecord } from "@/lib/activities/records";
-import { parseStep, splitForDatabase } from "@/lib/validation/activity";
+import { countWords, parseStep, splitForDatabase } from "@/lib/validation/activity";
 import { describeDatabaseError } from "@/lib/activities/errors";
-import { formatGrades, formatSeasons, formatWeeklyHours } from "@/lib/activities/format";
+import { formatSeasons, formatWeeklyHours } from "@/lib/activities/format";
+import { formatPerson, parsePeople } from "@/lib/activities/people";
 
 const TYPE_ID = "11111111-1111-4111-8111-111111111111";
 const CAT_A = "22222222-2222-4222-8222-222222222222";
@@ -20,10 +21,21 @@ describe("questionnaire definition", () => {
   });
   it("no longer asks the removed questions", () => {
     const names = ALL_FIELDS.map((f) => f.name);
-    for (const removed of ["goals", "ideal_student", "travel_required", "overnight_travel", "seasonal_variation", "busy_periods", "has_fees", "fee_amount"]) {
+    const removed2026_11_29 = ["goals", "ideal_student", "travel_required", "overnight_travel", "seasonal_variation", "busy_periods", "has_fees", "fee_amount"];
+    const removed2026_11_30 = [
+      "short_name", "description", "what_students_do", "weekly_hours_min", "outside_work", "evening_commitment",
+      "join_after_start", "grade_levels", "prerequisites", "course_prerequisites", "join_steps", "question_instructions", "join_window_start",
+    ];
+    for (const removed of [...removed2026_11_29, ...removed2026_11_30]) {
       expect(names).not.toContain(removed);
     }
     expect(ALL_FIELDS.find((f) => f.name === "natures")?.kind).toBe("checkboxes");
+    expect(ALL_FIELDS.find((f) => f.name === "sponsors")?.kind).toBe("people");
+    expect(ALL_FIELDS.find((f) => f.name === "student_leaders")?.kind).toBe("people");
+  });
+  it("calls the activity type 'Activity format' and the summary just 'Summary'", () => {
+    expect(ALL_FIELDS.find((f) => f.name === "activity_type_id")?.label).toBe("Activity format");
+    expect(ALL_FIELDS.find((f) => f.name === "summary")).toMatchObject({ label: "Summary", maxWords: 200 });
   });
   it("uses unique field names", () => {
     const names = ALL_FIELDS.map((f) => f.name);
@@ -45,15 +57,19 @@ describe("draft validation", () => {
   });
 
   it("trims text and turns blanks into empty answers", () => {
-    const result = parseStep(step(2), { summary: "  Fun club  ", description: "   " }, dynamic);
+    const result = parseStep(step(2), { summary: "  Fun club  ", typical_session: "   " }, dynamic);
     expect(result.ok && result.data.summary).toBe("Fun club");
-    expect(result.ok && result.data.description).toBeNull();
+    expect(result.ok && result.data.typical_session).toBeNull();
   });
 
-  it("rejects a summary over 200 characters", () => {
-    const result = parseStep(step(2), { summary: "x".repeat(201) }, dynamic);
+  it("allows a summary of up to 200 words, not characters", () => {
+    const words = (n: number) => Array.from({ length: n }, (_, i) => `word${i}`).join(" ");
+    expect(countWords("  two\n\nwords  ")).toBe(2);
+    expect(countWords("   ")).toBe(0);
+    expect(parseStep(step(2), { summary: words(200) }, dynamic).ok).toBe(true);
+    const result = parseStep(step(2), { summary: words(201) }, dynamic);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.errors.summary).toMatch(/200/);
+    if (!result.ok) expect(result.errors.summary).toBe("Keep this to 200 words or fewer.");
   });
 
   it("rejects unknown choices", () => {
@@ -72,10 +88,10 @@ describe("draft validation", () => {
   });
 
   it("checks weekly hours are in order", () => {
-    const result = parseStep(slug("time"), { weekly_hours_min: "5", weekly_hours_typical: "3" }, dynamic);
+    const result = parseStep(slug("time"), { weekly_hours_typical: "5", weekly_hours_max: "3" }, dynamic);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.errors.weekly_hours_min).toMatch(/typical/);
-    const ok = parseStep(slug("time"), { weekly_hours_min: "1", weekly_hours_typical: "2.5", weekly_hours_max: "6" }, dynamic);
+    if (!result.ok) expect(result.errors.weekly_hours_max).toMatch(/typical/);
+    const ok = parseStep(slug("time"), { weekly_hours_typical: "2.5", weekly_hours_max: "6" }, dynamic);
     expect(ok.ok && ok.data.weekly_hours_typical).toBe(2.5);
   });
 
@@ -84,9 +100,24 @@ describe("draft validation", () => {
     expect(parseStep(slug("time"), { weekly_hours_typical: "99" }, dynamic).ok).toBe(false);
   });
 
-  it("stores grade checkboxes as sorted numbers", () => {
-    const result = parseStep(slug("joining"), { grade_levels: ["12", "9"] }, dynamic);
-    expect(result.ok && result.data.grade_levels).toEqual([9, 12]);
+  it("stores sponsors and student leaders as one entry per person, skipping empty boxes", () => {
+    const result = parseStep(slug("contact"), {
+      sponsors: [{ name: " Ms. Patel ", title: "Head sponsor" }, { name: "", title: "" }, { name: "Mr. Lee", title: " " }],
+      student_leaders: [],
+    }, dynamic);
+    expect(result.ok && result.data.sponsors).toEqual([{ name: "Ms. Patel", title: "Head sponsor" }, { name: "Mr. Lee", title: null }]);
+    expect(result.ok && result.data.student_leaders).toEqual([]);
+    if (!result.ok) return;
+    expect(splitForDatabase(slug("contact"), result.data).profile.student_leaders).toEqual([]);
+  });
+
+  it("asks for a name when a box only has a title, and limits how many people", () => {
+    const noName = parseStep(slug("contact"), { student_leaders: [{ name: "", title: "President" }] }, dynamic);
+    expect(noName.ok).toBe(false);
+    if (!noName.ok) expect(noName.errors.student_leaders).toMatch(/name/);
+    const tooMany = parseStep(slug("contact"), { sponsors: Array.from({ length: 11 }, (_, i) => ({ name: `P${i}`, title: "" })) }, dynamic);
+    expect(tooMany.ok).toBe(false);
+    expect(parseStep(slug("contact"), { sponsors: "not a list" }, dynamic)).toMatchObject({ ok: true, data: { sponsors: [] } });
   });
 
   it("normalizes keywords", () => {
@@ -94,7 +125,7 @@ describe("draft validation", () => {
     expect(result.ok && result.data.tags).toEqual(["chess", "board games"]);
   });
 
-  it("requires name, type and main category on step 1 even for drafts", () => {
+  it("requires name, format and main category on step 1 even for drafts", () => {
     const result = parseStep(step(1), { name: "" }, dynamic);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(Object.keys(result.errors).sort()).toEqual(["activity_type_id", "name", "primary_category_id"]);
@@ -121,9 +152,11 @@ describe("draft validation", () => {
 });
 
 function record(overrides: Partial<ActivityRecord["profile"]> = {}): ActivityRecord {
-  const profile = Object.fromEntries(ALL_FIELDS.filter((f) => f.target === "profile").map((f) => [f.name, f.kind === "checkboxes" || f.kind === "lines" ? [] : null]));
+  const profile = Object.fromEntries(
+    ALL_FIELDS.filter((f) => f.target === "profile").map((f) => [f.name, f.kind === "checkboxes" || f.kind === "lines" || f.kind === "people" ? [] : null]),
+  );
   return {
-    activity: { id: "a", schoolId: "s", slug: "chess", name: "Chess", shortName: null, activityTypeId: TYPE_ID, typeName: "Club", tags: ["chess"], isRetired: false, updatedAt: "2026-11-01T00:00:00Z" },
+    activity: { id: "a", schoolId: "s", slug: "chess", name: "Chess", activityTypeId: TYPE_ID, typeName: "Club", tags: ["chess"], isRetired: false, updatedAt: "2026-11-01T00:00:00Z" },
     categories: [{ id: CAT_A, name: "Recreation", code: "RECREATION", colorKey: "recreation", isPrimary: true }],
     profile: { ...profile, status: "DRAFT", ...overrides } as ActivityRecord["profile"],
     meetings: [],
@@ -154,7 +187,7 @@ describe("completeness", () => {
   it("counts optional answers toward the percentage", () => {
     const few = computeCompleteness(toFormValues(record({ summary: "Fun", team_format: "TEAM" })), [schedule(true)]);
     const more = computeCompleteness(
-      toFormValues(record({ summary: "Fun", team_format: "TEAM", description: "d", natures: ["MIXED", "SERVICE"], sponsor_names: "Ms. P" })),
+      toFormValues(record({ summary: "Fun", team_format: "TEAM", typical_session: "d", natures: ["MIXED", "SERVICE"], sponsors: [{ name: "Ms. P", title: null }] })),
       [schedule(true)],
     );
     expect(more.answered).toBe(few.answered + 3);
@@ -165,7 +198,7 @@ describe("completeness", () => {
 describe("friendly database errors", () => {
   it("lists missing required answers by their questionnaire labels", () => {
     const message = describeDatabaseError({ code: "23514", hint: "missing_required_fields", message: "Some required information is missing: summary, meeting_schedule" });
-    expect(message).toContain("One-sentence summary");
+    expect(message).toContain("Summary");
     expect(message).toContain("Meeting schedule");
   });
   it("hides raw permission errors", () => {
@@ -177,14 +210,18 @@ describe("friendly database errors", () => {
 
 describe("formatting for students", () => {
   it("formats weekly hours", () => {
-    expect(formatWeeklyHours(null, null, null)).toBe("Not provided");
-    expect(formatWeeklyHours(2, 4, 10)).toBe("About 4 hrs/week (2–10 depending on the week)");
-    expect(formatWeeklyHours(null, 1, null)).toBe("About 1 hr/week");
+    expect(formatWeeklyHours(null, null)).toBe("Not provided");
+    expect(formatWeeklyHours(4, 10)).toBe("About 4 hrs/week (up to 10 in busy weeks)");
+    expect(formatWeeklyHours(1, null)).toBe("About 1 hr/week");
+    expect(formatWeeklyHours(3, 3)).toBe("About 3 hrs/week");
+    expect(formatWeeklyHours(null, 6)).toBe("Up to 6 hrs/week");
   });
-  it("formats grades and seasons", () => {
-    expect(formatGrades([])).toBe("All grades");
-    expect(formatGrades([9, 10, 11, 12])).toBe("Grades 9–12");
-    expect(formatGrades([9, 11])).toBe("Grades 9, 11");
+  it("formats people and ignores malformed stored entries", () => {
+    const people = parsePeople([{ name: "Ms. Patel", title: "Sponsor" }, { name: "  " }, "junk", { name: "Mr. Lee", title: null }]);
+    expect(people.map(formatPerson)).toEqual(["Ms. Patel (Sponsor)", "Mr. Lee"]);
+    expect(parsePeople(null)).toEqual([]);
+  });
+  it("formats seasons", () => {
     expect(formatSeasons(["SPRING", "FALL"])).toBe("Fall, Spring");
     expect(formatSeasons(["FALL", "YEAR_ROUND"])).toBe("Year-round");
   });

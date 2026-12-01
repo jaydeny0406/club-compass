@@ -94,15 +94,15 @@ select throws_ok($$ select * from public.activities $$, '42501', null, 'anon can
 
 -- ---------------------------------------------------------------- editing activities
 select tests.act_as('10000000-0000-4000-8000-000000000003');
-update public.activities set short_name = 'SO' where id = '00000000-0000-4000-c000-000000000001';
-update public.activities set short_name = 'Hacked' where id = '00000000-0000-4000-c000-000000000002';
-update public.activities set short_name = 'Hacked' where id = '00000000-0000-4000-c000-000000000101';
+update public.activities set tags = '{scioly}' where id = '00000000-0000-4000-c000-000000000001';
+update public.activities set tags = '{hacked}' where id = '00000000-0000-4000-c000-000000000002';
+update public.activities set tags = '{hacked}' where id = '00000000-0000-4000-c000-000000000101';
 reset role;
-select is((select short_name from public.activities where id = '00000000-0000-4000-c000-000000000001'), 'SO',
+select is((select tags from public.activities where id = '00000000-0000-4000-c000-000000000001'), '{scioly}'::text[],
   'assigned staff can edit their activity');
-select is((select short_name from public.activities where id = '00000000-0000-4000-c000-000000000002'), null,
+select is((select tags from public.activities where id = '00000000-0000-4000-c000-000000000002'), '{science,trivia,buzzer}'::text[],
   'staff cannot edit an unassigned activity');
-select is((select short_name from public.activities where id = '00000000-0000-4000-c000-000000000101'), null,
+select is((select tags from public.activities where id = '00000000-0000-4000-c000-000000000101'), '{robots,engineering}'::text[],
   'NNHS staff cannot edit a Riverbend activity');
 
 select tests.act_as('10000000-0000-4000-8000-000000000001');
@@ -112,16 +112,16 @@ select is((select name from public.activities where id = '00000000-0000-4000-c00
   'student cannot edit activity data');
 
 select tests.act_as('10000000-0000-4000-8000-000000000005');
-update public.activities set short_name = 'Bowl' where id = '00000000-0000-4000-c000-000000000002';
-update public.activities set short_name = 'Hacked' where id = '00000000-0000-4000-c000-000000000101';
+update public.activities set tags = '{bowl}' where id = '00000000-0000-4000-c000-000000000002';
+update public.activities set tags = '{hacked}' where id = '00000000-0000-4000-c000-000000000101';
 select throws_ok(
   $$ insert into public.activity_staff (activity_id, user_id, school_id)
      values ('00000000-0000-4000-c000-000000000101', '10000000-0000-4000-8000-000000000006', '00000000-0000-4000-a000-000000000002') $$,
   '42501', null, 'NNHS admin cannot assign staff in Riverbend');
 reset role;
-select is((select short_name from public.activities where id = '00000000-0000-4000-c000-000000000002'), 'Bowl',
+select is((select tags from public.activities where id = '00000000-0000-4000-c000-000000000002'), '{bowl}'::text[],
   'admin can edit any activity in their school');
-select is((select short_name from public.activities where id = '00000000-0000-4000-c000-000000000101'), null,
+select is((select tags from public.activities where id = '00000000-0000-4000-c000-000000000101'), '{robots,engineering}'::text[],
   'NNHS admin cannot administer Riverbend');
 
 -- ---------------------------------------------------------------- integrity guards

@@ -4,6 +4,7 @@ import type { Database } from "@/types/database";
 import { STEPS } from "./questionnaire";
 import type { FormValues } from "@/lib/validation/activity";
 import type { ActivityEvent, Meeting } from "./schedule";
+import { toPersonInputs } from "./people";
 
 export type ProfileRow = Database["public"]["Tables"]["activity_profiles"]["Row"];
 
@@ -15,8 +16,8 @@ export type ActivityRecord = {
     schoolId: string;
     slug: string;
     name: string;
-    shortName: string | null;
     activityTypeId: string;
+    /** The activity format's name, e.g. "Club". */
     typeName: string;
     tags: string[];
     isRetired: boolean;
@@ -49,7 +50,6 @@ export function toFormValues(record: ActivityRecord): FormValues {
     for (const field of step.fields) {
       if (field.target === "activity") {
         if (field.name === "name") values.name = record.activity.name;
-        else if (field.name === "short_name") values.short_name = record.activity.shortName ?? "";
         else if (field.name === "activity_type_id") values.activity_type_id = record.activity.activityTypeId;
         else if (field.name === "tags") values.tags = record.activity.tags.join(", ");
         continue;
@@ -61,7 +61,8 @@ export function toFormValues(record: ActivityRecord): FormValues {
         continue;
       }
       const raw = profile[field.name];
-      if (field.kind === "checkboxes") values[field.name] = Array.isArray(raw) ? raw.map(String) : [];
+      if (field.kind === "people") values[field.name] = toPersonInputs(raw);
+      else if (field.kind === "checkboxes") values[field.name] = Array.isArray(raw) ? raw.map(String) : [];
       else if (field.kind === "lines") values[field.name] = Array.isArray(raw) ? raw.join("\n") : "";
       else values[field.name] = raw === null || raw === undefined ? "" : String(raw);
     }

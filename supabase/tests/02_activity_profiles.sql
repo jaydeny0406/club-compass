@@ -4,7 +4,7 @@ begin;
 select plan(37);
 select tests.setup();
 
--- Sponsor (…003) maintains Science Olympiad (published) and Track (draft) in these tests.
+-- Sponsor (…003) maintains Science Olympiad (published) and Drama Club (draft) in these tests.
 insert into public.activity_staff (activity_id, user_id, school_id) values
   ('00000000-0000-4000-c000-000000000004', '10000000-0000-4000-8000-000000000003', '00000000-0000-4000-a000-000000000001');
 
@@ -76,7 +76,7 @@ select throws_ok(
   $$ update public.activity_profiles set status = 'SUBMITTED' where id = '00000000-0000-4000-d000-000000000004' $$,
   '23514', null, 'a profile without a summary cannot be submitted');
 
-update public.activity_profiles set summary = 'Sprints, distance, jumps, and throws.', description = 'Track and field.',
+update public.activity_profiles set summary = 'Acting, set building and two shows a year.',
   schedule_notes = 'Practice daily after school in spring.'
 where id = '00000000-0000-4000-d000-000000000004';
 update public.activity_profiles set status = 'SUBMITTED' where id = '00000000-0000-4000-d000-000000000004';
@@ -171,7 +171,7 @@ select tests.act_as('10000000-0000-4000-8000-000000000003');
 select lives_ok(
   $$ select public.set_activity_categories('00000000-0000-4000-c000-000000000001',
        (select id from public.categories where school_id = '00000000-0000-4000-a000-000000000001' and code = 'STEM'),
-       array(select id from public.categories where school_id = '00000000-0000-4000-a000-000000000001' and code in ('ACADEMIC_COMPETITION', 'HEALTH'))) $$,
+       array(select id from public.categories where school_id = '00000000-0000-4000-a000-000000000001' and code in ('MEDICAL', 'HUMANITIES'))) $$,
   'maintainer can replace categories');
 select results_eq(
   $$ select count(*)::int from public.activity_categories where activity_id = '00000000-0000-4000-c000-000000000001' $$,
@@ -192,7 +192,7 @@ select throws_ok(
 select throws_ok(
   $$ insert into public.activity_categories (activity_id, category_id, school_id)
      values ('00000000-0000-4000-c000-000000000002',
-             (select id from public.categories where school_id = '00000000-0000-4000-a000-000000000001' and code = 'HEALTH'),
+             (select id from public.categories where school_id = '00000000-0000-4000-a000-000000000001' and code = 'MEDICAL'),
              '00000000-0000-4000-a000-000000000001') $$,
   '42501', null, 'unassigned staff cannot add categories directly');
 

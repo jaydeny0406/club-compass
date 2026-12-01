@@ -24,7 +24,7 @@ how it was tested. Next: Milestone 4, the student Explore directory.
 |---|---|---|
 | `student1@stu.naperville203.org` | Student (NNHS) | |
 | `sponsor@naperville203.org` | Staff (NNHS) | maintains Science Olympiad and Science Bowl |
-| `coach@naperville203.org` | Staff (NNHS) | maintains Boys Track & Field |
+| `coach@naperville203.org` | Staff (NNHS) | maintains Drama Club (draft) |
 | `teacher@naperville203.org` | Staff (NNHS) | maintains nothing (for permission tests) |
 | `admin@naperville203.org` | Admin (NNHS) | |
 | `*@riverbend-hs.test` | Second demo school | for cross-school isolation tests |

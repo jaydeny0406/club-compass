@@ -53,7 +53,7 @@ tables have `updated_at` (maintained by trigger).
 | school_memberships | id*, school_id*, user_id*, role* (`STUDENT`/`STAFF`/`ADMIN`), is_active* |
 | activity_types | id*, school_id*, code*, name*, sort_order*, is_active* |
 | categories | id*, school_id*, code*, name*, color_key*, sort_order*, is_active* |
-| activities | id*, school_id*, slug* (unique per school), name*, short_name, activity_type_id*, tags* (text[]), is_retired*, created_by, updated_by |
+| activities | id*, school_id*, slug* (unique per school), name*, activity_type_id* (shown as "Activity format"), tags* (text[]), is_retired*, created_by, updated_by |
 | activity_categories | activity_id*, category_id*, school_id*, is_primary* |
 | activity_staff | activity_id*, user_id*, school_id*, title (e.g. "Head coach"), created_by |
 | activity_profiles | id*, school_id*, activity_id*, academic_year_id*, status*; questionnaire fields (all optional at the database level while drafting; see section 8); submitted_at, published_at, last_verified_at, review_note, reviewed_by, updated_by |
@@ -61,7 +61,8 @@ tables have `updated_at` (maintained by trigger).
 | activity_events | id*, school_id*, activity_id*, profile_id*, title*, event_type*, starts_at* (timestamptz), ends_at, all_day*, location, attendance_requirement*, event_status*, description, external_url, travel_note, show_on_calendar* |
 
 Database checks enforce shape rules that never depend on the step a staff member is on: time
-ranges are ordered, weekly hours are `min <= typical <= max`, weekdays are 1-7, a meeting that is
+ranges are ordered, weekly hours are `typical <= busiest`, the summary is at most 200 words,
+sponsors and student leaders are lists of `{name, title}` (decision 010), weekdays are 1-7, a meeting that is
 not `VARIES` has days and times, and a `VARIES` meeting has an explanatory note.
 
 ## 3. Role-permission matrix
@@ -167,7 +168,7 @@ A profile is **stale** when it has not been verified since the current year's `s
   /explore                          STUDENT+ (M4 builds the full directory)
   /activities/[activitySlug]        STUDENT+  published profile view
   /account                          STUDENT+
-  /my-plan, /compare, /calendar     reserved (M5, M6)
+  /saved, /compare, /calendar       Saved Activities (was /my-plan, which redirects), Compare, calendar (M6)
   /staff                            layout: STAFF or ADMIN
     /activities                     My Activities
     /activities/new
@@ -298,7 +299,7 @@ docs/                     this package, decisions, milestone reports
 | 2 | Staff activity creation & maintenance | create/complete/edit later; required fields validate; draft persists; preview renders | done (m2) |
 | 3 | Schedules, events, joining windows | complex schedules; event CRUD; profile answers when/how to join | done (m3) |
 | 4 | Student Explore directory | search, filters, sorting, category colors, detail pages | done (m4) |
-| 5 | Save, My Plan, Compare | saved plan persists; 2-4 side by side; never ranks | done (m5) |
+| 5 | Save, Saved Activities, Compare | saved list persists; 2-4 side by side; never ranks | done (m5) |
 | 6 | Personal calendar & conflicts | | |
 | 7 | Admin portal & resilience | assignment, invitations, rollover, stale data | |
 | 8 | Mobile / a11y / performance QA | | |

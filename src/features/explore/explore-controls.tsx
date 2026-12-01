@@ -78,13 +78,6 @@ function ControlsForm({ query, categoryOptions, typeOptions, children, onApplied
     </div>
   );
 
-  const group = (title: string, body: React.ReactNode) => (
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-semibold">{title}</legend>
-      {body}
-    </fieldset>
-  );
-
   return (
     <form
       ref={formRef}
@@ -172,22 +165,41 @@ function ControlsForm({ query, categoryOptions, typeOptions, children, onApplied
       <div
         id="explore-filters"
         className={clsx(
-          "space-y-5 rounded-[var(--radius-card)] border border-line bg-surface p-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto",
+          "rounded-[var(--radius-card)] border border-line bg-surface p-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto",
           panelOpen ? "block" : "hidden lg:block",
         )}
       >
-        <h2 className="text-base font-semibold">Filters</h2>
-        {group("Type of activity", checks("type", typeOptions, query.types))}
-        {group("Meets on", checks("day", WEEKDAYS.map((d) => ({ value: String(d.value), label: d.short })), query.days))}
-        {group("Time of day", checks("time", TIME_OF_DAY_OPTIONS, query.times))}
-        {group("Weekly time commitment", checks("hours", HOURS_OPTIONS, query.hours))}
-        {group("Experience needed", checks("experience", EXPERIENCE_OPTIONS, query.experience))}
-        {group("How to join", checks("join", JOIN_TYPE_OPTIONS, query.join))}
-        {group("Can I join?", checks("open", AVAILABILITY_OPTIONS, query.availability))}
-        {group("Season", checks("season", SEASON_OPTIONS, query.seasons))}
-        {group("Individual or team", checks("format", TEAM_FILTER_OPTIONS, query.formats))}
-        {group(
-          "Other",
+        <h2 className="pb-1 text-base font-semibold">Filters</h2>
+        <p className="pb-2 text-xs text-ink-muted">Open a group to see its choices.</p>
+        {/* Order agreed with the activities office (2026-11-30): the most useful filters first. */}
+        <FilterSection title="Activity format" count={query.types.length}>
+          {checks("type", typeOptions, query.types)}
+        </FilterSection>
+        <FilterSection title="Meets on" count={query.days.length}>
+          {checks("day", WEEKDAYS.map((d) => ({ value: String(d.value), label: d.short })), query.days)}
+        </FilterSection>
+        <FilterSection title="Time of day" count={query.times.length}>
+          {checks("time", TIME_OF_DAY_OPTIONS, query.times)}
+        </FilterSection>
+        <FilterSection title="Season" count={query.seasons.length}>
+          {checks("season", SEASON_OPTIONS, query.seasons)}
+        </FilterSection>
+        <FilterSection title="Individual or team" count={query.formats.length}>
+          {checks("format", TEAM_FILTER_OPTIONS, query.formats)}
+        </FilterSection>
+        <FilterSection title="Experience needed" count={query.experience.length}>
+          {checks("experience", EXPERIENCE_OPTIONS, query.experience)}
+        </FilterSection>
+        <FilterSection title="Weekly time commitment" count={query.hours.length}>
+          {checks("hours", HOURS_OPTIONS, query.hours)}
+        </FilterSection>
+        <FilterSection title="Can I join?" count={query.availability.length}>
+          {checks("open", AVAILABILITY_OPTIONS, query.availability)}
+        </FilterSection>
+        <FilterSection title="How to join" count={query.join.length}>
+          {checks("join", JOIN_TYPE_OPTIONS, query.join)}
+        </FilterSection>
+        <FilterSection title="Other" count={(query.weekend ? 1 : 0) + (query.style ? 1 : 0)}>
           <div className="flex flex-wrap gap-2">
             {checks("weekend", [{ value: "1", label: "Has weekend commitments" }], query.weekend ? ["1"] : [])}
             <select name="style" defaultValue={query.style ?? ""} aria-label="Competitive or not" className="min-h-10 rounded-lg border border-line bg-surface px-3 text-sm">
@@ -198,10 +210,10 @@ function ControlsForm({ query, categoryOptions, typeOptions, children, onApplied
                 </option>
               ))}
             </select>
-          </div>,
-        )}
+          </div>
+        </FilterSection>
         <noscript>
-          <button type="submit" className={buttonClass("primary")}>
+          <button type="submit" className={buttonClass("primary", "md", "mt-3")}>
             Apply filters
           </button>
         </noscript>
@@ -209,5 +221,41 @@ function ControlsForm({ query, categoryOptions, typeOptions, children, onApplied
       <div className="min-w-0">{children}</div>
       </div>
     </form>
+  );
+}
+
+/**
+ * One filter group that opens and closes (a native <details>, so it also works without
+ * JavaScript). Groups with an active filter start open, and the badge shows how many are on.
+ */
+function FilterSection({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+  // Open state is local so a group the student opened stays open while results update.
+  const [open, setOpen] = useState(count > 0);
+  return (
+    <details
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="group border-t border-line first-of-type:border-t-0"
+      data-filter-section={title}
+    >
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md py-2 text-sm font-semibold hover:text-brand [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-2">
+          {title}
+          {count > 0 ? (
+            <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-white">
+              {count}
+              <span className="sr-only"> selected</span>
+            </span>
+          ) : null}
+        </span>
+        <span aria-hidden="true" className="text-ink-muted transition-transform group-open:rotate-180">
+          ▾
+        </span>
+      </summary>
+      <fieldset className="pb-4 pt-1">
+        <legend className="sr-only">{title}</legend>
+        {children}
+      </fieldset>
+    </details>
   );
 }

@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CONNECTION_ERROR } from "@/lib/activities/errors";
-import { useForm, type UseFormRegister, type FieldErrors } from "react-hook-form";
+import { useFieldArray, useForm, type Control, type UseFormRegister, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import clsx from "clsx";
 import type { FieldDef, StepDef } from "@/lib/activities/questionnaire";
-import { stepSchema, type DynamicOptions, type FormValue, type FormValues } from "@/lib/validation/activity";
+import { PERSON_NAME_MAX, PERSON_TITLE_MAX } from "@/lib/activities/people";
+import { countWords, stepSchema, type DynamicOptions, type FormValue, type FormValues } from "@/lib/validation/activity";
 import { isFilled } from "@/lib/activities/completeness";
 import { buttonClass, inputClass } from "@/components/ui/styles";
 import { saveActivityStepAction } from "./actions";
@@ -20,6 +21,17 @@ type SaveState =
   | { kind: "error"; message: string };
 
 const AUTOSAVE_DELAY_MS = 1200;
+
+/** People lists start with one empty box so staff can type straight away. */
+function withBlankPeopleRows(step: StepDef, values: FormValues): FormValues {
+  const out = { ...values };
+  for (const field of step.fields) {
+    if (field.kind !== "people") continue;
+    const rows = out[field.name];
+    if (!Array.isArray(rows) || rows.length === 0) out[field.name] = [{ name: "", title: "" }];
+  }
+  return out;
+}
 
 export function StepForm({
   schoolSlug,
@@ -42,12 +54,13 @@ export function StepForm({
 }) {
   const router = useRouter();
   const schema = useMemo(() => stepSchema(step, dynamic), [step, dynamic]);
+  const startingValues = useMemo(() => withBlankPeopleRows(step, defaultValues), [step, defaultValues]);
   const form = useForm<FormValues>({
-    defaultValues,
+    defaultValues: startingValues,
     resolver: zodResolver(schema as never) as never,
     mode: "onChange",
   });
-  const { register, watch, getValues, trigger, setError, formState } = form;
+  const { register, watch, getValues, trigger, setError, formState, control } = form;
   const [save, setSave] = useState<SaveState>({ kind: "idle" });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef<Promise<boolean> | null>(null);
@@ -105,17 +118,21 @@ export function StepForm({
     }
   }, [activityId, getValues, isPublished, router, schoolSlug, setError, step, trigger]);
 
-  // Autosave after the user pauses typing.
+  const scheduleSave = useCallback(() => {
+    dirtySinceSave.current = true;
+    setSave((s) => (s.kind === "saving" ? s : { kind: "idle" }));
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => void saveNow(), AUTOSAVE_DELAY_MS);
+  }, [saveNow]);
+
+  // Autosave after the user pauses typing. (Removing a person's box doesn't fire watch(), so
+  // PeopleField calls scheduleSave itself.)
   useEffect(() => {
     const subscription = watch((_value, info) => {
-      if (!info.name) return;
-      dirtySinceSave.current = true;
-      setSave((s) => (s.kind === "saving" ? s : { kind: "idle" }));
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => void saveNow(), AUTOSAVE_DELAY_MS);
+      if (info.name) scheduleSave();
     });
     return () => subscription.unsubscribe();
-  }, [watch, saveNow]);
+  }, [watch, scheduleSave]);
 
   // Warn before leaving with unsaved changes.
   useEffect(() => {
@@ -148,9 +165,25 @@ export function StepForm({
       <SaveIndicator state={save} />
 
       {step.fields.map((field) =>
-        isVisible(field, values) ? (
-          <Field key={field.name} field={field} register={register} errors={formState.errors} initial={defaultValues[field.name]} />
-        ) : null,
+        !isVisible(field, values) ? null : field.kind === "people" ? (
+          <PeopleField
+            key={field.name}
+            field={field}
+            control={control}
+            register={register}
+            errors={formState.errors}
+            onRemove={scheduleSave}
+          />
+        ) : (
+          <Field
+            key={field.name}
+            field={field}
+            register={register}
+            errors={formState.errors}
+            initial={startingValues[field.name]}
+            current={values[field.name]}
+          />
+        ),
       )}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
@@ -196,27 +229,49 @@ function SaveIndicator({ state }: { state: SaveState }) {
   );
 }
 
+/** A clear tag next to questions that must be answered before the activity can be published. */
+export function RequiredTag() {
+  return (
+    <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-accent-strong px-2.5 py-0.5 align-middle text-sm font-bold text-white">
+      <span aria-hidden="true">★</span>
+      Required to publish
+    </span>
+  );
+}
+
+function errorMessage(errors: FieldErrors<FormValues>, name: string): string | undefined {
+  const error = errors[name] as { message?: unknown; root?: { message?: unknown } } | undefined;
+  const message = error?.message ?? error?.root?.message;
+  return typeof message === "string" ? message : undefined;
+}
+
 function Field({
   field,
   register,
   errors,
   initial,
+  current,
 }: {
   field: FieldDef;
   register: UseFormRegister<FormValues>;
   errors: FieldErrors<FormValues>;
   /** Server-rendered starting value so the form shows saved answers before JavaScript loads. */
   initial: FormValue | undefined;
+  /** Live value, for the word counter. */
+  current: FormValue | undefined;
 }) {
-  const initialList = Array.isArray(initial) ? initial : initial ? [initial] : [];
+  const initialList = Array.isArray(initial) ? initial.filter((v): v is string => typeof v === "string") : initial ? [initial] : [];
   const initialText = typeof initial === "string" ? initial : "";
   const id = `f-${field.name}`;
-  const error = errors[field.name]?.message as string | undefined;
-  const describedBy = [field.help ? `${id}-help` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
+  const error = errorMessage(errors, field.name);
+  const words = field.maxWords ? countWords(typeof current === "string" ? current : initialText) : null;
+  const describedBy =
+    [field.help ? `${id}-help` : null, words !== null ? `${id}-count` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") ||
+    undefined;
   const label = (
     <>
       {field.label}
-      {field.required ? <span className="ml-1 text-xs font-semibold text-accent">Required to publish</span> : null}
+      {field.required ? <RequiredTag /> : null}
     </>
   );
   const help = field.help ? (
@@ -276,7 +331,7 @@ function Field({
       </label>
       {help}
       {field.kind === "textarea" || field.kind === "lines" ? (
-        <textarea rows={field.kind === "lines" ? 3 : 4} maxLength={field.maxLength} className={inputClass} {...common} />
+        <textarea rows={field.maxWords ? 6 : field.kind === "lines" ? 3 : 4} maxLength={field.maxLength} className={inputClass} {...common} />
       ) : field.kind === "select" ? (
         <select className={inputClass} {...common}>
           <option value="">Choose…</option>
@@ -299,7 +354,110 @@ function Field({
           {...common}
         />
       )}
+      {words !== null && field.maxWords ? (
+        <p id={`${id}-count`} className={clsx("text-sm", words > field.maxWords ? "font-semibold text-danger" : "text-ink-muted")}>
+          {words} / {field.maxWords} words
+        </p>
+      ) : null}
       {errorText}
     </div>
+  );
+}
+
+/** One box per person (name + optional title), with buttons to add and remove boxes. */
+function PeopleField({
+  field,
+  control,
+  register,
+  errors,
+  onRemove,
+}: {
+  field: FieldDef;
+  control: Control<FormValues>;
+  register: UseFormRegister<FormValues>;
+  errors: FieldErrors<FormValues>;
+  /** Removing a box changes what is saved, so it triggers an autosave. */
+  onRemove: () => void;
+}) {
+  const { fields: rows, append, remove } = useFieldArray({ control, name: field.name as never });
+  const id = `f-${field.name}`;
+  const error = errorMessage(errors, field.name);
+  const noun = field.person?.noun ?? "person";
+  const max = field.maxItems ?? 10;
+  const describedBy = [field.help ? `${id}-help` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
+
+  return (
+    <fieldset className="space-y-3" aria-describedby={describedBy} aria-invalid={error ? true : undefined} data-testid={`people-${field.name}`}>
+      <legend className="mb-1 font-medium">
+        {field.label}
+        {field.required ? <RequiredTag /> : null}
+      </legend>
+      {field.help ? (
+        <p id={`${id}-help`} className="text-sm text-ink-muted">
+          {field.help}
+        </p>
+      ) : null}
+      <ol className="space-y-3">
+        {rows.map((row, index) => {
+          const n = index + 1;
+          return (
+            <li key={row.id} className="rounded-lg border border-line bg-canvas p-3">
+              <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                <div className="space-y-1">
+                  <label htmlFor={`${id}-${index}-name`} className="block text-sm font-medium">
+                    Name<span className="sr-only">, {noun} {n}</span>
+                  </label>
+                  <input
+                    id={`${id}-${index}-name`}
+                    type="text"
+                    maxLength={PERSON_NAME_MAX}
+                    autoComplete="off"
+                    className={inputClass}
+                    {...register(`${field.name}.${index}.name` as never)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor={`${id}-${index}-title`} className="block text-sm font-medium">
+                    Title (optional)<span className="sr-only">, {noun} {n}</span>
+                  </label>
+                  <input
+                    id={`${id}-${index}-title`}
+                    type="text"
+                    maxLength={PERSON_TITLE_MAX}
+                    autoComplete="off"
+                    placeholder={field.person ? `e.g. ${field.person.titleExample}` : undefined}
+                    className={inputClass}
+                    {...register(`${field.name}.${index}.title` as never)}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className={buttonClass("ghost", "md", "text-danger hover:bg-danger-soft")}
+                  onClick={() => {
+                    remove(index);
+                    onRemove();
+                  }}
+                  aria-label={`Remove ${noun} ${n}`}
+                >
+                  Remove
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {rows.length < max ? (
+        <button type="button" className={buttonClass("secondary", "sm")} onClick={() => append({ name: "", title: "" } as never)}>
+          + Add {rows.length === 0 ? "a" : "another"} {noun}
+        </button>
+      ) : (
+        <p className="text-sm text-ink-muted">You can list up to {max}.</p>
+      )}
+      {error ? (
+        <p id={`${id}-error`} className="text-sm font-medium text-danger">
+          {error}
+        </p>
+      ) : null}
+    </fieldset>
   );
 }

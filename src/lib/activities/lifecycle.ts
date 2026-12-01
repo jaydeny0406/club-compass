@@ -50,3 +50,40 @@ export function availableActions({
   if (status === "APPROVED") actions.push("publish");
   return actions;
 }
+
+export type StaffGroupKey = "drafts" | "review" | "published" | "inactive";
+
+/**
+ * How "My Activities" groups a staff member's activities, top to bottom. Drafts come first
+ * because they still need work. Each group has its own color (see the staff activities page).
+ */
+export const STAFF_GROUPS: { key: StaffGroupKey; title: string; description: string; statuses: ProfileStatus[] }[] = [
+  {
+    key: "drafts",
+    title: "Drafts",
+    description: "Students can't see these yet. Fill in the required answers, then submit.",
+    statuses: IN_PROGRESS,
+  },
+  {
+    key: "review",
+    title: "Waiting for review",
+    description: "Submitted. An administrator will publish it or send it back with notes.",
+    statuses: ["SUBMITTED", "APPROVED"],
+  },
+  {
+    key: "published",
+    title: "Published",
+    description: "Students can see these. Changes you save appear right away.",
+    statuses: ["PUBLISHED"],
+  },
+  {
+    key: "inactive",
+    title: "Inactive",
+    description: "Hidden from students. Ask an administrator to reactivate one.",
+    statuses: ["INACTIVE"],
+  },
+];
+
+export function staffGroupFor(status: ProfileStatus): StaffGroupKey {
+  return STAFF_GROUPS.find((g) => g.statuses.includes(status))?.key ?? "drafts";
+}

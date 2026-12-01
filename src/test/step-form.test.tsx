@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { getStep } from "@/lib/activities/questionnaire";
+import type { FormValues } from "@/lib/validation/activity";
 
 const saveMock = vi.fn();
 vi.mock("@/features/activities/actions", () => ({
@@ -12,7 +13,7 @@ import { StepForm } from "@/features/activities/step-form";
 
 const dynamic = { activityTypeIds: [], categoryIds: [] };
 
-function renderStep(stepNumber: number, defaults: Record<string, string | string[]> = {}, isPublished = false) {
+function renderStep(stepNumber: number, defaults: FormValues = {}, isPublished = false) {
   return render(
     <StepForm
       schoolSlug="nnhs"
@@ -60,18 +61,45 @@ describe("StepForm", () => {
   it("saves valid answers and shows when they were saved", async () => {
     const user = userEvent.setup();
     renderStep(5);
-    await user.type(screen.getByLabelText(/Teacher, coach or sponsor/), "Ms. Patel");
+    await user.type(screen.getByLabelText("Name, teacher, coach or sponsor 1"), "Ms. Patel");
+    await user.type(screen.getByLabelText("Title (optional), teacher, coach or sponsor 1"), "Sponsor");
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
-    expect(saveMock.mock.calls[0]?.[3]).toMatchObject({ sponsor_names: "Ms. Patel" });
+    expect(saveMock.mock.calls[0]?.[3]).toMatchObject({ sponsors: [{ name: "Ms. Patel", title: "Sponsor" }] });
     expect(await screen.findByText(/^Saved/)).toBeInTheDocument();
   });
 
   it("autosaves after a pause in typing", async () => {
     const user = userEvent.setup();
     renderStep(5);
-    await user.type(screen.getByLabelText(/Teacher, coach or sponsor/), "Coach");
+    await user.type(screen.getByLabelText("Name, teacher, coach or sponsor 1"), "Coach");
     await waitFor(() => expect(saveMock).toHaveBeenCalled(), { timeout: 3000 });
+  });
+
+  it("gives each sponsor and student leader their own box, with add and remove buttons", async () => {
+    const user = userEvent.setup();
+    renderStep(5, { sponsors: [{ name: "Ms. Patel", title: "Head sponsor" }] });
+    expect(screen.getByLabelText("Name, teacher, coach or sponsor 1")).toHaveValue("Ms. Patel");
+    // Lists that are still empty start with one blank box.
+    expect(screen.getByLabelText("Name, student leader 1")).toHaveValue("");
+
+    await user.click(screen.getByRole("button", { name: "+ Add another teacher, coach or sponsor" }));
+    await user.type(screen.getByLabelText("Name, teacher, coach or sponsor 2"), "Mr. Lee");
+    await user.click(screen.getByRole("button", { name: "Remove teacher, coach or sponsor 1" }));
+    expect(screen.getByLabelText("Name, teacher, coach or sponsor 1")).toHaveValue("Mr. Lee");
+    expect(screen.queryByLabelText("Name, teacher, coach or sponsor 2")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(saveMock).toHaveBeenCalled());
+    expect(saveMock.mock.calls.at(-1)?.[3]).toMatchObject({ sponsors: [{ name: "Mr. Lee", title: "" }] });
+  });
+
+  it("autosaves when a person's box is removed", async () => {
+    const user = userEvent.setup();
+    renderStep(5, { sponsors: [{ name: "Ms. Patel", title: "" }, { name: "Mr. Lee", title: "" }] });
+    await user.click(screen.getByRole("button", { name: "Remove teacher, coach or sponsor 2" }));
+    await waitFor(() => expect(saveMock).toHaveBeenCalled(), { timeout: 3000 });
+    expect(saveMock.mock.calls.at(-1)?.[3]).toMatchObject({ sponsors: [{ name: "Ms. Patel", title: "" }] });
   });
 
   it("only asks to describe the join method when it is “Other”", async () => {
@@ -92,10 +120,19 @@ describe("StepForm", () => {
     expect(saveMock.mock.calls.at(-1)?.[3]).toMatchObject({ natures: ["COMPETITIVE", "ACADEMIC"] });
   });
 
+  it("counts summary words as staff type, up to 200", async () => {
+    const user = userEvent.setup();
+    renderStep(2, { summary: "Chess for everyone." });
+    expect(screen.getByText("3 / 200 words")).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^Summary/), " Every Wednesday.");
+    expect(screen.getByText("5 / 200 words")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Summary/).tagName).toBe("TEXTAREA");
+  });
+
   it("won't save a published profile with a required answer cleared", async () => {
     const user = userEvent.setup();
     renderStep(2, { summary: "Chess for everyone." }, true);
-    await user.clear(screen.getByLabelText(/One-sentence summary/));
+    await user.clear(screen.getByLabelText(/^Summary/));
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText(/required while this activity is published/)).toBeInTheDocument();
     expect(saveMock).not.toHaveBeenCalled();
@@ -105,9 +142,9 @@ describe("StepForm", () => {
     saveMock.mockResolvedValue({ ok: false, message: "You don't have permission to change this activity." });
     const user = userEvent.setup();
     renderStep(5);
-    await user.type(screen.getByLabelText(/Teacher, coach or sponsor/), "X");
+    await user.type(screen.getByLabelText("Name, teacher, coach or sponsor 1"), "X");
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText(/Couldn't save/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Teacher, coach or sponsor/)).toHaveValue("X");
+    expect(screen.getByLabelText("Name, teacher, coach or sponsor 1")).toHaveValue("X");
   });
 });

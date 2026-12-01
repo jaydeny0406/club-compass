@@ -29,7 +29,7 @@ export type CreateActivityState = { message?: string; errors?: Record<string, st
 
 const createSchema = z.object({
   name: z.string().trim().min(2, "Enter the activity name.").max(120, "Keep the name under 120 characters."),
-  activity_type_id: z.uuid("Choose a type."),
+  activity_type_id: z.uuid("Choose a format."),
   primary_category_id: z.uuid("Choose a main category."),
 });
 

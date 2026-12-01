@@ -31,7 +31,7 @@ export default async function ExplorePage({ params, searchParams }: PageProps<"/
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Explore activities</h1>
-        <p className="text-ink-muted">Clubs, sports, teams and more at {school.name}, kept up to date by the staff who run them.</p>
+        <p className="text-ink-muted">Clubs, teams and more at {school.name}, kept up to date by the staff who run them.</p>
       </div>
 
       <ExploreControls

@@ -68,7 +68,7 @@ select throws_ok(
   '23514', null, 'an event cannot end before it starts');
 
 -- ---------------------------------------------------------------- publish requirement: schedule
-update public.activity_profiles set summary = 'Sprints, distance, jumps, and throws.'
+update public.activity_profiles set summary = 'Acting, set building and two shows a year.'
 where id = '00000000-0000-4000-d000-000000000004';
 select throws_like(
   $$ update public.activity_profiles set status = 'SUBMITTED' where id = '00000000-0000-4000-d000-000000000004' $$,

@@ -30,6 +30,7 @@ test("students can filter and compare on a phone", async ({ page }) => {
   // Filters are tucked behind a button on small screens.
   await expect(page.getByRole("group", { name: "Meets on" })).toBeHidden();
   await page.getByRole("button", { name: /^Filters/ }).click();
+  await page.locator("summary", { hasText: "Meets on" }).click();
   await expect(page.getByRole("group", { name: "Meets on" })).toBeVisible();
   await expectNoHorizontalScroll(page);
 

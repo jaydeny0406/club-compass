@@ -45,7 +45,7 @@ export function CreateActivityForm({
       </div>
       <div className="space-y-1">
         <label htmlFor="new-activity_type_id" className="block font-medium">
-          Type of activity
+          Activity format
         </label>
         <select required className={inputClass} defaultValue="" {...field("activity_type_id")}>
           <option value="">Choose…</option>

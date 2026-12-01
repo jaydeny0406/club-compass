@@ -1,5 +1,6 @@
 import { STEPS, type FieldDef } from "./questionnaire";
 import type { FormValue, FormValues } from "@/lib/validation/activity";
+import type { PersonInput } from "./people";
 
 export type MissingItem = { key: string; label: string; step: number };
 
@@ -23,7 +24,8 @@ export type Completeness = {
 
 export function isFilled(value: FormValue | undefined): boolean {
   if (value === undefined) return false;
-  if (Array.isArray(value)) return value.length > 0;
+  // Checkbox groups count when anything is ticked; people lists when someone has a name.
+  if (Array.isArray(value)) return (value as (string | PersonInput)[]).some((v) => typeof v === "string" || v.name.trim() !== "");
   return value.trim() !== "";
 }
 

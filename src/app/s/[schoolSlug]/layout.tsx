@@ -12,7 +12,7 @@ export default async function SchoolLayout({ children, params }: LayoutProps<"/s
 
   const nav: NavItem[] = [
     { href: `${base}/explore`, label: "Explore" },
-    { href: `${base}/my-plan`, label: "My Plan" },
+    { href: `${base}/saved`, label: "Saved Activities" },
   ];
   if (canAccessArea(role, "staff")) nav.push({ href: `${base}/staff/activities`, label: "My Activities" });
   if (canAccessArea(role, "admin")) nav.push({ href: `${base}/admin`, label: "Admin" });

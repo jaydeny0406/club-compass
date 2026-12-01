@@ -1,14 +1,9 @@
 // The student-facing activity page. Staff preview renders this exact component.
 import { CategoryChip, Pill } from "./badges";
 import { EXPERIENCE_OPTIONS, JOIN_TYPE_OPTIONS, NATURE_OPTIONS, TEAM_FORMAT_OPTIONS, isBeginnerFriendly, labelFor } from "@/lib/activities/catalog";
-import {
-  NOT_PROVIDED,
-  formatAnswer,
-  formatGrades,
-  formatSeasons,
-  formatWeeklyHours,
-  orNotProvided,
-} from "@/lib/activities/format";
+import { NOT_PROVIDED, formatAnswer, formatSeasons, formatWeeklyHours, orNotProvided } from "@/lib/activities/format";
+import { formatPlainDate } from "@/lib/dates/zoned";
+import { parsePeople, type Person } from "@/lib/activities/people";
 import { sortedCategories, type ActivityRecord } from "@/lib/activities/records";
 import { cardClass } from "@/components/ui/styles";
 
@@ -46,6 +41,21 @@ function Facts({ items }: { items: [string, React.ReactNode][] }) {
   );
 }
 
+/** Names with their titles, one per line; "Not provided" when the list is empty. */
+function people(list: Person[]): React.ReactNode {
+  if (list.length === 0) return NOT_PROVIDED;
+  return (
+    <ul className="space-y-0.5">
+      {list.map((p, i) => (
+        <li key={`${p.name}-${i}`}>
+          {p.name}
+          {p.title ? <span className="font-normal text-ink-muted"> · {p.title}</span> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Prose({ label, value }: { label: string; value: string | null }) {
   return (
     <div>
@@ -60,6 +70,7 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
   const categories = sortedCategories(record.categories);
   const joinLabel = labelFor(JOIN_TYPE_OPTIONS, profile.join_type);
   const joinMethod = profile.join_type === "OTHER" && profile.join_type_other ? profile.join_type_other : joinLabel;
+  const hours = formatWeeklyHours(profile.weekly_hours_typical, profile.weekly_hours_max);
 
   return (
     <article className="space-y-5" aria-labelledby="activity-title">
@@ -73,13 +84,12 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
         </div>
         <h1 id="activity-title" className="text-3xl font-bold tracking-tight">
           {activity.name}
-          {activity.shortName ? <span className="ml-2 text-xl font-medium text-ink-muted">({activity.shortName})</span> : null}
         </h1>
-        <p className={profile.summary ? "text-lg" : "italic text-ink-muted"}>{profile.summary ?? NOT_PROVIDED}</p>
+        <p className={profile.summary ? "whitespace-pre-line text-lg" : "italic text-ink-muted"}>{profile.summary ?? NOT_PROVIDED}</p>
         {joinAnswer}
         <Facts
           items={[
-            ["Time commitment", formatWeeklyHours(profile.weekly_hours_min, profile.weekly_hours_typical, profile.weekly_hours_max)],
+            ["Time commitment", hours],
             ["Season", formatSeasons(profile.seasons)],
             ["How to join", joinMethod ?? NOT_PROVIDED],
             ["Experience", labelFor(EXPERIENCE_OPTIONS, profile.experience_level) ?? NOT_PROVIDED],
@@ -89,8 +99,6 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
       </header>
 
       <Section id="about" title="What it is">
-        <Prose label="Description" value={profile.description} />
-        <Prose label="What students do" value={profile.what_students_do} />
         <Prose label="A typical meeting or practice" value={profile.typical_session} />
         <Facts
           items={[
@@ -108,10 +116,8 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
       <Section id="time" title="Time commitment">
         <Facts
           items={[
-            ["Hours per week", formatWeeklyHours(profile.weekly_hours_min, profile.weekly_hours_typical, profile.weekly_hours_max)],
-            ["Work outside meetings", formatAnswer(profile.outside_work)],
+            ["Hours per week", hours],
             ["Weekends", formatAnswer(profile.weekend_commitment)],
-            ["Evenings", formatAnswer(profile.evening_commitment)],
             ["Major events per year", profile.major_events_per_year !== null ? String(profile.major_events_per_year) : NOT_PROVIDED],
           ]}
         />
@@ -132,7 +138,7 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
       <Section id="contact" title="Leaders and contact">
         <Facts
           items={[
-            ["Sponsor / coach", orNotProvided(profile.sponsor_names)],
+            ["Teachers, coaches or sponsors", people(parsePeople(profile.sponsors))],
             [
               "Email",
               profile.contact_email ? (
@@ -143,7 +149,7 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
                 NOT_PROVIDED
               ),
             ],
-            ["Student leaders", orNotProvided(profile.student_leaders)],
+            ["Student leaders", people(parsePeople(profile.student_leaders))],
             [
               "Website",
               profile.website_url ? (
@@ -156,7 +162,6 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
             ],
           ]}
         />
-        <Prose label="Questions? Here's how to ask" value={profile.question_instructions} />
         <Prose label="Where to go for the next meeting" value={profile.next_meeting_info} />
         {profile.social_links.length > 0 ? (
           <div>
@@ -175,7 +180,6 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
       </Section>
 
       <Section id="joining" title="How to join">
-        <Prose label="Steps" value={profile.join_steps} />
         {profile.signup_url ? (
           <p>
             <a href={profile.signup_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand underline">
@@ -185,12 +189,10 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
         ) : null}
         <Facts
           items={[
-            ["Who can join", formatGrades(profile.grade_levels)],
             ["Join method", joinMethod ?? NOT_PROVIDED],
+            ["Sign-up deadline", profile.join_window_end ? formatPlainDate(profile.join_window_end, true) : NOT_PROVIDED],
             ["Maximum members", profile.max_participants !== null ? String(profile.max_participants) : "No limit given"],
             ["Experience notes", orNotProvided(profile.experience_notes)],
-            ["Other requirements", orNotProvided(profile.prerequisites)],
-            ["Course requirements", orNotProvided(profile.course_prerequisites)],
           ]}
         />
       </Section>

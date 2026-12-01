@@ -47,7 +47,7 @@ export function SaveButton({
       <button
         type="button"
         aria-pressed={saved}
-        aria-label={`Save ${activityName} to My Plan`}
+        aria-label={`Save ${activityName} to Saved Activities`}
         disabled={pending}
         data-ready={ready ? "true" : undefined}
         onClick={toggle}

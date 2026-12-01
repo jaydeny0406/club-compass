@@ -1,5 +1,7 @@
 // "Can I join now?" and "Can I still join in October?" derived from structured answers.
-// Rules are documented in docs/decisions/003-join-status-is-derived.md.
+// Rules are documented in docs/decisions/003-join-status-is-derived.md (updated by decision 010:
+// staff answer "Can new students join at any time?", and may give a sign-up deadline and
+// tryout/audition/application dates).
 import { formatPlainDate } from "@/lib/dates/zoned";
 import type { Answer, JoinType } from "./catalog";
 import { eventTypeLabel, type EventStatus, type EventType } from "./schedule";
@@ -11,9 +13,8 @@ export type JoinDeadline = { type: EventType; title: string; date: string; statu
 export type JoinInput = {
   joinType: JoinType | null;
   joinAnyTime: Answer | null;
-  joinAfterStart: Answer | null;
-  windowStart: string | null;
-  windowEnd: string | null;
+  /** Last day to sign up (local date), if staff gave one. */
+  signupDeadline: string | null;
   /** Tryouts, auditions and application deadlines (local dates). */
   deadlines: JoinDeadline[];
   yearStart: string;
@@ -50,24 +51,15 @@ export function computeJoinStatus(input: JoinInput, today: string): JoinStatus {
     return { state: "ROLLING", label: JOIN_STATE_LABEL.ROLLING, detail: "New members can join at any point in the year." };
   }
 
-  if (input.windowStart || input.windowEnd) {
-    if (input.windowStart && today < input.windowStart) {
-      return {
-        state: "UPCOMING",
-        label: `Opens ${date(input.windowStart)}`,
-        detail: input.windowEnd ? `Students can join from ${date(input.windowStart)} to ${date(input.windowEnd)}.` : `Students can join starting ${date(input.windowStart)}.`,
-      };
+  const varies = input.joinAnyTime === "VARIES";
+
+  if (input.signupDeadline) {
+    if (today <= input.signupDeadline) {
+      return { state: "OPEN_NOW", label: JOIN_STATE_LABEL.OPEN_NOW, detail: `Sign up by ${date(input.signupDeadline)}.` };
     }
-    if (input.windowEnd && today > input.windowEnd) {
-      return input.joinAfterStart === "YES"
-        ? { state: "OPEN_NOW", label: JOIN_STATE_LABEL.OPEN_NOW, detail: `The main sign-up window closed ${date(input.windowEnd)}, but late joiners are welcome.` }
-        : { state: "CLOSED", label: JOIN_STATE_LABEL.CLOSED, detail: `The sign-up window closed ${date(input.windowEnd)}.` };
-    }
-    return {
-      state: "OPEN_NOW",
-      label: JOIN_STATE_LABEL.OPEN_NOW,
-      detail: input.windowEnd ? `Join by ${date(input.windowEnd)}.` : "Sign-ups are open.",
-    };
+    return varies
+      ? { state: "CHECK", label: JOIN_STATE_LABEL.CHECK, detail: `The sign-up deadline was ${date(input.signupDeadline)}. Ask the sponsor about joining late.` }
+      : { state: "CLOSED", label: JOIN_STATE_LABEL.CLOSED, detail: `The sign-up deadline was ${date(input.signupDeadline)}.` };
   }
 
   const deadlines = activeDeadlines(input);
@@ -81,20 +73,18 @@ export function computeJoinStatus(input: JoinInput, today: string): JoinStatus {
       };
     }
     const last = deadlines.at(-1)!;
-    return input.joinAfterStart === "YES"
-      ? { state: "OPEN_NOW", label: JOIN_STATE_LABEL.OPEN_NOW, detail: `${deadlineName(last)} was ${date(last.date)}, but students can still join.` }
+    return varies
+      ? { state: "CHECK", label: JOIN_STATE_LABEL.CHECK, detail: `${deadlineName(last)} was ${date(last.date)}. Ask the sponsor about joining late.` }
       : { state: "CLOSED", label: JOIN_STATE_LABEL.CLOSED, detail: `${deadlineName(last)} was ${date(last.date)}.` };
   }
 
-  switch (input.joinAfterStart) {
-    case "YES":
-      return { state: "OPEN_NOW", label: JOIN_STATE_LABEL.OPEN_NOW, detail: "Students can join after the school year starts." };
+  switch (input.joinAnyTime) {
     case "NO":
-      return today >= input.yearStart
-        ? { state: "CLOSED", label: JOIN_STATE_LABEL.CLOSED, detail: "New members join at the start of the school year." }
-        : { state: "UPCOMING", label: "Opens at the start of the year", detail: `Join when school starts on ${date(input.yearStart)}.` };
-    default:
+      return { state: "CHECK", label: JOIN_STATE_LABEL.CHECK, detail: "New members join only at certain times. Contact the sponsor to ask when." };
+    case "VARIES":
       return { state: "CHECK", label: JOIN_STATE_LABEL.CHECK, detail: "Joining depends on the situation. Contact the sponsor to ask." };
+    default:
+      return { state: "CHECK", label: JOIN_STATE_LABEL.CHECK, detail: "Joining details weren't provided. Contact the sponsor to ask." };
   }
 }
 
@@ -117,32 +107,29 @@ export function canJoinInOctober(input: JoinInput): OctoberAnswer | null {
   if (!october) return null;
 
   if (input.joinAnyTime === "YES") return { answer: "YES", text: "Yes. New members can join any time." };
+  const varies = input.joinAnyTime === "VARIES";
 
-  if (input.windowStart || input.windowEnd) {
-    const ws = input.windowStart ?? input.yearStart;
-    const we = input.windowEnd ?? input.yearEnd;
-    if (ws <= october.end && we >= october.start) return { answer: "YES", text: `Yes. Sign-ups are open ${date(ws)} to ${date(we)}.` };
-    if (input.joinAfterStart === "YES") return { answer: "YES", text: "Yes. Late joiners are welcome after the main sign-up window." };
-    if (we < october.start) return { answer: "NO", text: `No. Sign-ups close ${date(we)}.` };
-    return { answer: "NO", text: `Not in October. Sign-ups open ${date(ws)}.` };
+  if (input.signupDeadline) {
+    if (input.signupDeadline >= october.start) return { answer: "YES", text: `Yes. Sign up by ${date(input.signupDeadline)}.` };
+    return varies
+      ? { answer: "MAYBE", text: `Maybe. The sign-up deadline is ${date(input.signupDeadline)}; ask the sponsor about joining late.` }
+      : { answer: "NO", text: `No. The sign-up deadline is ${date(input.signupDeadline)}.` };
   }
 
   const deadlines = activeDeadlines(input);
   if (deadlines.length > 0) {
     const inOctober = deadlines.find((d) => d.date >= october.start && d.date <= october.end);
     if (inOctober) return { answer: "YES", text: `Yes. ${deadlineName(inOctober)} is on ${date(inOctober.date)}.` };
-    if (input.joinAfterStart === "YES") return { answer: "YES", text: "Yes. Students can still join after tryouts or deadlines." };
+    if (varies) return { answer: "MAYBE", text: "Maybe. It depends; ask the sponsor." };
     const before = deadlines.filter((d) => d.date < october.start).at(-1);
     if (before) return { answer: "NO", text: `No. ${deadlineName(before)} was ${date(before.date)}.` };
     const after = deadlines.find((d) => d.date > october.end)!;
     return { answer: "NO", text: `Not in October. ${deadlineName(after)} is on ${date(after.date)}.` };
   }
 
-  switch (input.joinAfterStart) {
-    case "YES":
-      return { answer: "YES", text: "Yes. Students can join after the school year starts." };
+  switch (input.joinAnyTime) {
     case "NO":
-      return { answer: "NO", text: "No. New members join at the start of the school year." };
+      return { answer: "MAYBE", text: "Maybe. New members join only at certain times; ask the sponsor when." };
     case "VARIES":
       return { answer: "MAYBE", text: "Maybe. It depends; ask the sponsor." };
     default:

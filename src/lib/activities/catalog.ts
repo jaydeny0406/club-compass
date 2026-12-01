@@ -23,12 +23,13 @@ export const STATUS_LABEL: Record<ProfileStatus, string> = {
   INACTIVE: "Inactive",
 };
 
+// Matches the staff "My Activities" groups: drafts amber, waiting for review blue, published green.
 export const STATUS_TONE: Record<ProfileStatus, "neutral" | "info" | "warning" | "success" | "danger"> = {
   SETUP: "neutral",
   STAFF_ASSIGNED: "neutral",
   INVITED: "neutral",
-  DRAFT: "info",
-  SUBMITTED: "warning",
+  DRAFT: "warning",
+  SUBMITTED: "info",
   NEEDS_REVISION: "danger",
   APPROVED: "info",
   PUBLISHED: "success",
@@ -82,8 +83,6 @@ export const SEASON_OPTIONS: Option<Season>[] = [
   { value: "YEAR_ROUND", label: "Year-round" },
 ];
 
-export const GRADE_OPTIONS: Option[] = [9, 10, 11, 12].map((g) => ({ value: String(g), label: `Grade ${g}` }));
-
 export function labelFor<T extends string>(options: Option<T>[], value: T | null | undefined): string | null {
   if (!value) return null;
   return options.find((o) => o.value === value)?.label ?? null;
@@ -120,23 +119,24 @@ export function categoryClasses(colorKey: string): string {
   return CATEGORY_CLASSES[(CATEGORY_COLOR_KEYS as readonly string[]).includes(colorKey) ? (colorKey as CategoryColorKey) : "other"];
 }
 
-const CATEGORY_ACCENT: Record<CategoryColorKey, string> = {
-  stem: "border-t-cat-stem",
-  business: "border-t-cat-business",
-  arts: "border-t-cat-arts",
-  music: "border-t-cat-music",
-  writing: "border-t-cat-writing",
-  service: "border-t-cat-service",
-  culture: "border-t-cat-culture",
-  civics: "border-t-cat-civics",
-  health: "border-t-cat-health",
-  athletics: "border-t-cat-athletics",
-  recreation: "border-t-cat-recreation",
-  academic: "border-t-cat-academic",
-  other: "border-t-cat-other",
+// Every category color is dark enough for white text (WCAG AA contrast).
+const CATEGORY_HEADER: Record<CategoryColorKey, string> = {
+  stem: "bg-cat-stem",
+  business: "bg-cat-business",
+  arts: "bg-cat-arts",
+  music: "bg-cat-music",
+  writing: "bg-cat-writing",
+  service: "bg-cat-service",
+  culture: "bg-cat-culture",
+  civics: "bg-cat-civics",
+  health: "bg-cat-health",
+  athletics: "bg-cat-athletics",
+  recreation: "bg-cat-recreation",
+  academic: "bg-cat-academic",
+  other: "bg-cat-other",
 };
 
-/** Top-border accent color for cards (paired with a text category chip). */
-export function categoryAccentClass(colorKey: string): string {
-  return CATEGORY_ACCENT[(CATEGORY_COLOR_KEYS as readonly string[]).includes(colorKey) ? (colorKey as CategoryColorKey) : "other"];
+/** Solid header color for activity cards, always shown with the category name in white text. */
+export function categoryHeaderClass(colorKey: string): string {
+  return CATEGORY_HEADER[(CATEGORY_COLOR_KEYS as readonly string[]).includes(colorKey) ? (colorKey as CategoryColorKey) : "other"];
 }

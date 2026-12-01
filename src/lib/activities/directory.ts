@@ -6,6 +6,7 @@ import type { ActivityRecord } from "./records";
 import { computeJoinStatus, type JoinState } from "./join-status";
 import { joinInputFor } from "./join-input";
 import { JOIN_EVENT_TYPES, eventLocalDate } from "./schedule";
+import { parsePeople } from "./people";
 
 // ------------------------------------------------------------------------------------------------
 // Buckets (product decisions for NNHS; school-agnostic code)
@@ -161,11 +162,10 @@ function searchableText(record: ActivityRecord): string {
   return normalizeText(
     [
       activity.name,
-      activity.shortName,
       activity.typeName,
       profile.summary,
-      profile.description,
-      profile.what_students_do,
+      profile.typical_session,
+      ...parsePeople(profile.sponsors).map((p) => p.name),
       ...record.categories.map((c) => c.name),
       ...activity.tags,
     ]

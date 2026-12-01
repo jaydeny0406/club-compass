@@ -35,9 +35,11 @@ function event(over: Partial<ActivityEvent>): ActivityEvent {
 }
 
 function activity(name: string, over: { profile?: Record<string, unknown>; meetings?: Meeting[]; events?: ActivityEvent[]; categories?: string[]; typeId?: string; tags?: string[] } = {}): ActivityRecord {
-  const blank = Object.fromEntries(ALL_FIELDS.filter((f) => f.target === "profile").map((f) => [f.name, f.kind === "checkboxes" || f.kind === "lines" ? [] : null]));
+  const blank = Object.fromEntries(
+    ALL_FIELDS.filter((f) => f.target === "profile").map((f) => [f.name, f.kind === "checkboxes" || f.kind === "lines" || f.kind === "people" ? [] : null]),
+  );
   return {
-    activity: { id: crypto.randomUUID(), schoolId: "s", slug: name.toLowerCase(), name, shortName: null, activityTypeId: over.typeId ?? "club", typeName: "Club", tags: over.tags ?? [], isRetired: false, updatedAt: "2026-08-01T00:00:00Z" },
+    activity: { id: crypto.randomUUID(), schoolId: "s", slug: name.toLowerCase(), name, activityTypeId: over.typeId ?? "club", typeName: "Club", tags: over.tags ?? [], isRetired: false, updatedAt: "2026-08-01T00:00:00Z" },
     categories: (over.categories ?? ["STEM"]).map((code, i) => ({ id: code, name: code === "STEM" ? "STEM" : code, code, colorKey: "stem", isPrimary: i === 0 })),
     profile: { ...blank, status: "PUBLISHED", updated_at: "2026-08-01T00:00:00Z", ...over.profile } as ActivityRecord["profile"],
     meetings: over.meetings ?? [],
@@ -83,11 +85,15 @@ describe("query parsing", () => {
 });
 
 describe("search", () => {
-  const r = activity("Science Olympiad", { profile: { summary: "Build devices and compete" }, tags: ["engineering"] });
+  const r = activity("Science Olympiad", {
+    profile: { summary: "Build devices and compete", sponsors: [{ name: "Ms. Patel", title: "Sponsor" }] },
+    tags: ["engineering"],
+  });
   it("matches any order, any case, ignoring punctuation and accents", () => {
     expect(matchesSearch(r, "  COMPETE science ")).toBe(true);
     expect(matchesSearch(r, "engineering")).toBe(true);
     expect(matchesSearch(r, "olympiad chess")).toBe(false);
+    expect(matchesSearch(r, "patel")).toBe(true); // sponsor names are searchable
     expect(normalizeText("Café  Club!")).toBe("cafe club");
   });
 });
@@ -100,12 +106,12 @@ describe("filters and sorting", () => {
   });
   const robotics = activity("Robotics", {
     categories: ["STEM"],
-    profile: { team_format: "BOTH", weekly_hours_typical: 8, natures: ["COMPETITIVE"], experience_level: "BEGINNER_FRIENDLY", join_after_start: "NO", seasons: ["FALL", "WINTER"], weekend_commitment: "YES", updated_at: "2026-11-20T00:00:00Z" },
+    profile: { team_format: "BOTH", weekly_hours_typical: 8, natures: ["COMPETITIVE"], experience_level: "BEGINNER_FRIENDLY", join_any_time: "NO", seasons: ["FALL", "WINTER"], weekend_commitment: "YES", updated_at: "2026-11-20T00:00:00Z" },
     meetings: [meeting({ weekdays: [1, 3], start_time: "15:15:00" }), meeting({ weekdays: [6], start_time: "09:00:00" })],
     events: [event({ starts_at: "2026-12-10T21:30:00Z" })],
   });
   const jazz = activity("Jazz Band", {
-    categories: ["PERFORMING_ARTS"],
+    categories: ["ARTS"],
     profile: { team_format: "TEAM", weekly_hours_typical: null, natures: ["CREATIVE"], seasons: ["SPRING"] },
     meetings: [meeting({ weekdays: [2], start_time: "07:00:00" })],
   });
@@ -118,7 +124,7 @@ describe("filters and sorting", () => {
   it("combines filters with AND across groups and OR within a group", () => {
     expect(run({ day: ["3"] })).toEqual(["Chess", "Robotics"]);
     expect(run({ day: ["3"], hours: ["LT2"] })).toEqual(["Chess"]);
-    expect(run({ category: ["STEM", "PERFORMING_ARTS"] })).toEqual(["Jazz Band", "Robotics"]);
+    expect(run({ category: ["STEM", "ARTS"] })).toEqual(["Jazz Band", "Robotics"]);
   });
   it("filters by time of day, weekend, style, experience and season", () => {
     expect(run({ time: "BEFORE" })).toEqual(["Jazz Band"]);

@@ -19,7 +19,7 @@ export default async function HomePage() {
         <p className="text-sm font-semibold uppercase tracking-wide text-brand">Club Compass</p>
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Find the activities that fit you.</h1>
         <p className="text-lg text-ink-muted">
-          One place to discover, compare, and realistically plan school clubs, sports, teams, and more, with
+          One place to discover, compare, and realistically plan school clubs, teams, and more, with
           information kept up to date by the staff who run them.
         </p>
       </div>

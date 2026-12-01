@@ -13,6 +13,8 @@
   --color-brand-strong: #163a5c;
   --color-brand-soft: #e6eef7;
   --color-accent: #e07a1f;
+  /* Darker accent for white text (the "Required to publish" tag). */
+  --color-accent-strong: #b4400f;
   --color-success: #15803d;
   --color-success-soft: #dcfce7;
   --color-warning: #a16207;

@@ -90,7 +90,7 @@ test("students see the schedule, events, and when they can join", async ({ page 
   await expect(events.getByRole("listitem").filter({ hasText: EVENT })).toContainText("Tentative");
 
   const join = page.getByTestId("join-answer");
-  await expect(join).toContainText("Can I still join in October? No. Sign-ups close Sep 18, 2026.");
+  await expect(join).toContainText("Can I still join in October? No. The sign-up deadline is Sep 18, 2026.");
 
   await page.goto("/s/nnhs/activities/science-bowl");
   await expect(page.getByTestId("join-answer")).toContainText("Can I join? Join any time");
