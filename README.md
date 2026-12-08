@@ -84,7 +84,7 @@ For a hosted Supabase project, enable the Google provider in the dashboard, add
 
 | Script | What it does |
 |---|---|
-| `dev` | Start the app (webpack dev server) |
+| `dev` | Start the app (Turbopack dev server) |
 | `build` / `start` | Production build / serve |
 | `check` | Unit tests + typecheck + lint + secret scan |
 | `verify` | Everything: `check`, database tests, production build, browser tests |

@@ -5,8 +5,14 @@
 Library, pgTAP via `supabase test db`, and Playwright for end-to-end tests.
 
 **Details.**
-* `next dev` / `next build` run with `--webpack`. Turbopack is the Next 16 default, but webpack is
-  the more predictable choice on this Windows machine with a portable Node install under `.tools/`.
+* `next dev` uses **Turbopack** (since 2026-12-07); `next build` still runs with `--webpack`.
+  The dev PC has an ARM (Snapdragon) chip and the portable Node under `.tools/` is x64, so it runs
+  emulated. Webpack took 12-30 s to compile the first page and sometimes reloaded the page during
+  sign-in. Turbopack takes about 7 s on a fresh cache and 2.4 s after a restart.
+  The project's Node must be first on PATH (`club-compass.cmd` does this): Turbopack starts `node`
+  from PATH, and another architecture can't load the installed native packages.
+* When Supabase is unreachable, session checks give up after about 1.5 s instead of supabase-js's
+  25 s of retries (`src/lib/supabase/fail-fast.ts`). Slow answers are still waited for.
 * Next 16 renamed middleware to **proxy** (`src/proxy.ts`). Request APIs (`cookies()`, `params`,
   `searchParams`) are async only.
 * Supabase CLI 3 uses `supabase/config.jsonc`. The local stack uses the `club-compass-v3` project

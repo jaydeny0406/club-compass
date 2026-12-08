@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { publicEnv } from "@/lib/env";
 import type { Database } from "@/types/database";
+import { createFailFast } from "./fail-fast";
 
 /**
  * Refreshes the Supabase session cookie and returns the response to send plus whether a user is
@@ -10,8 +11,10 @@ import type { Database } from "@/types/database";
  */
 export async function refreshSession(request: NextRequest) {
   let response = NextResponse.next({ request });
+  const failFast = createFailFast();
 
   const supabase = createServerClient<Database>(publicEnv.supabaseUrl, publicEnv.supabasePublishableKey, {
+    global: { fetch: failFast.fetch },
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -25,6 +28,6 @@ export async function refreshSession(request: NextRequest) {
     },
   });
 
-  const { data } = await supabase.auth.getClaims();
-  return { response, signedIn: Boolean(data?.claims?.sub) };
+  const result = await failFast.orElse(supabase.auth.getClaims(), null);
+  return { response, signedIn: Boolean(result?.data?.claims?.sub) };
 }
