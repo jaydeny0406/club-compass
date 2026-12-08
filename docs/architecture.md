@@ -254,6 +254,8 @@ docs/                     this package, decisions, milestone reports
   fields, deadline-type events, the school's "today" and the academic year. It answers
   "Can I join now?" (Open now / Rolling / Opens on… / Closed for this season / Check with the
   sponsor) and "Can I still join in October?" with an explanation.
+* **Times of day** are in 5-minute steps everywhere, including the M6 calendar (decision 011):
+  `TimeField` for input, `src/lib/dates/time-step.ts` for logic, and database checks.
 * **Conflict engine** (M6) will be a pure function over projected intervals using
   `startA < endB && startB < endA` (touching boundaries do not conflict), with confirmed vs
   possible conflicts depending on `schedule_precision` / `event_status`. Meetings are projected

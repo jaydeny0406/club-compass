@@ -11,6 +11,7 @@ import { EventEditor } from "@/features/scheduling/event-editor";
 import { MeetingEditor } from "@/features/scheduling/meeting-editor";
 import { JoinAnswer } from "@/components/activity/schedule-view";
 import { StatusBadge } from "@/components/activity/badges";
+import { RequiredTag } from "@/components/forms/required-tag";
 import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 
@@ -87,7 +88,14 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
           ) : null}
 
           {step.kind === "schedule" ? (
-            <div className="space-y-6">
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-lg font-semibold">
+                  Meeting schedule
+                  <RequiredTag />
+                </h3>
+                <p className="text-sm text-ink-muted">Add at least one meeting time, or describe the schedule in the box below.</p>
+              </div>
               <MeetingEditor
                 schoolSlug={schoolSlug}
                 activityId={activityId}
@@ -95,7 +103,6 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
                 yearStart={record.year.startDate}
                 yearEnd={record.year.endDate}
               />
-              <hr className="border-line" />
             </div>
           ) : null}
 

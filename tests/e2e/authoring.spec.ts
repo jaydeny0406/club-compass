@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNTS, signIn } from "./helpers";
+import { ACCOUNTS, pickTime, signIn } from "./helpers";
 
 // One staff -> admin -> student loop. Tests run in order and share the database state.
 test.describe.configure({ mode: "serial" });
@@ -88,8 +88,8 @@ test("staff adds a schedule (auto-saved) and submits", async ({ page }) => {
   // With no meetings yet the "Add a meeting time" form is already open, and saves itself once complete.
   const meeting = page.getByRole("form", { name: "Add a meeting time" });
   await meeting.getByRole("group", { name: "Days" }).getByLabel("Wed").check();
-  await meeting.getByLabel("Start time").fill("15:30");
-  await meeting.getByLabel("End time").fill("16:30");
+  await pickTime(meeting, "Start time", "3:30 PM");
+  await pickTime(meeting, "End time", "4:30 PM");
   await meeting.getByLabel("Location").fill("Library");
   await expect(meeting.getByTestId("row-save-status")).toHaveText("Saved");
   await meeting.getByRole("button", { name: "Done" }).click();

@@ -40,7 +40,7 @@ export default async function AdminActivitiesPage({ params, searchParams }: Page
         ))}
       </nav>
 
-      <div className={`${cardClass} overflow-x-auto`}>
+      <div className={`${cardClass} relative overflow-x-auto`}>
         <table className="w-full min-w-[48rem] text-left text-sm">
           <caption className="sr-only">Activities and their profile status</caption>
           <thead className="border-b border-line bg-canvas text-ink-muted">

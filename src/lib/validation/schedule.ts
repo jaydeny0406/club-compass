@@ -1,6 +1,7 @@
 // Validation for recurring meetings and dated events. Inputs are form strings; outputs are rows.
 import { z } from "zod";
 import { addDays, isValidDateString, isValidTimeString, zonedDateTimeToUtc } from "@/lib/dates/zoned";
+import { isOnTimeStep } from "@/lib/dates/time-step";
 import { ATTENDANCE_OPTIONS, EVENT_STATUS_OPTIONS, EVENT_TYPE_OPTIONS, PRECISION_OPTIONS, RECURRENCE_OPTIONS } from "@/lib/activities/schedule";
 import { SEASON_OPTIONS } from "@/lib/activities/catalog";
 
@@ -19,7 +20,7 @@ const optionalDate = z
 
 const optionalTime = z
   .preprocess((v) => (typeof v === "string" ? v.trim() : ""), z.string())
-  .refine((v) => v === "" || isValidTimeString(v), "Enter a valid time.")
+  .refine((v) => v === "" || (isValidTimeString(v) && isOnTimeStep(v)), "Choose a time in 5-minute steps.")
   .transform((v) => (v === "" ? null : v.slice(0, 5)));
 
 const values = <T extends string>(options: { value: T }[]) => options.map((o) => o.value);
@@ -50,8 +51,8 @@ export const meetingSchema = z
       return;
     }
     if (m.weekdays.length === 0) ctx.addIssue({ code: "custom", path: ["weekdays"], message: "Choose at least one day." });
-    if (!m.start_time) ctx.addIssue({ code: "custom", path: ["start_time"], message: "Enter a start time." });
-    if (!m.end_time) ctx.addIssue({ code: "custom", path: ["end_time"], message: "Enter an end time." });
+    if (!m.start_time) ctx.addIssue({ code: "custom", path: ["start_time"], message: "Choose a start time." });
+    if (!m.end_time) ctx.addIssue({ code: "custom", path: ["end_time"], message: "Choose an end time." });
     if (m.start_time && m.end_time && m.end_time <= m.start_time) {
       ctx.addIssue({ code: "custom", path: ["end_time"], message: "End time must be after the start time." });
     }
@@ -89,7 +90,7 @@ const eventBase = z.object({
 export function eventSchema(timeZone: string) {
   return eventBase
     .superRefine((e, ctx) => {
-      if (!e.all_day && !e.start_time) ctx.addIssue({ code: "custom", path: ["start_time"], message: "Enter a start time, or mark it all day." });
+      if (!e.all_day && !e.start_time) ctx.addIssue({ code: "custom", path: ["start_time"], message: "Choose a start time, or mark it all day." });
       const endDate = e.end_date ?? e.date;
       if (e.end_date && e.end_date < e.date) ctx.addIssue({ code: "custom", path: ["end_date"], message: "The end date can't be before the start date." });
       if (!e.all_day && e.start_time && e.end_time && endDate === e.date && e.end_time <= e.start_time) {

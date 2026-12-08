@@ -26,6 +26,12 @@ describe("meeting validation", () => {
     const r = meetingSchema.safeParse({ ...base, recurrence_type: "VARIES", notes: "First Monday", weekdays: ["1"], start_time: "15:00", end_time: "16:00" });
     expect(r.success && r.data).toMatchObject({ weekdays: [], start_time: null, end_time: null });
   });
+  it("only accepts times in 5-minute steps", () => {
+    const at = (start_time: string) => meetingSchema.safeParse({ ...base, weekdays: ["2"], start_time, end_time: "17:00" });
+    expect(at("15:35").success).toBe(true);
+    expect(errorsOf(at("15:32"))).toMatchObject({ start_time: "Choose a time in 5-minute steps." });
+    expect(at("15:30:30").success).toBe(false);
+  });
   it("rejects unknown option values", () => {
     expect(meetingSchema.safeParse({ ...base, recurrence_type: "HOURLY" }).success).toBe(false);
     expect(meetingSchema.safeParse({ ...base, weekdays: ["8"], start_time: "15:00", end_time: "16:00" }).success).toBe(false);

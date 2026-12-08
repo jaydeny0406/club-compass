@@ -1,8 +1,18 @@
 // Small accessible form building blocks for uncontrolled forms (labels, help, errors wired up).
 import clsx from "clsx";
 import { inputClass } from "@/components/ui/styles";
+import { RequiredTag } from "./required-tag";
 
-type Common = { name: string; label: string; help?: string; error?: string; idPrefix: string; className?: string };
+type Common = { name: string; label: string; help?: string; error?: string; idPrefix: string; className?: string; required?: boolean };
+
+function LabelText({ label, required }: Pick<Common, "label" | "required">) {
+  return (
+    <>
+      {label}
+      {required ? <RequiredTag>Required</RequiredTag> : null}
+    </>
+  );
+}
 
 function describedBy(id: string, help?: string, error?: string) {
   return [help ? `${id}-help` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
@@ -45,7 +55,7 @@ export function TextField({
   return (
     <div className={clsx("space-y-1", p.className)}>
       <label htmlFor={id} className="block font-medium">
-        {p.label}
+        <LabelText {...p} />
       </label>
       {textarea ? <textarea rows={3} {...props} /> : <input type={type} {...props} />}
       <HelpAndError id={id} help={p.help} error={p.error} />
@@ -63,7 +73,7 @@ export function SelectField({
   return (
     <div className={clsx("space-y-1", p.className)}>
       <label htmlFor={id} className="block font-medium">
-        {p.label}
+        <LabelText {...p} />
       </label>
       <select
         id={id}
@@ -103,7 +113,9 @@ export function ChoiceGroup({
   const selected = Array.isArray(defaultValue) ? defaultValue : defaultValue ? [defaultValue] : [];
   return (
     <fieldset className={clsx("space-y-2", p.className)} aria-describedby={describedBy(id, p.help, p.error)} aria-invalid={p.error ? true : undefined}>
-      <legend className="mb-1 font-medium">{p.label}</legend>
+      <legend className="mb-1 font-medium">
+        <LabelText {...p} />
+      </legend>
       <div className={clsx(inline ? "flex flex-wrap gap-2" : "grid gap-2 sm:grid-cols-2")}>
         {options.map((o) => (
           <label

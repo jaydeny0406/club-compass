@@ -10,6 +10,7 @@ import type { FieldDef, StepDef } from "@/lib/activities/questionnaire";
 import { PERSON_NAME_MAX, PERSON_TITLE_MAX } from "@/lib/activities/people";
 import { countWords, stepSchema, type DynamicOptions, type FormValue, type FormValues } from "@/lib/validation/activity";
 import { isFilled } from "@/lib/activities/completeness";
+import { RequiredTag } from "@/components/forms/required-tag";
 import { buttonClass, inputClass } from "@/components/ui/styles";
 import { saveActivityStepAction } from "./actions";
 
@@ -226,16 +227,6 @@ function SaveIndicator({ state }: { state: SaveState }) {
     <p role="status" aria-live="polite" className={clsx("text-sm font-medium", tone)} data-testid="save-status">
       {text}
     </p>
-  );
-}
-
-/** A clear tag next to questions that must be answered before the activity can be published. */
-export function RequiredTag() {
-  return (
-    <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-accent-strong px-2.5 py-0.5 align-middle text-sm font-bold text-white">
-      <span aria-hidden="true">★</span>
-      Required to publish
-    </span>
   );
 }
 

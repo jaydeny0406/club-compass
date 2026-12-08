@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ACCOUNTS, signIn } from "./helpers";
+import { ACCOUNTS, pickTime, signIn } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -24,16 +24,16 @@ test("staff manages multiple weekly schedule rows, saved automatically", async (
   // Pressing Done on an incomplete row shows what is missing.
   await form.getByRole("button", { name: "Done" }).click();
   await expect(form.getByText("Choose at least one day.", { exact: true })).toBeVisible();
-  await expect(form.getByText("Enter a start time.", { exact: true })).toBeVisible();
+  await expect(form.getByText("Choose a start time.", { exact: true })).toBeVisible();
   await expect(form.getByLabel("Name (optional)")).toHaveValue(MEETING);
 
   await form.getByRole("group", { name: "Days" }).getByLabel("Sat").check();
-  await form.getByLabel("Start time").fill("12:00");
-  await form.getByLabel("End time").fill("09:00");
+  await pickTime(form, "Start time", "12:00 PM");
+  await pickTime(form, "End time", "9:00 AM");
   await expect(status).toContainText("End time must be after the start time.");
 
-  await form.getByLabel("Start time").fill("09:00");
-  await form.getByLabel("End time").fill("12:00");
+  await pickTime(form, "Start time", "9:00 AM");
+  await pickTime(form, "End time", "12:00 PM");
   await form.getByLabel("Season (optional)").selectOption("SPRING");
   await expect(status).toHaveText("Saved");
   await form.getByRole("button", { name: "Done" }).click();
@@ -44,10 +44,10 @@ test("staff manages multiple weekly schedule rows, saved automatically", async (
   const row = meetings.getByRole("listitem").filter({ hasText: MEETING });
   await row.getByRole("button", { name: /Edit/ }).click();
   const edit = page.getByRole("form", { name: "Edit meeting time" });
-  await edit.getByLabel("End time").fill("13:00");
+  await pickTime(edit, "End time", "1:05 PM");
   await expect(edit.getByTestId("row-save-status")).toHaveText("Saved");
   await edit.getByRole("button", { name: "Done" }).click();
-  await expect(meetings.getByText("Saturdays · 9:00 AM–1:00 PM")).toBeVisible();
+  await expect(meetings.getByText("Saturdays · 9:00 AM–1:05 PM")).toBeVisible();
 });
 
 test("staff adds, edits and removes events, saved automatically", async ({ page }) => {
@@ -57,9 +57,9 @@ test("staff adds, edits and removes events, saved automatically", async ({ page 
   const form = page.getByRole("form", { name: "Add an event" });
   await form.getByLabel("Event title").fill(EVENT);
   await form.getByLabel("Type").selectOption("COMPETITION");
-  await form.getByLabel("Date", { exact: true }).fill("2027-01-16");
-  await form.getByLabel("Start time").fill("08:00");
-  await form.getByLabel("End time (optional)").fill("16:00");
+  await form.getByLabel(/^Date/).fill("2027-01-16");
+  await pickTime(form, "Start time", "8:00 AM");
+  await pickTime(form, "End time (optional)", "4:00 PM");
   await form.getByLabel("Location").fill("Neuqua Valley HS");
   await expect(form.getByTestId("row-save-status")).toHaveText("Saved");
   await form.getByRole("button", { name: "Done" }).click();
@@ -70,7 +70,9 @@ test("staff adds, edits and removes events, saved automatically", async ({ page 
   const row = upcoming.getByRole("listitem").filter({ hasText: EVENT });
   await row.getByRole("button", { name: /Edit/ }).click();
   const edit = page.getByRole("form", { name: "Edit event" });
-  await expect(edit.getByLabel("Start time")).toHaveValue("08:00");
+  const start = edit.getByRole("group", { name: "Start time" });
+  await expect(start.getByLabel("Hour")).toHaveValue("8");
+  await expect(start.getByLabel("AM or PM")).toHaveValue("AM");
   await edit.getByRole("group", { name: "Status" }).getByLabel("Tentative").check();
   await expect(edit.getByTestId("row-save-status")).toHaveText("Saved");
   await edit.getByRole("button", { name: "Done" }).click();

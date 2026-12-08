@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { CONNECTION_ERROR } from "@/lib/activities/errors";
 import clsx from "clsx";
 import { ChoiceGroup, SelectField, TextField, formDataToObject } from "@/components/forms/fields";
+import { TimeField } from "@/components/forms/time-field";
 import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { addDays, utcToZoned } from "@/lib/dates/zoned";
@@ -175,6 +176,7 @@ function EventForm({
     if (await finish()) onDone();
   }
 
+  // Required answers come first; everything after them is optional or already filled in.
   return (
     <form
       ref={formRef}
@@ -193,22 +195,20 @@ function EventForm({
           {statusText.text}
         </p>
       </div>
-      <TextField idPrefix={idPrefix} name="title" label="Event title" defaultValue={event?.title} maxLength={120} error={errors.title} />
-      <SelectField idPrefix={idPrefix} name="event_type" label="Type" placeholder="Choose…" options={EVENT_TYPE_OPTIONS} defaultValue={event?.event_type} error={errors.event_type} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField idPrefix={idPrefix} type="date" name="date" label="Date" defaultValue={start?.date ?? today} error={errors.date} />
-        <TextField idPrefix={idPrefix} type="date" name="end_date" label="End date (if more than one day)" defaultValue={endDate !== start?.date ? endDate : ""} error={errors.end_date} />
-      </div>
+      <TextField idPrefix={idPrefix} name="title" label="Event title" required defaultValue={event?.title} maxLength={120} error={errors.title} />
+      <SelectField idPrefix={idPrefix} name="event_type" label="Type" required placeholder="Choose…" options={EVENT_TYPE_OPTIONS} defaultValue={event?.event_type} error={errors.event_type} />
+      <TextField idPrefix={idPrefix} type="date" name="date" label="Date" required defaultValue={start?.date ?? today} error={errors.date} />
       <label className="flex min-h-11 items-center gap-2">
         <input type="checkbox" name="all_day" defaultChecked={allDay} onChange={(e) => setAllDay(e.currentTarget.checked)} className="size-4 accent-[var(--color-brand)]" />
         <span className="font-medium">All day</span>
       </label>
       {!allDay ? (
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField idPrefix={idPrefix} type="time" name="start_time" label="Start time" defaultValue={event && !event.all_day ? start?.time : ""} error={errors.start_time} />
-          <TextField idPrefix={idPrefix} type="time" name="end_time" label="End time (optional)" defaultValue={event && !event.all_day ? end?.time : ""} error={errors.end_time} />
+          <TimeField idPrefix={idPrefix} name="start_time" label="Start time" required defaultValue={event && !event.all_day ? start?.time : ""} error={errors.start_time} />
+          <TimeField idPrefix={idPrefix} name="end_time" label="End time (optional)" defaultValue={event && !event.all_day ? end?.time : ""} error={errors.end_time} onClear={schedule} />
         </div>
       ) : null}
+      <TextField idPrefix={idPrefix} type="date" name="end_date" label="End date (if more than one day)" defaultValue={endDate !== start?.date ? endDate : ""} error={errors.end_date} />
       <TextField idPrefix={idPrefix} name="location" label="Location" defaultValue={event?.location} maxLength={200} error={errors.location} />
       <ChoiceGroup idPrefix={idPrefix} type="radio" name="attendance_requirement" label="Is attendance required?" inline options={ATTENDANCE_OPTIONS} defaultValue={event?.attendance_requirement ?? "REQUIRED"} error={errors.attendance_requirement} />
       <ChoiceGroup idPrefix={idPrefix} type="radio" name="event_status" label="Status" inline options={EVENT_STATUS_OPTIONS} defaultValue={event?.event_status ?? "CONFIRMED"} error={errors.event_status} />

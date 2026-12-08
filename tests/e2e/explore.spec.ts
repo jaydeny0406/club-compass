@@ -3,7 +3,8 @@ import { ACCOUNTS, signIn } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
-const cardTitles = (page: Page) => page.locator("main ul > li article h2");
+/** Titles of the seeded demo clubs only, so activities added locally don't affect these tests. */
+const cardTitles = (page: Page) => page.locator("main ul > li article h2").filter({ hasText: /^Science (Bowl|Olympiad)$/ });
 
 async function openExplore(page: Page, query = "") {
   await page.goto(`/s/nnhs/explore${query}`);
@@ -151,6 +152,6 @@ test("comparing needs at least two activities", async ({ page }) => {
   await page.goto("/s/nnhs/compare?ids=00000000-0000-4000-c000-000000000001");
   await expect(page.getByText("Choose 2 to 4 activities to compare.")).toBeVisible();
   // Unpublished or other-school activities never appear in a comparison.
-  await page.goto("/s/nnhs/compare?ids=00000000-0000-4000-c000-000000000001,00000000-0000-4000-c000-000000000004,00000000-0000-4000-c000-000000000101");
+  await page.goto("/s/nnhs/compare?ids=00000000-0000-4000-c000-000000000001,00000000-0000-4000-c000-000000000005,00000000-0000-4000-c000-000000000101");
   await expect(page.getByText("Choose 2 to 4 activities to compare.")).toBeVisible();
 });

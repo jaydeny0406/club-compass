@@ -53,7 +53,7 @@ export default async function ComparePage({ params, searchParams }: PageProps<"/
         </Link>
       </div>
 
-      <div className={`${cardClass} overflow-x-auto`} tabIndex={0} role="region" aria-label="Comparison table (scroll sideways for more)">
+      <div className={`${cardClass} relative overflow-x-auto`} tabIndex={0} role="region" aria-label="Comparison table (scroll sideways for more)">
         <table className="w-full table-fixed border-collapse text-left text-sm" style={{ minWidth: `${10 + records.length * 15}rem` }}>
           <caption className="sr-only">Comparison of {records.map((r) => r.activity.name).join(", ")}</caption>
           <colgroup>

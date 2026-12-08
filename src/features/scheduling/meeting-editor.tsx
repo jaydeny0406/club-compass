@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { CONNECTION_ERROR } from "@/lib/activities/errors";
 import { ChoiceGroup, SelectField, TextField, formDataToObject } from "@/components/forms/fields";
+import { TimeField } from "@/components/forms/time-field";
 import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { SEASON_OPTIONS } from "@/lib/activities/catalog";
@@ -129,6 +130,8 @@ function MeetingForm({
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [varies, setVaries] = useState(meeting?.recurrence_type === "VARIES");
+  // The notes box moves up when it becomes required, so keep what was typed in it.
+  const [notes, setNotes] = useState(meeting?.notes ?? "");
   const idPrefix = meeting ? `m-${meeting.id.slice(0, 8)}` : "m-new";
 
   const read = useCallback(() => (formRef.current ? formDataToObject(new FormData(formRef.current), ["weekdays"]) : {}), []);
@@ -151,6 +154,20 @@ function MeetingForm({
     if (await finish()) onDone();
   }
 
+  const notesField = (
+    <TextField
+      idPrefix={idPrefix}
+      textarea
+      name="notes"
+      label={varies ? "How does the schedule vary?" : "Notes (optional)"}
+      required={varies}
+      defaultValue={notes}
+      maxLength={1000}
+      error={errors.notes}
+    />
+  );
+
+  // Required answers come first; everything after them is optional or already filled in.
   return (
     <form
       ref={formRef}
@@ -169,16 +186,20 @@ function MeetingForm({
           {statusText.text}
         </p>
       </div>
-      <TextField idPrefix={idPrefix} name="title" label="Name (optional)" help='For example "Practice" or "Build sessions".' defaultValue={meeting?.title} maxLength={80} error={errors.title} />
       <ChoiceGroup
         idPrefix={idPrefix}
         type="radio"
         name="recurrence_type"
         label="How often?"
+        required
         inline
         options={RECURRENCE_OPTIONS}
         defaultValue={meeting?.recurrence_type ?? "WEEKLY"}
-        onChange={(value, checked) => checked && setVaries(value === "VARIES")}
+        onChange={(value, checked) => {
+          if (!checked) return;
+          setNotes(String(read().notes ?? ""));
+          setVaries(value === "VARIES");
+        }}
         error={errors.recurrence_type}
       />
       {!varies ? (
@@ -188,17 +209,21 @@ function MeetingForm({
             type="checkbox"
             name="weekdays"
             label="Days"
+            required
             inline
             options={WEEKDAYS.map((d) => ({ value: String(d.value), label: d.short }))}
             defaultValue={(meeting?.weekdays ?? []).map(String)}
             error={errors.weekdays}
           />
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextField idPrefix={idPrefix} type="time" name="start_time" label="Start time" defaultValue={meeting?.start_time?.slice(0, 5)} error={errors.start_time} />
-            <TextField idPrefix={idPrefix} type="time" name="end_time" label="End time" defaultValue={meeting?.end_time?.slice(0, 5)} error={errors.end_time} />
+            <TimeField idPrefix={idPrefix} name="start_time" label="Start time" required defaultValue={meeting?.start_time?.slice(0, 5)} error={errors.start_time} />
+            <TimeField idPrefix={idPrefix} name="end_time" label="End time" required defaultValue={meeting?.end_time?.slice(0, 5)} error={errors.end_time} />
           </div>
         </>
-      ) : null}
+      ) : (
+        notesField
+      )}
+      <TextField idPrefix={idPrefix} name="title" label="Name (optional)" help='For example "Practice" or "Build sessions".' defaultValue={meeting?.title} maxLength={80} error={errors.title} />
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField idPrefix={idPrefix} type="date" name="start_date" label="First date" help="Leave as the school year unless this schedule is seasonal." defaultValue={meeting ? meeting.start_date : yearStart} error={errors.start_date} />
         <TextField idPrefix={idPrefix} type="date" name="end_date" label="Last date" defaultValue={meeting ? meeting.end_date : yearEnd} error={errors.end_date} />
@@ -207,7 +232,7 @@ function MeetingForm({
       <TextField idPrefix={idPrefix} name="location" label="Location" defaultValue={meeting?.location} maxLength={200} error={errors.location} />
       <ChoiceGroup idPrefix={idPrefix} type="radio" name="attendance_requirement" label="Is attendance required?" inline options={ATTENDANCE_OPTIONS} defaultValue={meeting?.attendance_requirement ?? "REQUIRED"} error={errors.attendance_requirement} />
       <ChoiceGroup idPrefix={idPrefix} type="radio" name="schedule_precision" label="How exact are these times?" options={PRECISION_OPTIONS} defaultValue={meeting?.schedule_precision ?? "EXACT"} error={errors.schedule_precision} />
-      <TextField idPrefix={idPrefix} textarea name="notes" label={varies ? "How does the schedule vary?" : "Notes (optional)"} defaultValue={meeting?.notes} maxLength={1000} error={errors.notes} />
+      {varies ? null : notesField}
       <div className="flex flex-wrap gap-3">
         <button type="submit" className={buttonClass("primary")}>
           Done

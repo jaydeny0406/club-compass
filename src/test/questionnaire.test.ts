@@ -37,6 +37,14 @@ describe("questionnaire definition", () => {
     expect(ALL_FIELDS.find((f) => f.name === "activity_type_id")?.label).toBe("Activity format");
     expect(ALL_FIELDS.find((f) => f.name === "summary")).toMatchObject({ label: "Summary", maxWords: 200 });
   });
+  it("puts required questions at the top of every step", () => {
+    for (const s of STEPS) {
+      const required = s.fields.map((f) => Boolean(f.required));
+      expect(required, s.slug).toEqual([...required].sort((a, b) => Number(b) - Number(a)));
+    }
+    // The schedule step's requirement is a meeting time or these notes.
+    expect(slug("time").fields[0]?.name).toBe("schedule_notes");
+  });
   it("uses unique field names", () => {
     const names = ALL_FIELDS.map((f) => f.name);
     expect(new Set(names).size).toBe(names.length);

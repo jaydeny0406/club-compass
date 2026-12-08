@@ -1,6 +1,6 @@
 -- Milestone 3: recurring meetings, dated events, schedule publish requirement, isolation.
 begin;
-select plan(22);
+select plan(25);
 select tests.setup();
 
 insert into public.activity_staff (activity_id, user_id, school_id) values
@@ -66,6 +66,20 @@ select throws_ok(
      values ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000001', '00000000-0000-4000-d000-000000000001',
              'Backwards', 'GAME', '2027-01-16 14:00+00', '2027-01-16 13:00+00') $$,
   '23514', null, 'an event cannot end before it starts');
+
+-- ---------------------------------------------------------------- 5-minute steps
+select throws_ok(
+  $$ insert into public.recurring_meetings (school_id, activity_id, profile_id, weekdays, start_time, end_time)
+     values ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000001', '00000000-0000-4000-d000-000000000001', '{2}', '15:32', '17:00') $$,
+  '23514', null, 'meeting times are in 5-minute steps');
+select throws_ok(
+  $$ insert into public.activity_events (school_id, activity_id, profile_id, title, event_type, starts_at)
+     values ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000001', '00000000-0000-4000-d000-000000000001', 'Off step', 'GAME', '2027-01-16 14:03+00') $$,
+  '23514', null, 'event times are in 5-minute steps');
+select lives_ok(
+  $$ insert into public.activity_events (school_id, activity_id, profile_id, title, event_type, starts_at, ends_at)
+     values ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-c000-000000000001', '00000000-0000-4000-d000-000000000001', 'On step', 'GAME', '2027-01-16 14:05+00', '2027-01-16 15:55+00') $$,
+  'any 5-minute time is allowed');
 
 -- ---------------------------------------------------------------- publish requirement: schedule
 update public.activity_profiles set summary = 'Acting, set building and two shows a year.'

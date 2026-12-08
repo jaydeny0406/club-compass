@@ -59,6 +59,16 @@ begin
   insert into public.activity_staff (activity_id, user_id, school_id, title) values
     ('00000000-0000-4000-c000-000000000001', '10000000-0000-4000-8000-000000000003', '00000000-0000-4000-a000-000000000001', 'Sponsor'),
     ('00000000-0000-4000-c000-000000000101', '10000000-0000-4000-8000-000000000007', '00000000-0000-4000-a000-000000000002', 'Coach');
+
+  -- The tests expect the seeded draft (…0004) and submitted (…0003) activities. Put them back in that
+  -- state, inside this transaction only, so a developer's own local edits don't break the tests.
+  update public.activity_profiles
+  set status = 'DRAFT', summary = null, schedule_notes = null, team_format = 'TEAM',
+      submitted_at = null, published_at = null, reviewed_at = null, reviewed_by = null, review_note = null
+  where id = '00000000-0000-4000-d000-000000000004';
+  delete from public.recurring_meetings where profile_id = '00000000-0000-4000-d000-000000000004';
+  update public.activities set name = 'Drama Club', is_retired = false where id = '00000000-0000-4000-c000-000000000004';
+  update public.activity_profiles set status = 'SUBMITTED', published_at = null where id = '00000000-0000-4000-d000-000000000003';
 end;
 $$;
 

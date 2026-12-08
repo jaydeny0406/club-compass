@@ -64,6 +64,7 @@ export type StepDef = {
   title: string;
   intro: string;
   kind: StepKind;
+  /** Required questions come first in every step (decision 011). */
   fields: FieldDef[];
 };
 
@@ -102,9 +103,9 @@ export const STEPS: StepDef[] = [
     kind: "form",
     fields: [
       { name: "summary", label: "Summary", help: "What the activity is and what students do. Shown on the activity card and at the top of the activity page. Up to 200 words.", kind: "textarea", target: "profile", required: true, maxWords: SUMMARY_MAX_WORDS, maxLength: 2500 },
+      { name: "team_format", label: "This activity is…", help: "Individual-based, team-based, or both.", kind: "radio", target: "profile", required: true, options: TEAM_FORMAT_OPTIONS },
       { name: "typical_session", label: "What does a typical meeting or practice look like?", kind: "textarea", target: "profile", maxLength: 3000 },
       { name: "natures", label: "Overall, this activity is…", help: "Choose all that apply.", kind: "checkboxes", target: "profile", options: NATURE_OPTIONS },
-      { name: "team_format", label: "This activity is…", help: "Individual-based, team-based, or both.", kind: "radio", target: "profile", required: true, options: TEAM_FORMAT_OPTIONS },
     ],
   },
   {
@@ -114,12 +115,13 @@ export const STEPS: StepDef[] = [
     intro: "When it meets and how much time it takes, so students can plan around it.",
     kind: "schedule",
     fields: [
+      // Part of the required meeting schedule (a meeting time or these notes), so it comes first.
+      { name: "schedule_notes", label: "Anything else about the schedule?", help: "If there is no regular schedule, explain it here instead of adding a meeting time.", kind: "textarea", target: "profile", maxLength: 2000 },
       { name: "weekly_hours_typical", label: "Hours per week: typical week", kind: "number", target: "profile", min: 0, max: 80, decimals: 1 },
       { name: "weekly_hours_max", label: "Hours per week: busiest weeks", kind: "number", target: "profile", min: 0, max: 80, decimals: 1 },
       { name: "seasons", label: "When is this activity active?", kind: "checkboxes", target: "profile", options: SEASON_OPTIONS },
       answer("weekend_commitment", "Weekend commitment?"),
       { name: "major_events_per_year", label: "About how many games, meets, competitions or performances per year?", kind: "number", target: "profile", min: 0, max: 500 },
-      { name: "schedule_notes", label: "Anything else about the schedule?", help: "For example: practices move to 6 AM during swim season. If there is no regular schedule, explain it here.", kind: "textarea", target: "profile", maxLength: 2000 },
     ],
   },
   {

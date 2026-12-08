@@ -33,7 +33,8 @@ export function StepNav({
           <div className="h-full rounded-full bg-brand" style={{ width: `${completeness.percent}%` }} />
         </div>
       </div>
-      <ol className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
+      {/* relative: keeps the visually hidden text inside this scrolling box, not stretching the page. */}
+      <ol className="relative flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
         {STEPS.map((step) => {
           const state = completeness.steps[step.number];
           const active = step.number === current;
