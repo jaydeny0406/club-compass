@@ -39,6 +39,10 @@ Requested by the product owner on 2026-12-23. The decisions and how it works are
   looked like weekly meetings.
 * In Explore, clicking "Clear filters" or a club right after typing in the search box could be undone
   by the search, which waits a moment before it applies.
+* Right after signing in, or when coming back after an hour, a page could say "Something went wrong"
+  once. The database API sometimes refuses a brand-new sign-in for a moment
+  ([a known Supabase problem](https://supabase.com/kb/troubleshooting/postgrest-error-pgrst303-jwt-issued-at-future-dc3630)).
+  The site now asks again by itself (`src/lib/supabase/retry-new-sign-in.ts`).
 
 ## Not covered
 
@@ -50,8 +54,8 @@ Requested by the product owner on 2026-12-23. The decisions and how it works are
 
 ## Updating a site that already exists
 
-There are two new migrations. They add tables and columns and loosen a few rules (a meeting without an
-end time, an email next to a teacher's name). No club, answer or account is changed or removed.
+There are three new migrations. They add tables and columns and loosen a few rules (a meeting without
+an end time, an email next to a teacher's name). No club, answer or account is changed or removed.
 
 ```powershell
 npx supabase migration up
@@ -63,15 +67,20 @@ All checks were run on 2026-12-24 on the final code:
 
 | Check | Result |
 |---|---|
-| `npm run check` (unit tests, typecheck, lint, secret scan) | 358 unit tests pass; typecheck, lint and secret scan clean |
+| `npm run check` (unit tests, typecheck, lint, secret scan) | 362 unit tests pass; typecheck, lint and secret scan clean |
 | `npm run db:test` | 202 database tests pass (new file `07_directory_import.sql`: optional sections, monthly meetings, access by email and the first sign-in, who can import, publishing, replacing on purpose) |
 | `npm run build` | succeeds |
 | `npm run test:e2e` | 34 browser tests pass (new file `import.spec.ts`: upload, check and publish; a teacher's own clubs and missing end time; who can edit; the student pages; the same document again; a real PDF) |
 | `npx supabase db diff` | no difference except the test helpers that `db:test` installs |
 
-Two earlier browser runs failed because the laptop went into standby in the middle. One of them showed
-that a test for the student pages could look at Explore before the club's page had opened; that test
-now waits for the page.
+The checks found two mistakes that are fixed now:
+
+* While a document is being read, one batch could hand out more clubs than it should, depending on
+  how Postgres chose to run the query. The database tests failed only sometimes because of it. The
+  third migration fixes it, and the test now forces that way of running the query.
+* Two browser runs failed because the laptop went into standby in the middle. One of them showed that
+  a test for the student pages could look at Explore before the club's page had opened. That test now
+  waits for the page.
 
 Also tried by hand with the practice directory: the Word file, uploading the same document again, adding
 teachers under "Who can edit", removing an import, and the check screen at phone width.

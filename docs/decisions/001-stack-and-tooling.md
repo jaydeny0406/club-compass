@@ -13,6 +13,9 @@ Library, pgTAP via `supabase test db`, and Playwright for end-to-end tests.
   from PATH, and another architecture can't load the installed native packages.
 * When Supabase is unreachable, session checks give up after about 1.5 s instead of supabase-js's
   25 s of retries (`src/lib/supabase/fail-fast.ts`). Slow answers are still waited for.
+* Supabase's database API (PostgREST) sometimes refuses a brand-new sign-in for a moment with "JWT
+  issued at future". The server client asks again (`src/lib/supabase/retry-new-sign-in.ts`), so
+  always create it with `createSupabaseServerClient`.
 * Next 16 renamed middleware to **proxy** (`src/proxy.ts`). Request APIs (`cookies()`, `params`,
   `searchParams`) are async only.
 * Supabase CLI 3 uses `supabase/config.jsonc`. The local stack uses the `club-compass-v3` project

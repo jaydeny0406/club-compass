@@ -146,6 +146,13 @@ select throws_ok($$ select public.remove_directory_import((select v from ids whe
 
 -- ================================================================ reading: each club is handed out once
 select tests.act_as('10000000-0000-4000-8000-000000000005');
+-- Postgres picks a way to run a query from the table's statistics. These settings force the one that
+-- would run a limited subquery once per club, and so hand out too many.
+set local enable_hashjoin = off;
+set local enable_mergejoin = off;
+set local enable_hashagg = off;
+set local enable_sort = off;
+set local enable_material = off;
 select is((select count(*)::int from public.claim_import_items((select v from ids where k = 'import'), 3)), 3, 'clubs are handed out in batches');
 select is((select count(*)::int from public.claim_import_items((select v from ids where k = 'import'), 6)), 1, 'a second tab only gets what is left');
 -- One stopped halfway five minutes ago; another went back because the AI service was busy.
@@ -157,6 +164,11 @@ select results_eq(
   $$ select position, attempts from public.claim_import_items((select v from ids where k = 'import'), 6) order by position $$,
   $$ values (1, 2), (2, 1) $$, 'both are handed out again, and only the one that never finished is counted');
 select is((select count(*)::int from public.claim_import_items((select v from ids where k = 'import'), 6)), 0, 'and then nothing is left to hand out');
+reset enable_hashjoin;
+reset enable_mergejoin;
+reset enable_hashagg;
+reset enable_sort;
+reset enable_material;
 
 -- What the app saves after reading a club.
 create function pg_temp.answers(p_name text, p_profile jsonb, p_meetings jsonb default '[]') returns jsonb
