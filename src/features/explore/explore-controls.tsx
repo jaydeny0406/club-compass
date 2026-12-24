@@ -60,9 +60,10 @@ function ControlsForm({ query, categoryOptions, typeOptions, children, onApplied
     startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }));
   }
 
-  useEffect(() => () => {
+  function cancelSearch() {
     if (searchTimer.current) clearTimeout(searchTimer.current);
-  }, []);
+  }
+  useEffect(() => cancelSearch, []);
 
   const checks = (name: string, options: Option[], selected: readonly (string | number)[]) => (
     <div className="flex flex-wrap gap-2">
@@ -94,6 +95,10 @@ function ControlsForm({ query, categoryOptions, typeOptions, children, onApplied
         // Ignore the search box (debounced) and controls inside the results (Compare checkboxes).
         if (!name || name === "q") return;
         apply();
+      }}
+      onClick={(e) => {
+        // Following a link ("Clear filters", an activity) wins over a search typed just before it.
+        if ((e.target as HTMLElement).closest("a")) cancelSearch();
       }}
       className="space-y-4"
       data-pending={pending ? "true" : undefined}
@@ -133,7 +138,7 @@ function ControlsForm({ query, categoryOptions, typeOptions, children, onApplied
             maxLength={100}
             className={inputClass}
             onChange={() => {
-              if (searchTimer.current) clearTimeout(searchTimer.current);
+              cancelSearch();
               searchTimer.current = setTimeout(apply, 300);
             }}
           />
@@ -199,8 +204,9 @@ function ControlsForm({ query, categoryOptions, typeOptions, children, onApplied
         <FilterSection title="How to join" count={query.join.length}>
           {checks("join", JOIN_TYPE_OPTIONS, query.join)}
         </FilterSection>
-        <FilterSection title="Other" count={(query.weekend ? 1 : 0) + (query.style ? 1 : 0)}>
+        <FilterSection title="Other" count={(query.weekend ? 1 : 0) + (query.service ? 1 : 0) + (query.style ? 1 : 0)}>
           <div className="flex flex-wrap gap-2">
+            {checks("service", [{ value: "1", label: "Earns service hours" }], query.service ? ["1"] : [])}
             {checks("weekend", [{ value: "1", label: "Has weekend commitments" }], query.weekend ? ["1"] : [])}
             <select name="style" defaultValue={query.style ?? ""} aria-label="Competitive or not" className="min-h-10 rounded-lg border border-line bg-surface px-3 text-sm">
               <option value="">Competitive or not</option>

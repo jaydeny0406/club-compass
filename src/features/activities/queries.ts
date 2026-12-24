@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ActivityRecord, CategoryRef, ProfileRow } from "@/lib/activities/records";
-import type { ActivityEvent, Meeting } from "@/lib/activities/schedule";
+import { lacksEndTime, type ActivityEvent, type Meeting } from "@/lib/activities/schedule";
 import type { ProfileStatus } from "@/lib/activities/catalog";
 
 export type Taxonomy = {
@@ -105,6 +105,29 @@ export const loadActivityRecord = cache(async (schoolId: string, activityId: str
   return data ? toRecord(data as unknown as ActivityRow, year) : null;
 });
 
+/** Several current-year records at once, by activity id (the import's check screen). */
+export async function loadActivityRecords(schoolId: string, activityIds: string[]): Promise<Map<string, ActivityRecord>> {
+  const year = await loadCurrentYear(schoolId);
+  if (!year || activityIds.length === 0) return new Map();
+  const supabase = await createSupabaseServerClient();
+  // The ids travel in a web address, which has a limited length, so ask in parts.
+  const parts = Array.from({ length: Math.ceil(activityIds.length / 50) }, (_, i) => activityIds.slice(i * 50, (i + 1) * 50));
+  const results = await Promise.all(
+    parts.map((ids) =>
+      supabase.from("activities").select(ACTIVITY_SELECT).eq("school_id", schoolId).in("id", ids).eq("activity_profiles.academic_year_id", year.id),
+    ),
+  );
+  const records = new Map<string, ActivityRecord>();
+  for (const { data, error } of results) {
+    if (error) throw new Error(error.message);
+    for (const row of data as unknown as ActivityRow[]) {
+      const record = toRecord(row, year);
+      if (record) records.set(row.id, record);
+    }
+  }
+  return records;
+}
+
 /** Published, current-year record by slug for the student page. */
 export const loadPublishedActivity = cache(async (schoolId: string, slug: string): Promise<ActivityRecord | null> => {
   const year = await loadCurrentYear(schoolId);
@@ -140,6 +163,10 @@ export const listPublishedActivities = cache(async (schoolId: string): Promise<A
   return (data as unknown as ActivityRow[]).map((r) => toRecord(r, year)).filter((r): r is ActivityRecord => r !== null);
 });
 
+/** Made by an import, and not published or handed to a teacher yet. */
+export const isOpenImportDraft = (items: { mode: string; status: string }[]) =>
+  items.some((i) => i.mode === "NEW" && i.status !== "PUBLISHED" && i.status !== "HANDED_OVER");
+
 export type ActivitySummary = {
   id: string;
   slug: string;
@@ -150,7 +177,21 @@ export type ActivitySummary = {
   lastVerifiedAt: string | null;
   primaryCategory: { name: string; colorKey: string } | null;
   maintainers: string[];
+  /** Teachers who get access at their first sign-in (admins only; empty for everyone else). */
+  waitingEditors: string[];
+  /** Filled in from the school's directory, and nobody has confirmed it since. */
+  needsCheck: boolean;
+  /** A meeting that only has a start time, because the document didn't say when it ends. */
+  lacksEndTime: boolean;
+  /** A hidden draft of an import that isn't finished yet (admins only). */
+  inOpenImport: boolean;
 };
+
+/** True until someone confirms a page that was filled in from the school's directory. */
+export function needsImportCheck(profile: { imported_at: string | null; last_verified_at: string | null } | undefined): boolean {
+  if (!profile?.imported_at) return false;
+  return !profile.last_verified_at || Date.parse(profile.last_verified_at) <= Date.parse(profile.imported_at);
+}
 
 async function listSummaries(schoolId: string, onlyUserId: string | null): Promise<ActivitySummary[]> {
   const year = await loadCurrentYear(schoolId);
@@ -163,7 +204,9 @@ async function listSummaries(schoolId: string, onlyUserId: string | null): Promi
       `id, slug, name, updated_at,
        activity_type:activity_types!inner(name),
        activity_categories(is_primary, category:categories!inner(name, color_key)),
-       activity_profiles(status, updated_at, last_verified_at, academic_year_id),
+       activity_profiles(status, updated_at, last_verified_at, imported_at, academic_year_id, recurring_meetings(start_time, end_time)),
+       activity_staff_invites(email),
+       directory_import_items(mode, status),
        ${staffEmbed}(user_id, title, user:user_profiles!activity_staff_user_id_fkey(display_name, email))`,
     )
     .eq("school_id", schoolId)
@@ -181,7 +224,15 @@ async function listSummaries(schoolId: string, onlyUserId: string | null): Promi
     updated_at: string;
     activity_type: { name: string };
     activity_categories: { is_primary: boolean; category: { name: string; color_key: string } }[];
-    activity_profiles: { status: string; updated_at: string; last_verified_at: string | null }[];
+    activity_profiles: {
+      status: string;
+      updated_at: string;
+      last_verified_at: string | null;
+      imported_at: string | null;
+      recurring_meetings: { start_time: string | null; end_time: string | null }[];
+    }[];
+    activity_staff_invites: { email: string }[];
+    directory_import_items: { mode: string; status: string }[];
     activity_staff: { user_id: string; title: string | null; user: { display_name: string | null; email: string } | null }[];
   };
 
@@ -199,8 +250,34 @@ async function listSummaries(schoolId: string, onlyUserId: string | null): Promi
       lastVerifiedAt: profile?.last_verified_at ?? null,
       primaryCategory: primary ? { name: primary.name, colorKey: primary.color_key } : null,
       maintainers: row.activity_staff.map((s) => s.user?.display_name ?? s.user?.email ?? "Staff member"),
+      waitingEditors: row.activity_staff_invites.map((i) => i.email),
+      needsCheck: needsImportCheck(profile),
+      lacksEndTime: (profile?.recurring_meetings ?? []).some(lacksEndTime),
+      inOpenImport: profile?.status !== "PUBLISHED" && isOpenImportDraft(row.directory_import_items),
     };
   });
+}
+
+export type Editors = { staff: { userId: string; name: string; email: string }[]; waiting: string[] };
+
+/** The teachers who can edit an activity, and the ones who can once they sign in (for admins). */
+export async function loadEditors(schoolId: string, activityId: string): Promise<Editors> {
+  const supabase = await createSupabaseServerClient();
+  const [staff, invites] = await Promise.all([
+    supabase
+      .from("activity_staff")
+      .select("user_id, user:user_profiles!activity_staff_user_id_fkey(display_name, email)")
+      .eq("school_id", schoolId)
+      .eq("activity_id", activityId)
+      .order("created_at"),
+    supabase.from("activity_staff_invites").select("email").eq("school_id", schoolId).eq("activity_id", activityId).order("email"),
+  ]);
+  if (staff.error) throw new Error(staff.error.message);
+  if (invites.error) throw new Error(invites.error.message);
+  return {
+    staff: staff.data.map((s) => ({ userId: s.user_id, name: s.user?.display_name ?? s.user?.email ?? "Staff member", email: s.user?.email ?? "" })),
+    waiting: invites.data.map((i) => i.email),
+  };
 }
 
 /** Activities the signed-in staff member maintains. */

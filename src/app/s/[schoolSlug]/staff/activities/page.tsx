@@ -73,6 +73,24 @@ export default async function MyActivitiesPage({ params }: PageProps<"/s/[school
                           {a.typeName} · Updated {formatDate(a.updatedAt, ctx.school.timezone)}
                         </span>
                       </div>
+                      {a.needsCheck || a.lacksEndTime ? (
+                        <ul className="space-y-1 text-sm">
+                          {a.needsCheck ? (
+                            <li>
+                              <Link href={`/s/${schoolSlug}/staff/activities/${a.id}/edit?step=1`} className="font-semibold text-warning underline-offset-2 hover:underline">
+                                Filled in from a school document. Please check it.
+                              </Link>
+                            </li>
+                          ) : null}
+                          {a.lacksEndTime ? (
+                            <li>
+                              <Link href={`/s/${schoolSlug}/staff/activities/${a.id}/edit?step=3`} className="font-semibold text-warning underline-offset-2 hover:underline">
+                                Add when your meetings end.
+                              </Link>
+                            </li>
+                          ) : null}
+                        </ul>
+                      ) : null}
                       <div className="mt-auto flex flex-wrap gap-2">
                         <Link href={`/s/${schoolSlug}/staff/activities/${a.id}/edit?step=1`} className={buttonClass("primary", "sm")}>
                           Edit <span className="sr-only">{a.name}</span>

@@ -101,6 +101,8 @@ export type ExploreQuery = {
   seasons: Season[];
   formats: Exclude<TeamFormat, "BOTH">[];
   weekend: boolean;
+  /** Only activities where students can earn service hours. */
+  service: boolean;
   style: "competitive" | "noncompetitive" | null;
   sort: SortKey;
 };
@@ -131,6 +133,7 @@ export function parseExploreQuery(params: Params): ExploreQuery {
     seasons: oneOf(list(params, "season"), ["FALL", "WINTER", "SPRING", "SUMMER", "YEAR_ROUND"] as const),
     formats: oneOf(list(params, "format"), ["INDIVIDUAL", "TEAM"] as const),
     weekend: list(params, "weekend").includes("1"),
+    service: list(params, "service").includes("1"),
     style: style === "competitive" || style === "noncompetitive" ? style : null,
     sort: (SORT_OPTIONS.some((o) => o.value === sortRaw) ? sortRaw : "name") as SortKey,
   };
@@ -140,7 +143,7 @@ export function parseExploreQuery(params: Params): ExploreQuery {
 export function activeFilterCount(q: ExploreQuery): number {
   return (
     q.categories.length + q.types.length + q.days.length + q.times.length + q.hours.length + q.experience.length +
-    q.join.length + q.availability.length + q.seasons.length + q.formats.length + (q.weekend ? 1 : 0) + (q.style ? 1 : 0)
+    q.join.length + q.availability.length + q.seasons.length + q.formats.length + (q.weekend ? 1 : 0) + (q.service ? 1 : 0) + (q.style ? 1 : 0)
   );
 }
 
@@ -164,6 +167,7 @@ function searchableText(record: ActivityRecord): string {
       activity.name,
       activity.typeName,
       profile.summary,
+      profile.what_we_do,
       profile.typical_session,
       ...parsePeople(profile.sponsors).map((p) => p.name),
       ...record.categories.map((c) => c.name),
@@ -205,6 +209,7 @@ export function matchesFilters(record: ActivityRecord, q: ExploreQuery, joinStat
     anyOf(q.seasons, profile.seasons.includes("YEAR_ROUND") ? ["FALL", "WINTER", "SPRING", "YEAR_ROUND"] : profile.seasons) &&
     anyOf(q.formats, profile.team_format === "BOTH" ? ["INDIVIDUAL", "TEAM"] : profile.team_format ? [profile.team_format] : []) &&
     (!q.weekend || weekend) &&
+    (!q.service || profile.service_hours === "YES" || profile.service_hours === "VARIES") &&
     (q.style === null || (q.style === "competitive" ? competitive : !competitive))
   );
 }

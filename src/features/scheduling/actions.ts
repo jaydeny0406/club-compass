@@ -3,7 +3,8 @@ import { revalidatePath } from "next/cache";
 import { requireArea } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { describeDatabaseError } from "@/lib/activities/errors";
-import { eventSchema, issuesToErrors, meetingSchema } from "@/lib/validation/schedule";
+import { lacksEndTime } from "@/lib/activities/schedule";
+import { eventSchema, issuesToErrors, meetingSchema, meetingWithoutEndSchema } from "@/lib/validation/schedule";
 import { loadEditableRecord } from "@/features/activities/queries";
 
 export type ScheduleActionResult =
@@ -31,7 +32,9 @@ export async function saveMeetingAction(
   const record = await loadEditableRecord(ctx, activityId);
   if (!record) return DENIED;
 
-  const parsed = meetingSchema.safeParse(values);
+  // A meeting imported without an end time can still be edited before someone knows it.
+  const stored = record.meetings.find((m) => m.id === meetingId);
+  const parsed = (stored && lacksEndTime(stored) ? meetingWithoutEndSchema : meetingSchema).safeParse(values);
   if (!parsed.success) return { ok: false, message: "Please fix the highlighted answers.", errors: issuesToErrors(parsed.error.issues) };
 
   const supabase = await createSupabaseServerClient();

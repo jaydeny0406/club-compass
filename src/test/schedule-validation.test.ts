@@ -1,4 +1,4 @@
-import { eventSchema, meetingSchema } from "@/lib/validation/schedule";
+import { eventSchema, meetingSchema, meetingWithoutEndSchema } from "@/lib/validation/schedule";
 import { eventLastLocalDate, upcomingEvents } from "@/lib/activities/schedule";
 
 const TZ = "America/Chicago";
@@ -25,6 +25,23 @@ describe("meeting validation", () => {
     expect(errorsOf(meetingSchema.safeParse({ ...base, recurrence_type: "VARIES" }))).toHaveProperty("notes");
     const r = meetingSchema.safeParse({ ...base, recurrence_type: "VARIES", notes: "First Monday", weekdays: ["1"], start_time: "15:00", end_time: "16:00" });
     expect(r.success && r.data).toMatchObject({ weekdays: [], start_time: null, end_time: null });
+  });
+  it("lets a meeting from a document be saved without an end time, but not a new one", () => {
+    const m = { ...base, weekdays: ["2"], start_time: "15:15", end_time: "" };
+    expect(errorsOf(meetingSchema.safeParse(m))).toEqual({ end_time: "Choose an end time." });
+    const r = meetingWithoutEndSchema.safeParse(m);
+    expect(r.success && r.data).toMatchObject({ start_time: "15:15", end_time: null });
+    expect(errorsOf(meetingWithoutEndSchema.safeParse({ ...m, start_time: "" }))).toHaveProperty("start_time");
+  });
+  it("takes the week of the month for a monthly meeting, or an explanation instead of a day", () => {
+    const monthly = { ...base, recurrence_type: "MONTHLY" };
+    const r = meetingSchema.safeParse({ ...monthly, weekdays: ["3"], month_weeks: ["-1", "2"], start_time: "19:00", end_time: "20:00" });
+    expect(r.success && r.data).toMatchObject({ weekdays: [3], month_weeks: [2, -1] });
+    expect(errorsOf(meetingSchema.safeParse(monthly))).toMatchObject({ weekdays: "Choose a day, or explain it in the notes." });
+    expect(meetingSchema.safeParse({ ...monthly, notes: "The date is announced each month." }).success).toBe(true);
+    // Which week doesn't apply to a weekly meeting, so it is dropped.
+    const weekly = meetingSchema.safeParse({ ...base, weekdays: ["3"], month_weeks: ["2"], start_time: "15:00", end_time: "16:00" });
+    expect(weekly.success && weekly.data.month_weeks).toEqual([]);
   });
   it("only accepts times in 5-minute steps", () => {
     const at = (start_time: string) => meetingSchema.safeParse({ ...base, weekdays: ["2"], start_time, end_time: "17:00" });

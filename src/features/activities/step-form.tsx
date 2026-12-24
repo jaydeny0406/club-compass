@@ -7,7 +7,7 @@ import { useFieldArray, useForm, type Control, type UseFormRegister, type FieldE
 import { zodResolver } from "@hookform/resolvers/zod";
 import clsx from "clsx";
 import type { FieldDef, StepDef } from "@/lib/activities/questionnaire";
-import { PERSON_NAME_MAX, PERSON_TITLE_MAX } from "@/lib/activities/people";
+import { PERSON_EMAIL_MAX, PERSON_NAME_MAX, PERSON_TITLE_MAX, type PersonInput } from "@/lib/activities/people";
 import { countWords, stepSchema, type DynamicOptions, type FormValue, type FormValues } from "@/lib/validation/activity";
 import { isFilled } from "@/lib/activities/completeness";
 import { RequiredTag } from "@/components/forms/required-tag";
@@ -23,13 +23,15 @@ type SaveState =
 
 const AUTOSAVE_DELAY_MS = 1200;
 
+const blankPerson = (field: FieldDef): PersonInput => ({ name: "", title: "", ...(field.person?.email ? { email: "" } : {}) });
+
 /** People lists start with one empty box so staff can type straight away. */
 function withBlankPeopleRows(step: StepDef, values: FormValues): FormValues {
   const out = { ...values };
   for (const field of step.fields) {
     if (field.kind !== "people") continue;
     const rows = out[field.name];
-    if (!Array.isArray(rows) || rows.length === 0) out[field.name] = [{ name: "", title: "" }];
+    if (!Array.isArray(rows) || rows.length === 0) out[field.name] = [blankPerson(field)];
   }
   return out;
 }
@@ -355,7 +357,7 @@ function Field({
   );
 }
 
-/** One box per person (name + optional title), with buttons to add and remove boxes. */
+/** One box per person (name, optional title, email for teachers), with buttons to add and remove boxes. */
 function PeopleField({
   field,
   control,
@@ -393,7 +395,7 @@ function PeopleField({
           const n = index + 1;
           return (
             <li key={row.id} className="rounded-lg border border-line bg-canvas p-3">
-              <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+              <div className={clsx("grid gap-3 sm:items-end", field.person?.email ? "sm:grid-cols-2" : "sm:grid-cols-[1fr_1fr_auto]")}>
                 <div className="space-y-1">
                   <label htmlFor={`${id}-${index}-name`} className="block text-sm font-medium">
                     Name<span className="sr-only">, {noun} {n}</span>
@@ -421,9 +423,24 @@ function PeopleField({
                     {...register(`${field.name}.${index}.title` as never)}
                   />
                 </div>
+                {field.person?.email ? (
+                  <div className="space-y-1">
+                    <label htmlFor={`${id}-${index}-email`} className="block text-sm font-medium">
+                      School email (optional)<span className="sr-only">, {noun} {n}</span>
+                    </label>
+                    <input
+                      id={`${id}-${index}-email`}
+                      type="email"
+                      maxLength={PERSON_EMAIL_MAX}
+                      autoComplete="off"
+                      className={inputClass}
+                      {...register(`${field.name}.${index}.email` as never)}
+                    />
+                  </div>
+                ) : null}
                 <button
                   type="button"
-                  className={buttonClass("ghost", "md", "text-danger hover:bg-danger-soft")}
+                  className={buttonClass("ghost", "md", "justify-self-end text-danger hover:bg-danger-soft")}
                   onClick={() => {
                     remove(index);
                     onRemove();
@@ -438,7 +455,7 @@ function PeopleField({
         })}
       </ol>
       {rows.length < max ? (
-        <button type="button" className={buttonClass("secondary", "sm")} onClick={() => append({ name: "", title: "" } as never)}>
+        <button type="button" className={buttonClass("secondary", "sm")} onClick={() => append(blankPerson(field) as never)}>
           + Add {rows.length === 0 ? "a" : "another"} {noun}
         </button>
       ) : (

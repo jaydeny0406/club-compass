@@ -1,14 +1,17 @@
 // Teachers, coaches or sponsors, and student leaders: a list of people with an optional title.
 // Stored as JSON ([{ "name": "Ms. Patel", "title": "Sponsor" }]); the database checks the shape
-// with private.valid_people().
+// with private.valid_people(). Teachers may also have an email. Student leaders never do.
 
-export type Person = { name: string; title: string | null };
+export type Person = { name: string; title: string | null; email?: string | null };
 
 /** What the questionnaire form holds for one person (blank strings while typing). */
-export type PersonInput = { name: string; title: string };
+export type PersonInput = { name: string; title: string; email?: string };
 
 export const PERSON_NAME_MAX = 100;
 export const PERSON_TITLE_MAX = 100;
+export const PERSON_EMAIL_MAX = 254;
+
+const filled = (value: unknown) => (typeof value === "string" && value.trim() !== "" ? value.trim() : null);
 
 /** Reads a stored list defensively: anything malformed is skipped rather than shown. */
 export function parsePeople(value: unknown): Person[] {
@@ -16,16 +19,18 @@ export function parsePeople(value: unknown): Person[] {
   const people: Person[] = [];
   for (const item of value) {
     if (!item || typeof item !== "object") continue;
-    const { name, title } = item as Record<string, unknown>;
-    if (typeof name !== "string" || name.trim() === "") continue;
-    people.push({ name: name.trim(), title: typeof title === "string" && title.trim() !== "" ? title.trim() : null });
+    const person = item as Record<string, unknown>;
+    const name = filled(person.name);
+    if (!name) continue;
+    const email = filled(person.email);
+    people.push({ name, title: filled(person.title), ...(email ? { email } : {}) });
   }
   return people;
 }
 
-/** Form rows for a stored list (blank title instead of null). */
-export function toPersonInputs(value: unknown): PersonInput[] {
-  return parsePeople(value).map((p) => ({ name: p.name, title: p.title ?? "" }));
+/** Form rows for a stored list (blanks instead of null). */
+export function toPersonInputs(value: unknown, withEmail = false): PersonInput[] {
+  return parsePeople(value).map((p) => ({ name: p.name, title: p.title ?? "", ...(withEmail ? { email: p.email ?? "" } : {}) }));
 }
 
 /** "Ms. Patel (Head sponsor)" */

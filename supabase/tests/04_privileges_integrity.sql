@@ -18,8 +18,10 @@ select results_eq(
   $$ select p.proname::text collate "default" from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')
      order by 1 $$,
-  $$ values ('claim_school_memberships'::text), ('create_activity_draft'::text), ('set_activity_categories'::text), ('set_activity_saved'::text) $$,
-  'signed-in users can call only the four app RPCs in public');
+  $$ values ('assign_activity_editor'::text), ('claim_import_items'::text), ('claim_school_memberships'::text), ('create_activity_draft'::text),
+     ('finish_import_items'::text), ('remove_directory_import'::text), ('set_activity_categories'::text), ('set_activity_saved'::text),
+     ('set_import_item_target'::text), ('skip_import_items'::text) $$,
+  'signed-in users can call only the app RPCs listed here');
 
 select is_empty(
   $$ select table_name, privilege_type from information_schema.role_table_grants

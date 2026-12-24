@@ -19,7 +19,7 @@ const TODAY = "2026-11-29";
 function meeting(over: Partial<Meeting>): Meeting {
   return {
     id: crypto.randomUUID(), school_id: "s", activity_id: "a", profile_id: "p", title: null, recurrence_type: "WEEKLY",
-    weekdays: [2], start_time: "15:30:00", end_time: "17:00:00", start_date: null, end_date: null, season: null, location: null,
+    weekdays: [2], month_weeks: [], start_time: "15:30:00", end_time: "17:00:00", start_date: null, end_date: null, season: null, location: null,
     attendance_requirement: "REQUIRED", schedule_precision: "EXACT", notes: null, sort_order: 1, created_by: null, updated_by: null,
     created_at: "2026-08-01T00:00:00Z", updated_at: "2026-08-01T00:00:00Z", ...over,
   };
@@ -94,6 +94,7 @@ describe("search", () => {
     expect(matchesSearch(r, "engineering")).toBe(true);
     expect(matchesSearch(r, "olympiad chess")).toBe(false);
     expect(matchesSearch(r, "patel")).toBe(true); // sponsor names are searchable
+    expect(matchesSearch(activity("Band", { profile: { what_we_do: "Play in the fall parade" } }), "parade")).toBe(true);
     expect(normalizeText("Café  Club!")).toBe("cafe club");
   });
 });
@@ -143,6 +144,14 @@ describe("filters and sorting", () => {
     expect(run({ open: "ROLLING" })).toEqual(["Chess"]);
     expect(run({ open: "UPCOMING" })).toEqual(["Robotics"]);
   });
+  it("filters by whether students can earn service hours", () => {
+    const helpers = activity("Helpers", { profile: { service_hours: "YES" } });
+    const mixed = activity("Mixed", { profile: { service_hours: "NO" } });
+    const found = (params: Record<string, string>) => exploreActivities([helpers, mixed, chess], parseExploreQuery(params), TZ, TODAY).map((e) => e.record.activity.name);
+    expect(found({ service: "1" })).toEqual(["Helpers"]);
+    expect(found({})).toEqual(["Chess", "Helpers", "Mixed"]);
+    expect(activeFilterCount(parseExploreQuery({ service: "1" }))).toBe(1);
+  });
   it("leaves activities without an answer out of that filter", () => {
     expect(run({ hours: ["LT2", "2TO5", "5TO10", "10PLUS"] })).toEqual(["Chess", "Robotics"]);
   });
@@ -175,6 +184,15 @@ describe("compare", () => {
     expect(schedule.cells[0]![0]).toBe("Practice: Tuesdays · 3:30–5:00 PM");
     expect(schedule.cells[1]).toEqual(["Not provided"]);
     expect(rows.find((r) => r.key === "members")!.cells).toEqual([["Not provided"], ["Not provided"]]);
+  });
+  it("compares service hours, travel and dues, and shortens long explanations", () => {
+    const kite = activity("Kite Club", { profile: { service_hours: "YES", dues: "YES", dues_notes: `$15 per year. ${"More about paying. ".repeat(20)}`, travel_notes: "One trip to a festival." } });
+    const cell = (key: string) => buildCompareRows([kite, b], TZ, TODAY).find((r) => r.key === key)!.cells;
+    expect(cell("service")).toEqual([["Yes"], ["Not provided"]]);
+    expect(cell("travel")[0]).toEqual(["One trip to a festival."]);
+    expect(cell("dues")[0]![0]).toBe("Yes");
+    expect(cell("dues")[0]![1]).toMatch(/^\$15 per year\..*…$/);
+    expect(cell("dues")[0]![1]!.length).toBeLessThanOrEqual(161);
   });
   it("never ranks activities", () => {
     expect(rows.some((r) => /best|rank|score|recommended/i.test(r.label))).toBe(false);

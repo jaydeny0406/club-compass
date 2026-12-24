@@ -5,7 +5,7 @@ import type { ActivitySummary } from "@/features/activities/queries";
 export type AdminFilter = {
   key: string;
   label: string;
-  matches: (activity: Pick<ActivitySummary, "status" | "maintainers">) => boolean;
+  matches: (activity: Pick<ActivitySummary, "status" | "maintainers" | "waitingEditors">) => boolean;
 };
 
 const byStatus = (...statuses: ProfileStatus[]) => (a: Pick<ActivitySummary, "status">) => statuses.includes(a.status);
@@ -19,7 +19,7 @@ export const ADMIN_FILTERS: AdminFilter[] = [
   { key: "not-started", label: "Not started", matches: byStatus("SETUP", "STAFF_ASSIGNED", "INVITED") },
   { key: "published", label: "Published", matches: byStatus("PUBLISHED") },
   { key: "inactive", label: "Inactive", matches: byStatus("INACTIVE") },
-  { key: "unassigned", label: "No staff assigned", matches: (a) => a.maintainers.length === 0 },
+  { key: "unassigned", label: "No staff assigned", matches: (a) => a.maintainers.length === 0 && a.waitingEditors.length === 0 },
 ];
 
 export function findAdminFilter(key: unknown): AdminFilter {

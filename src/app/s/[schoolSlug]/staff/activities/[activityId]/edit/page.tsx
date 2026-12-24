@@ -4,9 +4,14 @@ import { getStep, STEPS } from "@/lib/activities/questionnaire";
 import { formatDate } from "@/lib/activities/format";
 import { todayInZone } from "@/lib/dates/zoned";
 import { loadEditor, resolveStep } from "@/features/activities/editor-data";
+import { EditorsPanel } from "@/features/activities/editors-panel";
+import { loadEditors, needsImportCheck } from "@/features/activities/queries";
 import { ReviewStep } from "@/features/activities/review-step";
 import { StepForm } from "@/features/activities/step-form";
 import { StepNav } from "@/features/activities/step-nav";
+import { OpenImportNotice } from "@/features/import/open-import-notice";
+import { PageCheck } from "@/features/import/page-check";
+import { findOpenImport } from "@/features/import/queries";
 import { EventEditor } from "@/features/scheduling/event-editor";
 import { MeetingEditor } from "@/features/scheduling/meeting-editor";
 import { JoinAnswer } from "@/components/activity/schedule-view";
@@ -21,6 +26,9 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
   const { schoolSlug, activityId } = await params;
   const query = await searchParams;
   const { ctx, record, taxonomy, values, completeness } = await loadEditor(schoolSlug, activityId);
+  const isAdmin = ctx.role === "ADMIN";
+  const [openImport, editors] = isAdmin ? await Promise.all([findOpenImport(ctx.school.id, activityId), loadEditors(ctx.school.id, activityId)]) : [null, null];
+  const importHref = openImport ? `/s/${schoolSlug}/admin/import/${openImport.importId}#club-${openImport.itemId}` : null;
 
   const requested = Number(typeof query.step === "string" ? query.step : "1");
   const step = getStep(requested) ?? STEPS[0]!;
@@ -54,6 +62,8 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
         </Link>
       </div>
 
+      {importHref ? <OpenImportNotice href={importHref} /> : null}
+      {profile.imported_at && !importHref ? <PageCheck schoolSlug={schoolSlug} activityId={activityId} needsCheck={needsImportCheck(profile)} /> : null}
       {query.created ? <Notice tone="success">Draft created. Your answers save automatically as you go.</Notice> : null}
       {profile.status === "NEEDS_REVISION" && profile.review_note ? (
         <Notice tone="warning" title="An administrator asked for changes">
@@ -65,8 +75,9 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
-        <aside className="min-w-0">
+        <aside className="min-w-0 space-y-6">
           <StepNav baseHref={editHref} current={step.number} completeness={completeness} />
+          {editors && !importHref ? <EditorsPanel schoolSlug={schoolSlug} activityId={activityId} editors={editors} /> : null}
         </aside>
 
         <section aria-labelledby="step-title" className={`${cardClass} min-w-0 space-y-5 p-4 sm:p-6`}>
@@ -145,8 +156,9 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
               profile={profile}
               completeness={completeness}
               timeZone={timeZone}
-              isAdmin={ctx.role === "ADMIN"}
+              isAdmin={isAdmin}
               requireReview={ctx.school.requireReview}
+              importHref={importHref}
             />
           ) : null}
         </section>

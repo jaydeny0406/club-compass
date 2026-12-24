@@ -32,11 +32,12 @@ describe("status actions offered", () => {
 });
 
 describe("admin filters", () => {
-  const rows: { status: ProfileStatus; maintainers: string[] }[] = [
-    { status: "SETUP", maintainers: [] },
-    { status: "STAFF_ASSIGNED", maintainers: ["A"] },
-    { status: "SUBMITTED", maintainers: ["B"] },
-    { status: "PUBLISHED", maintainers: ["C"] },
+  const rows: { status: ProfileStatus; maintainers: string[]; waitingEditors: string[] }[] = [
+    { status: "SETUP", maintainers: [], waitingEditors: [] },
+    { status: "STAFF_ASSIGNED", maintainers: ["A"], waitingEditors: [] },
+    { status: "SUBMITTED", maintainers: ["B"], waitingEditors: [] },
+    // This teacher gets access at their first sign-in.
+    { status: "PUBLISHED", maintainers: [], waitingEditors: ["c@school.test"] },
   ];
   const count = (key: string) => rows.filter(findAdminFilter(key).matches).length;
 

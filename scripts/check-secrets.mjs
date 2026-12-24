@@ -10,11 +10,12 @@ const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclud
 const valuePatterns = [
   [/sb_secret_[A-Za-z0-9_-]{8,}/, "Supabase secret key"],
   [/GOCSPX-[A-Za-z0-9_-]{8,}/, "Google OAuth client secret"],
+  [/sk-ant-[A-Za-z0-9_-]{8,}/, "Anthropic API key"],
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, "private key"],
   [/eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]*cm9sZSI6InNlcnZpY2Vfcm9sZS[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+/, "service_role JWT"],
 ];
 // App code (anything bundled by Next) must never touch server-only credentials.
-const appCodeForbidden = [/SERVICE_ROLE/i, /SUPABASE_SECRET/i, /SECRET_KEY/, /GOOGLE_SECRET/];
+const appCodeForbidden = [/SERVICE_ROLE/i, /SUPABASE_SECRET/i, /SECRET_KEY/, /GOOGLE_SECRET/, /NEXT_PUBLIC_ANTHROPIC/];
 
 const problems = [];
 for (const file of files) {

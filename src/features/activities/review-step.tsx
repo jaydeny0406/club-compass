@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { buttonClass } from "@/components/ui/styles";
 import type { Completeness } from "@/lib/activities/completeness";
 import { formatDate } from "@/lib/activities/format";
 import type { ProfileRow } from "@/lib/activities/records";
 import { StatusActions } from "./status-actions";
 
-/** Step 9: what's missing, key dates, and the submit/publish/review buttons. */
+/** The last step: what's missing, key dates, and the submit/publish/review buttons. */
 export function ReviewStep({
   schoolSlug,
   activityId,
@@ -13,6 +14,7 @@ export function ReviewStep({
   timeZone,
   isAdmin,
   requireReview,
+  importHref,
 }: {
   schoolSlug: string;
   activityId: string;
@@ -21,6 +23,8 @@ export function ReviewStep({
   timeZone: string;
   isAdmin: boolean;
   requireReview: boolean;
+  /** Set while the import that made this activity isn't finished: it is published from there. */
+  importHref: string | null;
 }) {
   const base = `/s/${schoolSlug}/staff/activities/${activityId}`;
   const missing = completeness.missing;
@@ -65,14 +69,20 @@ export function ReviewStep({
           <dd>{date(profile.last_verified_at)}</dd>
         </div>
       </dl>
-      <StatusActions
-        schoolSlug={schoolSlug}
-        activityId={activityId}
-        status={profile.status}
-        isAdmin={isAdmin}
-        requireReview={requireReview}
-        canSubmit={missing.length === 0}
-      />
+      {importHref ? (
+        <Link href={importHref} className={buttonClass("primary")}>
+          Back to the import to publish it
+        </Link>
+      ) : (
+        <StatusActions
+          schoolSlug={schoolSlug}
+          activityId={activityId}
+          status={profile.status}
+          isAdmin={isAdmin}
+          requireReview={requireReview}
+          canSubmit={missing.length === 0}
+        />
+      )}
     </div>
   );
 }

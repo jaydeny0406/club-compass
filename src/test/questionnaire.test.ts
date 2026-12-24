@@ -14,9 +14,9 @@ const step = (n: number) => getStep(n)!;
 const slug = (name: string) => STEPS.find((st) => st.slug === name)!;
 
 describe("questionnaire definition", () => {
-  it("has six sections plus review, in the agreed order", () => {
+  it("has seven sections plus review, in the agreed order", () => {
     expect(STEPS.map((s) => `${s.number}:${s.slug}`)).toEqual([
-      "1:identity", "2:about", "3:time", "4:events", "5:contact", "6:joining", "7:review",
+      "1:identity", "2:about", "3:time", "4:events", "5:contact", "6:joining", "7:extras", "8:review",
     ]);
   });
   it("no longer asks the removed questions", () => {
@@ -44,6 +44,10 @@ describe("questionnaire definition", () => {
     }
     // The schedule step's requirement is a meeting time or these notes.
     expect(slug("time").fields[0]?.name).toBe("schedule_notes");
+  });
+  it("asks about service hours, travel and dues without requiring any of it", () => {
+    expect(slug("extras").fields.map((f) => f.name)).toEqual(["service_hours", "service_hours_notes", "travel", "travel_notes", "dues", "dues_notes"]);
+    expect(slug("extras").fields.some((f) => f.required)).toBe(false);
   });
   it("uses unique field names", () => {
     const names = ALL_FIELDS.map((f) => f.name);

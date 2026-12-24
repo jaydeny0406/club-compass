@@ -11,10 +11,11 @@ Naperville North High School (NNHS), but nothing in the code or schema assumes N
 
 ## Status
 
-Milestones 0-3 are complete: secure multi-school foundation with Google sign-in and roles, the staff
-activity questionnaire (autosave, preview, review and publishing), and structured schedules, events
-and joining windows. See [`docs/milestones/`](docs/milestones) for what each milestone delivered and
-how it was tested. Next: Milestone 4, the student Explore directory.
+Milestones 0-5 are complete: secure multi-school foundation with Google sign-in and roles, the staff
+activity questionnaire (autosave, preview, review and publishing), structured schedules, events and
+joining windows, and the student side (Explore, Saved Activities, Compare). Administrators can also
+import the club document their school already has. See [`docs/milestones/`](docs/milestones) for what
+each milestone delivered and how it was tested. Next: Milestone 6, the personal calendar.
 
 ## Local test accounts
 
@@ -58,6 +59,33 @@ read from `LOCAL_TEST_PASSWORD` (default documented in that script). They sign i
 **local-only** email/password form, which only appears when
 `NEXT_PUBLIC_ENABLE_PASSWORD_LOGIN=true` and the app is not a production build.
 
+## Importing a school's club document
+
+An administrator uploads the document or spreadsheet the school already has (**Admin → Import clubs
+from a document**), checks what was read, and publishes. Every teacher listed in it can then edit
+their own club. How it works and what was decided:
+[decision 012](docs/decisions/012-directory-import.md).
+
+**Try it without an AI account.** Sign in as `admin@naperville203.org` and upload a file from
+[`samples/`](samples): the same made-up directory as PDF, Word, Excel and CSV. On your own computer
+it is read with saved answers, and nothing is sent anywhere.
+
+**Connect the AI service** to read any other document. It uses Claude, through a
+[Claude Console](https://platform.claude.com) account with credit on it. The account has to belong
+to the school or to someone who is 18 or older. On your own computer:
+
+```powershell
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+To use a key instead, add `ANTHROPIC_API_KEY=...` to `.env.local` (git-ignored) and restart
+`npm run dev`. The import page says whether the service is connected. A directory of about 50 clubs
+should cost a few dollars, and the account's owner can set a spending limit in the Console.
+
+**Before uploading a real directory**, get the school's or district's permission: names in the
+document are sent to the AI service. Student emails, personal emails and phone numbers are taken out
+first. Never add a real directory to this repository.
+
 ## Google sign-in
 
 Production sign-in uses Google school accounts. Each school lists which email domains map to which
@@ -97,17 +125,23 @@ For a hosted Supabase project, enable the Google provider in the dashboard, add
 | `db:configure` | Write `.env.local` from the running stack |
 | `db:seed-users` | Create local test accounts and staff assignments |
 
+`node scripts/make-practice-directory.mjs` makes the files in `samples/` again after a change to
+`src/features/import/practice-directory.ts`.
+
 ## Environment variables
 
 See [`.env.example`](.env.example). Only `NEXT_PUBLIC_*` values reach the browser. The Supabase
 secret/service-role key is used only by local scripts (read live from `supabase status`) and must
-never be added to app code; `npm run check:secrets` enforces this.
+never be added to app code; `npm run check:secrets` enforces this. The optional
+`ANTHROPIC_API_KEY` is only used on the server and must never get a `NEXT_PUBLIC_` name.
 
 ## Deploying (outline, finalized in Milestone 9)
 
 1. Create a hosted Supabase project; run `npx supabase link` and `npx supabase db push`.
 2. Enable the Google provider; disable email sign-ups.
 3. Deploy to Vercel with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and
-   `NEXT_PUBLIC_SITE_URL`. Do **not** set `NEXT_PUBLIC_ENABLE_PASSWORD_LOGIN`.
+   `NEXT_PUBLIC_SITE_URL`. Do **not** set `NEXT_PUBLIC_ENABLE_PASSWORD_LOGIN`. For the club
+   document import, add `ANTHROPIC_API_KEY` as a server-only secret and allow requests of up to 5
+   minutes (the import page asks for this with `maxDuration`).
 4. Insert the school row (name, slug, timezone, email domains) and grant the first admin
    membership with SQL.

@@ -28,15 +28,21 @@
     "db:seed-users": "node scripts/seed-local-users.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@hookform/resolvers": "^7.0.9",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "clsx": "^2.1.1",
+    "fflate": "^0.8.4",
+    "mammoth": "^1.13.1",
     "next": "^16.4.6",
+    "papaparse": "^5.7.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.92.0",
+    "read-excel-file": "^9.3.32",
     "server-only": "^0.0.1",
+    "unpdf": "^3.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -48,6 +54,7 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
     "@types/node": "^24.19.4",
+    "@types/papaparse": "^5.5.3",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",

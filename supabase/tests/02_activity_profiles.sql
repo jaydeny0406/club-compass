@@ -121,9 +121,15 @@ select is((select status::text from public.activity_profiles where id = '0000000
 update public.schools set require_review = true where slug = 'nnhs';
 
 -- ---------------------------------------------------------------- create_activity_draft
+-- The admin already has a club with this name. Nobody would use it for a real one, so the result
+-- does not depend on what is already in the local database.
+select tests.act_as('10000000-0000-4000-8000-000000000005');
+select public.create_activity_draft('00000000-0000-4000-a000-000000000001', 'Pgtap Twin Club',
+  (select id from public.activity_types where school_id = '00000000-0000-4000-a000-000000000001' and code = 'CLUB'),
+  (select id from public.categories where school_id = '00000000-0000-4000-a000-000000000001' and code = 'STEM'));
 select tests.act_as('10000000-0000-4000-8000-000000000004');
 select lives_ok(
-  $$ select public.create_activity_draft('00000000-0000-4000-a000-000000000001', 'Science Olympiad',
+  $$ select public.create_activity_draft('00000000-0000-4000-a000-000000000001', 'Pgtap Twin Club',
        (select id from public.activity_types where school_id = '00000000-0000-4000-a000-000000000001' and code = 'CLUB'),
        (select id from public.categories where school_id = '00000000-0000-4000-a000-000000000001' and code = 'STEM')) $$,
   'staff can create a draft activity');
@@ -133,7 +139,7 @@ select results_eq(
      join public.activity_profiles p on p.activity_id = a.id
      join public.activity_staff s on s.activity_id = a.id
      where a.created_by = '10000000-0000-4000-8000-000000000004' $$,
-  $$ values ('science-olympiad-2'::text, 'DRAFT'::text, '10000000-0000-4000-8000-000000000004'::uuid) $$,
+  $$ values ('pgtap-twin-club-2'::text, 'DRAFT'::text, '10000000-0000-4000-8000-000000000004'::uuid) $$,
   'new draft has a unique slug, a DRAFT profile, and the creator as maintainer');
 
 select tests.act_as('10000000-0000-4000-8000-000000000001');

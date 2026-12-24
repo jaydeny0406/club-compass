@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireArea } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { listSchoolActivities } from "@/features/activities/queries";
+import { findUnfinishedImport } from "@/features/import/queries";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { adminFilterHref, findAdminFilter } from "@/features/admin/activity-filters";
 
@@ -12,10 +13,12 @@ export default async function AdminHome({ params }: PageProps<"/s/[schoolSlug]/a
   const { schoolSlug } = await params;
   const { school } = await requireArea(schoolSlug, "admin");
   const supabase = await createSupabaseServerClient();
-  const [{ data: members }, activities] = await Promise.all([
+  const [{ data: members }, everything, unfinished] = await Promise.all([
     supabase.from("school_memberships").select("role").eq("school_id", school.id).eq("is_active", true),
     listSchoolActivities(school.id),
+    findUnfinishedImport(school.id),
   ]);
+  const activities = everything.filter((a) => !a.inOpenImport);
   const byRole = (role: string) => (members ?? []).filter((m) => m.role === role).length;
   const statKeys = ["all", "published", "review", "changes", "draft", "not-started", "unassigned"];
   const stats = statKeys.map((key) => {
@@ -45,6 +48,21 @@ export default async function AdminHome({ params }: PageProps<"/s/[schoolSlug]/a
             </li>
           ))}
         </ul>
+      </section>
+      <section aria-labelledby="import-clubs" className={`${cardClass} flex flex-wrap items-center justify-between gap-4 p-5`}>
+        <div className="max-w-prose space-y-1">
+          <h2 id="import-clubs" className="text-lg font-semibold">
+            Import clubs from a document
+          </h2>
+          <p className="text-sm text-ink-muted">
+            {unfinished
+              ? `“${unfinished.fileName}” isn’t finished yet.`
+              : "Does your school already have a club directory? Upload the document or spreadsheet, and each club gets a page with everything it says."}
+          </p>
+        </div>
+        <Link href={unfinished ? `/s/${schoolSlug}/admin/import/${unfinished.id}` : `/s/${schoolSlug}/admin/import`} className={buttonClass("secondary")}>
+          {unfinished ? "Continue the import" : "Import clubs"}
+        </Link>
       </section>
       <section aria-labelledby="people-stats" className="space-y-3">
         <h2 id="people-stats" className="text-lg font-semibold">

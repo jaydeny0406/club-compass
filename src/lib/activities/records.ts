@@ -61,7 +61,7 @@ export function toFormValues(record: ActivityRecord): FormValues {
         continue;
       }
       const raw = profile[field.name];
-      if (field.kind === "people") values[field.name] = toPersonInputs(raw);
+      if (field.kind === "people") values[field.name] = toPersonInputs(raw, field.person?.email);
       else if (field.kind === "checkboxes") values[field.name] = Array.isArray(raw) ? raw.map(String) : [];
       else if (field.kind === "lines") values[field.name] = Array.isArray(raw) ? raw.join("\n") : "";
       else values[field.name] = raw === null || raw === undefined ? "" : String(raw);

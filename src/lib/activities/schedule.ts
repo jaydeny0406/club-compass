@@ -26,7 +26,17 @@ export const WEEKDAYS: { value: number; short: string; long: string }[] = [
 export const RECURRENCE_OPTIONS: Option<RecurrenceType>[] = [
   { value: "WEEKLY", label: "Every week" },
   { value: "BIWEEKLY", label: "Every other week" },
+  { value: "MONTHLY", label: "Once or twice a month" },
   { value: "VARIES", label: "It varies", description: "No regular pattern. Explain in the notes." },
+];
+
+/** Which weeks of the month a monthly meeting falls on. -1 is the last one. */
+export const MONTH_WEEK_OPTIONS: { value: number; label: string; short: string }[] = [
+  { value: 1, label: "First", short: "1st" },
+  { value: 2, label: "Second", short: "2nd" },
+  { value: 3, label: "Third", short: "3rd" },
+  { value: 4, label: "Fourth", short: "4th" },
+  { value: -1, label: "Last", short: "Last" },
 ];
 
 export const PRECISION_OPTIONS: Option<SchedulePrecision>[] = [
@@ -95,10 +105,39 @@ export function formatWeekdays(days: number[]): string {
   return sorted.map((d) => WEEKDAYS.find((w) => w.value === d)?.short ?? "").join(", ");
 }
 
+/** ["first", "third"] -> "first and third" */
+const listWords = (words: string[]) => (words.length < 2 ? words.join() : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
+
+/** In calendar order, with "last" at the end. */
+const inWeekOrder = (weeks: number[]) => MONTH_WEEK_OPTIONS.filter((w) => weeks.includes(w.value));
+
+const inDayOrder = (days: number[]) => WEEKDAYS.filter((d) => days.includes(d.value));
+
+/** "Second Wednesday of the month", "One Wednesday a month", or "Once a month". */
+export function formatMonthlyPattern(days: number[], weeks: number[]): string {
+  const dayNames = inDayOrder(days).map((d) => d.long);
+  if (dayNames.length === 0) return "Once a month";
+  if (weeks.length === 0) return dayNames.length === 1 ? `One ${dayNames[0]} a month` : `Once a month (${dayNames.join(" or ")})`;
+  const which = listWords(inWeekOrder(weeks).map((w) => w.label.toLowerCase()));
+  return `${which.charAt(0).toUpperCase()}${which.slice(1)} ${listWords(dayNames)} of the month`;
+}
+
+/** True when students can only see when it starts. Staff get a reminder to add the end time. */
+export function lacksEndTime(m: Pick<Meeting, "start_time" | "end_time">): boolean {
+  return m.start_time !== null && m.end_time === null;
+}
+
+/** [2] -> "Every other Tuesday"; [1, 3] -> "Every other week on Monday and Wednesday" */
+function formatBiweekly(days: number[]): string {
+  const names = inDayOrder(days).map((d) => d.long);
+  return names.length === 1 ? `Every other ${names[0]}` : `Every other week on ${listWords(names)}`;
+}
+
 export type MeetingDescription = {
   title: string;
   when: string;
-  recurrence: string;
+  /** "Every week". Null when `when` already says how often. */
+  recurrence: string | null;
   dates: string | null;
   location: string | null;
   attendance: string;
@@ -106,11 +145,16 @@ export type MeetingDescription = {
   notes: string | null;
 };
 
-export function describeMeeting(m: Pick<Meeting, "title" | "recurrence_type" | "weekdays" | "start_time" | "end_time" | "start_date" | "end_date" | "season" | "location" | "attendance_requirement" | "schedule_precision" | "notes">): MeetingDescription {
-  const varies = m.recurrence_type === "VARIES";
-  const when = varies
-    ? "Schedule varies"
-    : `${formatWeekdays(m.weekdays)} · ${m.start_time ? formatTimeRange(m.start_time, m.end_time) : "time not set"}`;
+export type DescribableMeeting = Pick<Meeting, "title" | "recurrence_type" | "weekdays" | "month_weeks" | "start_time" | "end_time" | "start_date" | "end_date" | "season" | "location" | "attendance_requirement" | "schedule_precision" | "notes">;
+
+export function describeMeeting(m: DescribableMeeting): MeetingDescription {
+  const time = m.start_time ? formatTimeRange(m.start_time, m.end_time) : null;
+  const when =
+    m.recurrence_type === "VARIES"
+      ? "Schedule varies"
+      : m.recurrence_type === "MONTHLY"
+        ? [formatMonthlyPattern(m.weekdays, m.month_weeks), time].filter(Boolean).join(" · ")
+        : `${m.recurrence_type === "BIWEEKLY" ? formatBiweekly(m.weekdays) : formatWeekdays(m.weekdays)} · ${time ?? "time not set"}`;
   let dates: string | null = null;
   if (m.start_date && m.end_date) dates = `${formatPlainDate(m.start_date)} – ${formatPlainDate(m.end_date, true)}`;
   else if (m.start_date) dates = `Starting ${formatPlainDate(m.start_date, true)}`;
@@ -120,7 +164,7 @@ export function describeMeeting(m: Pick<Meeting, "title" | "recurrence_type" | "
   return {
     title: m.title ?? "Meeting",
     when,
-    recurrence: labelOf(RECURRENCE_OPTIONS, m.recurrence_type),
+    recurrence: m.recurrence_type === "WEEKLY" ? labelOf(RECURRENCE_OPTIONS, m.recurrence_type) : null,
     dates,
     location: m.location,
     attendance: labelOf(ATTENDANCE_OPTIONS, m.attendance_requirement),
@@ -130,15 +174,19 @@ export function describeMeeting(m: Pick<Meeting, "title" | "recurrence_type" | "
   };
 }
 
-/** Short line for activity cards: "Tue 3:30–5:00 PM; Thu 3:30–5:30 PM". */
-export function summarizeMeetings(meetings: Pick<Meeting, "recurrence_type" | "weekdays" | "start_time" | "end_time" | "sort_order">[], max = 2): string | null {
+/** Short line for activity cards: "Tue 3:30–5:00 PM; 2nd Wed 7:00 PM". */
+export function summarizeMeetings(meetings: Pick<Meeting, "recurrence_type" | "weekdays" | "month_weeks" | "start_time" | "end_time" | "sort_order">[], max = 2): string | null {
   if (meetings.length === 0) return null;
   const ordered = [...meetings].sort((a, b) => a.sort_order - b.sort_order);
-  const parts = ordered.slice(0, max).map((m) =>
-    m.recurrence_type === "VARIES" || !m.start_time
-      ? "Varies"
-      : `${[...m.weekdays].sort((a, b) => a - b).map((d) => WEEKDAYS.find((w) => w.value === d)?.short).join("/")} ${formatTimeRange(m.start_time, m.end_time)}`,
-  );
+  const parts = ordered.slice(0, max).map((m) => {
+    if (m.recurrence_type === "VARIES") return "Varies";
+    const days = inDayOrder(m.weekdays).map((d) => d.short).join("/");
+    const time = m.start_time ? formatTimeRange(m.start_time, m.end_time) : "";
+    if (m.recurrence_type !== "MONTHLY") return time ? `${m.recurrence_type === "BIWEEKLY" ? "Every other " : ""}${days} ${time}` : "Varies";
+    if (!days) return "Monthly";
+    const weeks = inWeekOrder(m.month_weeks).map((w) => w.short).join("/");
+    return [weeks || "Monthly,", days, time].filter(Boolean).join(" ");
+  });
   const more = ordered.length - max;
   return parts.join("; ") + (more > 0 ? ` (+${more} more)` : "");
 }

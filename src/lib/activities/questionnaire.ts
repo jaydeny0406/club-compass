@@ -52,8 +52,9 @@ export type FieldDef = {
   placeholder?: string;
   /** Lines/tags/people limits. */
   maxItems?: number;
-  /** People: who one box describes ("teacher, coach or sponsor") and an example title. */
-  person?: { noun: string; titleExample: string };
+  /** People: who one box describes ("teacher, coach or sponsor"), an example title, and whether a
+   *  box also has an email (teachers only, never student leaders). */
+  person?: { noun: string; titleExample: string; email?: boolean };
 };
 
 export type StepKind = "form" | "schedule" | "events" | "review";
@@ -104,6 +105,7 @@ export const STEPS: StepDef[] = [
     fields: [
       { name: "summary", label: "Summary", help: "What the activity is and what students do. Shown on the activity card and at the top of the activity page. Up to 200 words.", kind: "textarea", target: "profile", required: true, maxWords: SUMMARY_MAX_WORDS, maxLength: 2500 },
       { name: "team_format", label: "This activity is…", help: "Individual-based, team-based, or both.", kind: "radio", target: "profile", required: true, options: TEAM_FORMAT_OPTIONS },
+      { name: "what_we_do", label: "What does the group do during the year?", help: "Projects, traditions, trips, fundraisers, competitions. One per line works well.", kind: "textarea", target: "profile", maxLength: 3000 },
       { name: "typical_session", label: "What does a typical meeting or practice look like?", kind: "textarea", target: "profile", maxLength: 3000 },
       { name: "natures", label: "Overall, this activity is…", help: "Choose all that apply.", kind: "checkboxes", target: "profile", options: NATURE_OPTIONS },
     ],
@@ -142,11 +144,11 @@ export const STEPS: StepDef[] = [
       {
         name: "sponsors",
         label: "Teachers, coaches or sponsors",
-        help: "One box per person. The title is optional.",
+        help: "One box per person. The title and email are optional. Students see them on the activity page.",
         kind: "people",
         target: "profile",
         maxItems: 10,
-        person: { noun: "teacher, coach or sponsor", titleExample: "Head sponsor" },
+        person: { noun: "teacher, coach or sponsor", titleExample: "Head sponsor", email: true },
       },
       { name: "contact_email", label: "Official school email for questions", kind: "email", target: "profile" },
       {
@@ -161,6 +163,7 @@ export const STEPS: StepDef[] = [
       { name: "website_url", label: "Website", kind: "url", target: "profile", placeholder: "https://" },
       { name: "social_links", label: "Approved social media links", help: "One link per line.", kind: "lines", target: "profile", maxItems: 10 },
       { name: "next_meeting_info", label: "Where should new students go for the next meeting?", kind: "textarea", target: "profile", maxLength: 1000 },
+      { name: "stay_in_touch", label: "How do members stay in touch?", help: "For example a Google Classroom code, Remind, or where announcements are posted.", kind: "textarea", target: "profile", maxLength: 1000 },
     ],
   },
   {
@@ -184,6 +187,21 @@ export const STEPS: StepDef[] = [
   },
   {
     number: 7,
+    slug: "extras",
+    title: "Good to know",
+    intro: "Service hours, travel and costs. All optional: anything you leave empty isn't shown to students.",
+    kind: "form",
+    fields: [
+      answer("service_hours", "Can students earn service hours?"),
+      { name: "service_hours_notes", label: "Anything else about service hours?", kind: "textarea", target: "profile", maxLength: 2000 },
+      answer("travel", "Does the group travel?"),
+      { name: "travel_notes", label: "Anything else about travel?", help: "Where, how often, and whether trips are overnight.", kind: "textarea", target: "profile", maxLength: 2000 },
+      answer("dues", "Are there dues or fees?"),
+      { name: "dues_notes", label: "Anything else about dues or fees?", help: "How much, what for, and who to ask about help paying.", kind: "textarea", target: "profile", maxLength: 2000 },
+    ],
+  },
+  {
+    number: 8,
     slug: "review",
     title: "Review and publish",
     intro: "Preview the student page and submit. Only the name, format, main category, summary, individual-or-team and a meeting schedule are required; everything else helps students decide.",
@@ -194,6 +212,9 @@ export const STEPS: StepDef[] = [
 
 /** Label for the schedule requirement (a meeting time or schedule notes), shown when missing. */
 export const MEETING_SCHEDULE_LABEL = "Meeting schedule (add a meeting time, or describe the schedule in the notes)";
+
+/** The last step: what's missing, and the publish buttons. */
+export const REVIEW_STEP = STEPS[STEPS.length - 1]!.number;
 
 export const ALL_FIELDS: FieldDef[] = STEPS.flatMap((s) => s.fields);
 

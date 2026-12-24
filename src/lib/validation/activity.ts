@@ -5,7 +5,7 @@
 // "Required to publish" is checked separately (completeness.ts) and again by the database.
 import { z } from "zod";
 import { STEPS, type FieldDef, type StepDef } from "@/lib/activities/questionnaire";
-import { PERSON_NAME_MAX, PERSON_TITLE_MAX, type Person, type PersonInput } from "@/lib/activities/people";
+import { PERSON_EMAIL_MAX, PERSON_NAME_MAX, PERSON_TITLE_MAX, type Person, type PersonInput } from "@/lib/activities/people";
 
 /** What a form holds: strings for inputs, string arrays for checkbox groups, rows for people. */
 export type FormValue = string | string[] | PersonInput[];
@@ -15,7 +15,7 @@ export type ParsedValue = string | number | string[] | Person[] | null;
 export type DynamicOptions = { activityTypeIds: string[]; categoryIds: string[] };
 
 const URL_PATTERN = /^https?:\/\/[^\s/$.?#][^\s]*$/i;
-const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+export const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const asText = (v: unknown) => (typeof v === "string" ? v.replace(/\s+$/u, "").replace(/^\s+/u, "") : v == null ? "" : String(v));
@@ -36,6 +36,7 @@ function allowedValues(field: FieldDef, dynamic: DynamicOptions): string[] | nul
 
 function peopleSchema(field: FieldDef): z.ZodType<ParsedValue> {
   const maxItems = field.maxItems ?? 10;
+  const withEmail = field.person?.email ?? false;
   return z
     .preprocess((v) => (Array.isArray(v) ? v : []), z.array(z.unknown()))
     .transform((items, ctx) => {
@@ -45,16 +46,21 @@ function peopleSchema(field: FieldDef): z.ZodType<ParsedValue> {
         const row = item as Record<string, unknown>;
         const name = asText(row.name);
         const title = asText(row.title);
-        if (!name && !title) continue; // an empty box is ignored
+        const email = withEmail ? asText(row.email).toLowerCase() : "";
+        if (!name && !title && !email) continue; // an empty box is ignored
         if (!name) {
-          ctx.addIssue({ code: "custom", message: "Add a name in every box that has a title." });
+          ctx.addIssue({ code: "custom", message: `Add a name in every box that has a title${withEmail ? " or an email" : ""}.` });
           return z.NEVER;
         }
         if (name.length > PERSON_NAME_MAX || title.length > PERSON_TITLE_MAX) {
           ctx.addIssue({ code: "custom", message: `Keep each name and title under ${PERSON_NAME_MAX} characters.` });
           return z.NEVER;
         }
-        people.push({ name, title: title || null });
+        if (email && (email.length > PERSON_EMAIL_MAX || !EMAIL_PATTERN.test(email))) {
+          ctx.addIssue({ code: "custom", message: "Enter email addresses like name@school.org." });
+          return z.NEVER;
+        }
+        people.push({ name, title: title || null, ...(email ? { email } : {}) });
       }
       if (people.length > maxItems) {
         ctx.addIssue({ code: "custom", message: `Add up to ${maxItems} people.` });

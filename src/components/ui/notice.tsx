@@ -30,7 +30,7 @@ export function Notice({
       <span aria-hidden="true" className="font-bold">
         {toneIcon[tone]}
       </span>
-      <div className="space-y-1">
+      <div className="min-w-0 space-y-1 break-words">
         {title ? <p className="font-semibold">{title}</p> : null}
         {children ? <div>{children}</div> : null}
       </div>

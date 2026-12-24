@@ -1,5 +1,5 @@
 import { addDays, isValidDateString, todayInZone, utcToZoned, zonedDateTimeToUtc } from "@/lib/dates/zoned";
-import { describeMeeting, formatEventWhen, formatTimeRange, formatWeekdays, summarizeMeetings } from "@/lib/activities/schedule";
+import { describeMeeting, formatEventWhen, formatMonthlyPattern, formatTimeRange, formatWeekdays, lacksEndTime, summarizeMeetings } from "@/lib/activities/schedule";
 import { canJoinInOctober, computeJoinStatus, octoberRange, type JoinInput } from "@/lib/activities/join-status";
 
 describe("school timezone conversion", () => {
@@ -37,7 +37,7 @@ describe("schedule wording", () => {
   });
   it("describes a seasonal, approximate meeting", () => {
     const d = describeMeeting({
-      title: "Build sessions", recurrence_type: "WEEKLY", weekdays: [4], start_time: "15:30:00", end_time: "17:30:00",
+      title: "Build sessions", recurrence_type: "WEEKLY", weekdays: [4], month_weeks: [], start_time: "15:30:00", end_time: "17:30:00",
       start_date: "2027-01-07", end_date: "2027-04-22", season: "WINTER", location: "Lab", attendance_requirement: "OPTIONAL",
       schedule_precision: "APPROXIMATE", notes: null,
     });
@@ -48,18 +48,49 @@ describe("schedule wording", () => {
   });
   it("describes a varying schedule", () => {
     const d = describeMeeting({
-      title: null, recurrence_type: "VARIES", weekdays: [], start_time: null, end_time: null, start_date: null, end_date: null,
+      title: null, recurrence_type: "VARIES", weekdays: [], month_weeks: [], start_time: null, end_time: null, start_date: null, end_date: null,
       season: null, location: null, attendance_requirement: "REQUIRED", schedule_precision: "EXACT", notes: "First Monday monthly",
     });
     expect(d.when).toBe("Schedule varies");
     expect(d.notes).toBe("First Monday monthly");
   });
+  const every = { title: null, month_weeks: [] as number[], start_time: "15:15:00", end_time: "16:15:00", start_date: null, end_date: null, season: null, location: null, attendance_requirement: "VARIES", schedule_precision: "EXACT", notes: null } as const;
+  it("says how often: every week, every other week or once a month", () => {
+    expect(describeMeeting({ ...every, recurrence_type: "WEEKLY", weekdays: [5] })).toMatchObject({ when: "Fridays · 3:15–4:15 PM", recurrence: "Every week" });
+    expect(describeMeeting({ ...every, recurrence_type: "BIWEEKLY", weekdays: [5] })).toMatchObject({ when: "Every other Friday · 3:15–4:15 PM", recurrence: null });
+    expect(describeMeeting({ ...every, recurrence_type: "BIWEEKLY", weekdays: [3, 1] }).when).toBe("Every other week on Monday and Wednesday · 3:15–4:15 PM");
+    expect(describeMeeting({ ...every, recurrence_type: "MONTHLY", weekdays: [3], month_weeks: [2] })).toMatchObject({ when: "Second Wednesday of the month · 3:15–4:15 PM", recurrence: null });
+  });
+  it.each([
+    [[3], [2], "Second Wednesday of the month"],
+    [[2], [3, 1], "First and third Tuesday of the month"],
+    [[5], [-1], "Last Friday of the month"],
+    [[4], [], "One Thursday a month"],
+    [[2, 4], [], "Once a month (Tuesday or Thursday)"],
+    [[], [], "Once a month"],
+  ])("monthly on days %j in weeks %j is “%s”", (days, weeks, text) => {
+    expect(formatMonthlyPattern(days, weeks)).toBe(text);
+  });
+  it("only says when it starts if nobody has given an end time", () => {
+    const m = { ...every, recurrence_type: "WEEKLY", weekdays: [2], end_time: null } as const;
+    expect(describeMeeting({ ...m, weekdays: [2] }).when).toBe("Tuesdays · 3:15 PM");
+    expect(lacksEndTime(m)).toBe(true);
+    expect(lacksEndTime({ start_time: null, end_time: null })).toBe(false);
+    expect(lacksEndTime({ start_time: "15:15:00", end_time: "16:15:00" })).toBe(false);
+  });
+  it("keeps every-other-week and monthly meetings short on cards", () => {
+    const card = (over: object) => summarizeMeetings([{ recurrence_type: "WEEKLY", weekdays: [5], month_weeks: [], start_time: "15:15:00", end_time: "16:15:00", sort_order: 1, ...over }]);
+    expect(card({ recurrence_type: "BIWEEKLY" })).toBe("Every other Fri 3:15–4:15 PM");
+    expect(card({ recurrence_type: "MONTHLY", weekdays: [3], month_weeks: [2], start_time: "19:00:00", end_time: null })).toBe("2nd Wed 7:00 PM");
+    expect(card({ recurrence_type: "MONTHLY", weekdays: [3] })).toBe("Monthly, Wed 3:15–4:15 PM");
+    expect(card({ recurrence_type: "MONTHLY", weekdays: [], start_time: null, end_time: null })).toBe("Monthly");
+  });
   it("summarizes multiple meeting rows for cards", () => {
     expect(
       summarizeMeetings([
-        { recurrence_type: "WEEKLY", weekdays: [3, 1], start_time: "15:30:00", end_time: "16:30:00", sort_order: 1 },
-        { recurrence_type: "WEEKLY", weekdays: [6], start_time: "09:00:00", end_time: "12:00:00", sort_order: 2 },
-        { recurrence_type: "VARIES", weekdays: [], start_time: null, end_time: null, sort_order: 3 },
+        { recurrence_type: "WEEKLY", weekdays: [3, 1], month_weeks: [], start_time: "15:30:00", end_time: "16:30:00", sort_order: 1 },
+        { recurrence_type: "WEEKLY", weekdays: [6], month_weeks: [], start_time: "09:00:00", end_time: "12:00:00", sort_order: 2 },
+        { recurrence_type: "VARIES", weekdays: [], month_weeks: [], start_time: null, end_time: null, sort_order: 3 },
       ]),
     ).toBe("Mon/Wed 3:30–4:30 PM; Sat 9:00 AM–12:00 PM (+1 more)");
     expect(summarizeMeetings([])).toBeNull();

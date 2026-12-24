@@ -61,10 +61,22 @@ test("students search, filter by category, day and time, and sort", async ({ pag
   await page.getByRole("group", { name: "Meets on" }).getByLabel("Tue").uncheck();
   await expect(cardTitles(page)).toHaveText(["Science Bowl", "Science Olympiad"]);
   await (await openFilter(page, "Time of day")).getByLabel(/^Before school/).check();
+  await expect(cardTitles(page)).toHaveCount(0);
+  await page.getByLabel("Search activities").fill("words that no club has");
+  await expect(page).toHaveURL(/q=words/);
   await expect(page.getByText("No activities match.")).toBeVisible();
   await page.getByRole("link", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(/\/explore$/);
   await expect(page.locator('input[name="time"][value="BEFORE"]')).not.toBeChecked();
+  await expect(page.getByLabel("Search activities")).toHaveValue("");
+
+  // Clearing also wins over a search that was typed a moment before.
+  await page.getByRole("group", { name: "Browse by category" }).getByLabel(/^STEM/).check();
+  await expect(page.getByRole("link", { name: "Clear search and filters" })).toBeVisible();
+  await page.getByLabel("Search activities").fill("buzzer");
+  await page.getByRole("link", { name: "Clear search and filters" }).click();
+  await expect(page).toHaveURL(/\/explore$/);
+  await expect(page.getByLabel("Search activities")).toHaveValue("");
 
   // Sorting by lowest commitment.
   await openExplore(page, "?category=STEM&sort=hours");

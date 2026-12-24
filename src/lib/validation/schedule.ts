@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { addDays, isValidDateString, isValidTimeString, zonedDateTimeToUtc } from "@/lib/dates/zoned";
 import { isOnTimeStep } from "@/lib/dates/time-step";
-import { ATTENDANCE_OPTIONS, EVENT_STATUS_OPTIONS, EVENT_TYPE_OPTIONS, PRECISION_OPTIONS, RECURRENCE_OPTIONS } from "@/lib/activities/schedule";
+import { ATTENDANCE_OPTIONS, EVENT_STATUS_OPTIONS, EVENT_TYPE_OPTIONS, MONTH_WEEK_OPTIONS, PRECISION_OPTIONS, RECURRENCE_OPTIONS } from "@/lib/activities/schedule";
 import { SEASON_OPTIONS } from "@/lib/activities/catalog";
 
 const text = (max: number, message = `Keep this under ${max} characters.`) =>
@@ -24,45 +24,67 @@ const optionalTime = z
   .transform((v) => (v === "" ? null : v.slice(0, 5)));
 
 const values = <T extends string>(options: { value: T }[]) => options.map((o) => o.value);
+const asList = (v: unknown) => (Array.isArray(v) ? v : v == null || v === "" ? [] : [v]);
 
-export const meetingSchema = z
-  .object({
-    title: text(80),
-    recurrence_type: choice(values(RECURRENCE_OPTIONS), "Choose how often it meets."),
-    weekdays: z
-      .preprocess((v) => (Array.isArray(v) ? v : v == null || v === "" ? [] : [v]), z.array(z.coerce.number().int().min(1).max(7)))
-      .transform((days) => Array.from(new Set(days)).sort((a, b) => a - b)),
-    start_time: optionalTime,
-    end_time: optionalTime,
-    start_date: optionalDate,
-    end_date: optionalDate,
-    season: z
-      .preprocess((v) => (typeof v === "string" ? v : ""), z.string())
-      .refine((v) => v === "" || values(SEASON_OPTIONS).includes(v as never), "Choose a season.")
-      .transform((v) => (v === "" ? null : (v as (typeof SEASON_OPTIONS)[number]["value"]))),
-    location: text(200),
-    attendance_requirement: choice(values(ATTENDANCE_OPTIONS), "Choose whether attendance is required."),
-    schedule_precision: choice(values(PRECISION_OPTIONS), "Choose how exact the times are."),
-    notes: text(1000),
-  })
-  .superRefine((m, ctx) => {
-    if (m.recurrence_type === "VARIES") {
-      if (!m.notes) ctx.addIssue({ code: "custom", path: ["notes"], message: "Explain how the schedule varies." });
-      return;
-    }
-    if (m.weekdays.length === 0) ctx.addIssue({ code: "custom", path: ["weekdays"], message: "Choose at least one day." });
-    if (!m.start_time) ctx.addIssue({ code: "custom", path: ["start_time"], message: "Choose a start time." });
-    if (!m.end_time) ctx.addIssue({ code: "custom", path: ["end_time"], message: "Choose an end time." });
-    if (m.start_time && m.end_time && m.end_time <= m.start_time) {
-      ctx.addIssue({ code: "custom", path: ["end_time"], message: "End time must be after the start time." });
-    }
-    if (m.start_date && m.end_date && m.end_date < m.start_date) {
-      ctx.addIssue({ code: "custom", path: ["end_date"], message: "The last date can't be before the first date." });
-    }
-  })
-  .transform((m) =>
-    m.recurrence_type === "VARIES" ? { ...m, weekdays: [] as number[], start_time: null, end_time: null } : m,
-  );
+const meetingBase = z.object({
+  title: text(80),
+  recurrence_type: choice(values(RECURRENCE_OPTIONS), "Choose how often it meets."),
+  weekdays: z
+    .preprocess(asList, z.array(z.coerce.number().int().min(1).max(7)))
+    .transform((days) => Array.from(new Set(days)).sort((a, b) => a - b)),
+  month_weeks: z
+    .preprocess(asList, z.array(z.coerce.number().int()))
+    .transform((weeks) => MONTH_WEEK_OPTIONS.map((w) => w.value).filter((w) => weeks.includes(w))),
+  start_time: optionalTime,
+  end_time: optionalTime,
+  start_date: optionalDate,
+  end_date: optionalDate,
+  season: z
+    .preprocess((v) => (typeof v === "string" ? v : ""), z.string())
+    .refine((v) => v === "" || values(SEASON_OPTIONS).includes(v as never), "Choose a season.")
+    .transform((v) => (v === "" ? null : (v as (typeof SEASON_OPTIONS)[number]["value"]))),
+  location: text(200),
+  attendance_requirement: choice(values(ATTENDANCE_OPTIONS), "Choose whether attendance is required."),
+  schedule_precision: choice(values(PRECISION_OPTIONS), "Choose how exact the times are."),
+  notes: text(1000),
+});
+
+/** `endTimeOptional`: meetings that came from a document without one can be saved as they are. */
+function createMeetingSchema({ endTimeOptional }: { endTimeOptional: boolean }) {
+  return meetingBase
+    .superRefine((m, ctx) => {
+      if (m.recurrence_type === "VARIES") {
+        if (!m.notes) ctx.addIssue({ code: "custom", path: ["notes"], message: "Explain how the schedule varies." });
+        return;
+      }
+      // "See the announcements for each month's date" is a fine answer for a monthly meeting.
+      const explained = m.recurrence_type === "MONTHLY" && Boolean(m.notes);
+      if (m.weekdays.length === 0 && !explained) {
+        ctx.addIssue({ code: "custom", path: ["weekdays"], message: m.recurrence_type === "MONTHLY" ? "Choose a day, or explain it in the notes." : "Choose at least one day." });
+      }
+      if (!m.start_time && !explained) {
+        ctx.addIssue({ code: "custom", path: ["start_time"], message: m.recurrence_type === "MONTHLY" ? "Choose a start time, or explain it in the notes." : "Choose a start time." });
+      }
+      if (!m.end_time && !endTimeOptional && (m.start_time || !explained)) ctx.addIssue({ code: "custom", path: ["end_time"], message: "Choose an end time." });
+      if (m.end_time && !m.start_time && explained) ctx.addIssue({ code: "custom", path: ["start_time"], message: "Choose a start time." });
+      if (m.start_time && m.end_time && m.end_time <= m.start_time) {
+        ctx.addIssue({ code: "custom", path: ["end_time"], message: "End time must be after the start time." });
+      }
+      if (m.start_date && m.end_date && m.end_date < m.start_date) {
+        ctx.addIssue({ code: "custom", path: ["end_date"], message: "The last date can't be before the first date." });
+      }
+    })
+    .transform((m) =>
+      m.recurrence_type === "VARIES"
+        ? { ...m, weekdays: [] as number[], month_weeks: [] as number[], start_time: null, end_time: null }
+        : m.recurrence_type === "MONTHLY"
+          ? m
+          : { ...m, month_weeks: [] as number[] },
+    );
+}
+
+export const meetingSchema = createMeetingSchema({ endTimeOptional: false });
+export const meetingWithoutEndSchema = createMeetingSchema({ endTimeOptional: true });
 
 export type MeetingInput = z.infer<typeof meetingSchema>;
 

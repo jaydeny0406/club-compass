@@ -22,6 +22,8 @@ activities *──* user_profiles         (staff maintainers, through activity_s
 activities 1──* activity_profiles     (one per academic year; holds status + questionnaire answers)
 activity_profiles 1──* recurring_meetings
 activity_profiles 1──* activity_events
+activities 1──* activity_staff_invites  (editing access waiting for a teacher's first sign-in)
+schools 1──* directory_imports 1──* directory_import_items *──0..1 activities  (decision 012)
 
 Reserved for later milestones (not created yet):
 schools 1──* invitations              (M7)
@@ -56,14 +58,19 @@ tables have `updated_at` (maintained by trigger).
 | activities | id*, school_id*, slug* (unique per school), name*, activity_type_id* (shown as "Activity format"), tags* (text[]), is_retired*, created_by, updated_by |
 | activity_categories | activity_id*, category_id*, school_id*, is_primary* |
 | activity_staff | activity_id*, user_id*, school_id*, title (e.g. "Head coach"), created_by |
+| activity_staff_invites | activity_id*, email* (school staff domain only), school_id*, title, created_by. Turns into an `activity_staff` row when that verified address first joins the school |
+| directory_imports | id*, school_id*, file_name*, file_kind*, status* (`FINDING` → `READING` → `CHECKING` → `DONE`), reader* (`AI`/`PRACTICE`), ai_allowed_at (required for `AI`), source_text (erased when done), left_out*, usage* |
+| directory_import_items | id*, import_id*, school_id*, position*, name*, line_ranges*, status*, mode* (`NEW`/`FILL`/`REPLACE`), activity_id, answers (erased when done), teachers*, notices*, problem, attempts* |
 | activity_profiles | id*, school_id*, activity_id*, academic_year_id*, status*; questionnaire fields (all optional at the database level while drafting; see section 8); submitted_at, published_at, last_verified_at, review_note, reviewed_by, updated_by |
-| recurring_meetings | id*, school_id*, activity_id*, profile_id*, title, recurrence_type*, weekdays* (ISO 1-7), start_time, end_time, start_date, end_date, season, location, attendance_requirement*, schedule_precision*, notes, sort_order* |
+| recurring_meetings | id*, school_id*, activity_id*, profile_id*, title, recurrence_type*, weekdays* (ISO 1-7), month_weeks* (monthly meetings: 1-4, -1 = last), start_time, end_time, start_date, end_date, season, location, attendance_requirement*, schedule_precision*, notes, sort_order* |
 | activity_events | id*, school_id*, activity_id*, profile_id*, title*, event_type*, starts_at* (timestamptz), ends_at, all_day*, location, attendance_requirement*, event_status*, description, external_url, travel_note, show_on_calendar* |
 
 Database checks enforce shape rules that never depend on the step a staff member is on: time
 ranges are ordered, weekly hours are `typical <= busiest`, the summary is at most 200 words,
-sponsors and student leaders are lists of `{name, title}` (decision 010), weekdays are 1-7, a meeting that is
-not `VARIES` has days and times, and a `VARIES` meeting has an explanatory note.
+student leaders are lists of `{name, title}` (decision 010) and sponsors may also have an `email`,
+weekdays are 1-7, a weekly meeting has days and a start time (the end time can be missing after an
+import, decision 012), and a `VARIES` meeting has an explanatory note. A `MONTHLY` meeting has
+either one.
 
 ## 3. Role-permission matrix
 
@@ -80,7 +87,8 @@ supplies a role.
 | Save draft / submit for review | ✗ | assigned only | ✓ |
 | Publish | ✗ | only if school has `require_review = false` | ✓ |
 | Return for revision, approve, deactivate | ✗ | ✗ | ✓ |
-| Assign staff to activities | ✗ | ✗ | ✓ |
+| Choose who edits an activity (by school email) | ✗ | ✗ | ✓ |
+| Import the school's club document | ✗ | ✗ | ✓ |
 | Manage memberships, categories, types, years, settings | ✗ | ✗ | ✓ |
 | Read own memberships / own user profile | ✓ | ✓ | ✓ |
 | Read other users' profiles | ✗ | ✗ | members of own school |
@@ -117,6 +125,10 @@ activity entities.
   re-checks permissions itself. Membership claiming after Google sign-in goes through `claim_school_memberships`, which
   only acts for Google-authenticated accounts, reads the verified email server-side and only grants `STUDENT` or `STAFF` by school email domain,
   never `ADMIN`, and never changes an existing membership.
+* Editing access by email goes through `assign_activity_editor` (admins only, staff domains only).
+  Imports are changed by `claim_import_items`, `set_import_item_target`, `finish_import_items`,
+  `skip_import_items` and `remove_directory_import`, which check for an admin of that school
+  themselves. Which activity an import writes to can't be changed any other way.
 * The Next.js server re-checks the same rules (`src/lib/permissions`) to give friendly
   redirects, but the database is the source of truth. The service-role key is only used by local
   scripts and is never imported by app code (`scripts/check-secrets.mjs` fails the build if it is).
@@ -172,12 +184,14 @@ A profile is **stale** when it has not been verified since the current year's `s
   /staff                            layout: STAFF or ADMIN
     /activities                     My Activities
     /activities/new
-    /activities/[activityId]/edit?step=1..9   questionnaire (steps 5/6 link to the pages below)
-    /activities/[activityId]/schedule   → redirects to edit?step=5
-    /activities/[activityId]/events     → redirects to edit?step=6
+    /activities/[activityId]/edit?step=1..8   questionnaire (step 3 has the schedule, step 4 the events)
+    /activities/[activityId]/schedule   → redirects to edit?step=3
+    /activities/[activityId]/events     → redirects to edit?step=4
     /activities/[activityId]/preview
   /admin                            layout: ADMIN
     /activities                     all activities, statuses, review actions
+    /import                         upload the school's club document; earlier imports
+    /import/[importId]              reading progress, then "Check the clubs", then what was added
     /staff, /invitations, /categories, /settings   reserved (M7)
 ```
 
@@ -201,6 +215,7 @@ src/
     activities/           queries, questionnaire actions, step form, step nav, review step
     scheduling/           meeting and event editors and their actions
     admin/                admin list filters (M7 adds assignment and invitations)
+    import/               club document import: AI reader, practice reader, check screen (decision 012)
   lib/                    framework-free logic (unit tested)
     supabase/             server/browser clients, proxy session helper
     auth/                 session + membership loading, role guards
@@ -209,6 +224,8 @@ src/
     dates/                school-timezone conversion
     activities/           questionnaire definition, completeness, lifecycle actions, join status,
                           schedule wording, formatting, friendly error messages
+    import/               reads files in the browser, takes out private details, checks the AI's
+                          answers against the document, matches clubs already on the site
   types/database.ts       generated by `npm run db:types` (committed)
   test/                   Vitest unit + component tests
 supabase/
@@ -216,6 +233,7 @@ supabase/
   migrations/             ordered SQL migrations, one per milestone (source of truth for schema)
   tests/                  pgTAP tests: roles, RLS allow/deny, isolation, privileges
   seed.sql                local demo data only
+samples/                  made-up club directory (PDF, Word, Excel, CSV) to try the import with
 scripts/                  local tooling (env configure, seed users, type gen, secret scan)
 tests/e2e/                Playwright journeys
 docs/                     this package, decisions, milestone reports
@@ -223,7 +241,9 @@ docs/                     this package, decisions, milestone reports
 
 ## 8. Staff questionnaire form architecture
 
-> Updated by decision 008: six sections plus review, only the essentials required, everything auto-saves.
+> Updated by decision 008: only the essentials are required and everything auto-saves. Since decision
+> 012 there are seven sections plus review: Name and format, What it is, Time commitment and meeting
+> schedule, Events, Leaders and contact, Joining, Good to know (all optional), Review and publish.
 
 * Nine steps, matching spec section 5. Steps 1-4, 7 and 8 are forms on
   `/staff/activities/[id]/edit?step=N`. Step 5 (schedule) and step 6 (events) are list editors on
@@ -272,6 +292,8 @@ docs/                     this package, decisions, milestone reports
 | Service-role key leaks to browser | Only `NEXT_PUBLIC_SUPABASE_URL` and publishable key reach the client; secret scan in `npm run check` |
 | Over-collection | No GPA, grades, student ID, demographics. Profiles hold email + optional display name only |
 | Student leader contact details exposed | Questionnaire collects leader names/titles only, no personal contact fields |
+| Student details in a school's document reach the AI service | Student and personal emails and phone numbers are taken out in the browser and again on the server; the admin must confirm the school allows it, enforced by the database; the file is never uploaded, and its text is erased when the import is done (decision 012) |
+| A document tricks the AI into publishing something | The text is passed as information, answers have a fixed format, every fact is checked against the document, only staff-domain emails get access, and an admin checks before anything is public |
 | Event spam / profiling | No ads, no tracking scripts, no analytics in V1 |
 
 ## 11. Migration, seed and testing strategy

@@ -1,7 +1,8 @@
 // Side-by-side comparison rows. Every row has one cell per activity, aligned in the same order,
 // and missing answers read "Not provided". Nothing is ranked or scored.
 import { EXPERIENCE_OPTIONS, JOIN_TYPE_OPTIONS, NATURE_OPTIONS, TEAM_FORMAT_OPTIONS, labelFor } from "./catalog";
-import { NOT_PROVIDED, formatSeasons, formatWeeklyHours } from "./format";
+import type { Answer } from "./catalog";
+import { NOT_PROVIDED, formatAnswer, formatSeasons, formatWeeklyHours } from "./format";
 import { formatPerson, parsePeople } from "./people";
 import { canJoinInOctober, computeJoinStatus } from "./join-status";
 import { joinInputFor } from "./join-input";
@@ -14,6 +15,15 @@ export type CompareCell = string[];
 export type CompareRow = { key: string; label: string; cells: CompareCell[] };
 
 const orNP = (value: string | null | undefined): CompareCell => (value && value.trim() ? [value] : [NOT_PROVIDED]);
+
+const NOTE_MAX = 160;
+
+/** "Yes" and the start of the explanation; the full text is on the activity's page. */
+function answerWithNotes(answer: Answer | null, notes: string | null): CompareCell {
+  const note = notes?.replace(/\s+/g, " ").trim() ?? "";
+  const short = note.length > NOTE_MAX ? `${note.slice(0, NOTE_MAX).replace(/\s+\S*$/, "")}…` : note;
+  return [answer || !short ? formatAnswer(answer) : "", short];
+}
 
 export function buildCompareRows(records: ActivityRecord[], timeZone: string, today: string): CompareRow[] {
   const row = (key: string, label: string, cell: (r: ActivityRecord) => CompareCell): CompareRow => ({
@@ -60,6 +70,9 @@ export function buildCompareRows(records: ActivityRecord[], timeZone: string, to
       const shown = upcoming.slice(0, 3).map((e) => `${e.title} (${eventTypeLabel(e.event_type)}): ${formatEventWhen(e, timeZone)}`);
       return upcoming.length > 3 ? [...shown, `+${upcoming.length - 3} more`] : shown;
     }),
+    row("service", "Service hours", (r) => answerWithNotes(r.profile.service_hours, r.profile.service_hours_notes)),
+    row("travel", "Travel", (r) => answerWithNotes(r.profile.travel, r.profile.travel_notes)),
+    row("dues", "Dues and fees", (r) => answerWithNotes(r.profile.dues, r.profile.dues_notes)),
     row("members", "Current members", (r) => [r.profile.approx_participants !== null ? `About ${r.profile.approx_participants}` : NOT_PROVIDED]),
     row("contact", "Contact", (r) => [...parsePeople(r.profile.sponsors).map(formatPerson), r.profile.contact_email ?? ""]),
   ];

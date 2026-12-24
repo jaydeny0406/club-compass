@@ -3,8 +3,10 @@ import Link from "next/link";
 import { requireArea } from "@/lib/auth/session";
 import { listSchoolActivities } from "@/features/activities/queries";
 import { ADMIN_FILTERS, adminFilterHref, findAdminFilter } from "@/features/admin/activity-filters";
+import { findUnfinishedImport } from "@/features/import/queries";
 import { formatDate } from "@/lib/activities/format";
 import { CategoryChip, StatusBadge } from "@/components/activity/badges";
+import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 
 export const metadata: Metadata = { title: "All activities" };
@@ -13,7 +15,10 @@ export default async function AdminActivitiesPage({ params, searchParams }: Page
   const { schoolSlug } = await params;
   const { show } = await searchParams;
   const ctx = await requireArea(schoolSlug, "admin");
-  const all = await listSchoolActivities(ctx.school.id);
+  const [everything, unfinished] = await Promise.all([listSchoolActivities(ctx.school.id), findUnfinishedImport(ctx.school.id)]);
+  // Clubs of an unfinished import are drafts that only the import screen shows.
+  const all = everything.filter((a) => !a.inOpenImport);
+  const inImport = everything.length - all.length;
   const filter = findAdminFilter(show);
   const rows = all.filter(filter.matches);
   const base = `/s/${schoolSlug}`;
@@ -22,10 +27,24 @@ export default async function AdminActivitiesPage({ params, searchParams }: Page
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold tracking-tight">All activities</h1>
-        <Link href={`${base}/staff/activities/new`} className={buttonClass("primary")}>
-          Add an activity
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`${base}/admin/import`} className={buttonClass("secondary")}>
+            Import from a document
+          </Link>
+          <Link href={`${base}/staff/activities/new`} className={buttonClass("primary")}>
+            Add an activity
+          </Link>
+        </div>
       </div>
+
+      {unfinished && inImport > 0 ? (
+        <Notice tone="info">
+          {inImport} {inImport === 1 ? "club is" : "clubs are"} waiting in an import and not in this list yet.{" "}
+          <Link href={`${base}/admin/import/${unfinished.id}`} className="font-semibold underline">
+            Continue the import
+          </Link>
+        </Notice>
+      ) : null}
 
       <nav aria-label="Filter by status" className="flex flex-wrap gap-2">
         {ADMIN_FILTERS.map((f) => (
@@ -69,7 +88,15 @@ export default async function AdminActivitiesPage({ params, searchParams }: Page
                     <span className="block text-ink-muted">{a.typeName}</span>
                   </td>
                   <td className="px-4 py-3">{a.primaryCategory ? <CategoryChip name={a.primaryCategory.name} colorKey={a.primaryCategory.colorKey} /> : "—"}</td>
-                  <td className="px-4 py-3">{a.maintainers.length ? a.maintainers.join(", ") : <span className="font-semibold text-warning">No one assigned</span>}</td>
+                  <td className="px-4 py-3">
+                    {a.maintainers.join(", ")}
+                    {a.waitingEditors.map((email) => (
+                      <span key={email} className="block break-all">
+                        {email} <span className="text-ink-muted">(hasn’t signed in yet)</span>
+                      </span>
+                    ))}
+                    {a.maintainers.length + a.waitingEditors.length === 0 ? <span className="font-semibold text-warning">No one assigned</span> : null}
+                  </td>
                   <td className="px-4 py-3"><StatusBadge status={a.status} /></td>
                   <td className="px-4 py-3">{formatDate(a.updatedAt, ctx.school.timezone)}</td>
                   <td className="px-4 py-3">{a.lastVerifiedAt ? formatDate(a.lastVerifiedAt, ctx.school.timezone) : "Never"}</td>

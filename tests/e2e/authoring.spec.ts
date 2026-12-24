@@ -1,11 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
+import { removeTestData } from "./cleanup";
 import { ACCOUNTS, pickTime, signIn } from "./helpers";
 
 // One staff -> admin -> student loop. Tests run in order and share the database state.
 test.describe.configure({ mode: "serial" });
 
-const NAME = `Chess Club ${Date.now().toString(36)}`;
+const STAMP = Date.now().toString(36);
+const NAME = `Chess Club ${STAMP}`;
 let editUrl = "";
+
+test.afterAll(() => removeTestData(STAMP));
 
 async function waitForSave(page: Page) {
   await expect(page.getByTestId("save-status")).toContainText("Saved", { timeout: 15_000 });
@@ -13,9 +17,9 @@ async function waitForSave(page: Page) {
 
 async function goToStep(page: Page, step: number) {
   await page.goto(`${editUrl}?step=${step}`);
-  await expect(page.getByText(`Step ${step} of 7`)).toBeVisible();
-  // Wait for the form to hydrate before typing (steps 4 and 7 have no question form).
-  if (![4, 7].includes(step)) await expect(page.locator("form[data-ready=true]").last()).toBeAttached();
+  await expect(page.getByText(`Step ${step} of 8`)).toBeVisible();
+  // Wait for the form to hydrate before typing (steps 4 and 8 have no question form).
+  if (![4, 8].includes(step)) await expect(page.locator("form[data-ready=true]").last()).toBeAttached();
 }
 
 test("staff sees only the activities they maintain", async ({ page }) => {
@@ -72,7 +76,7 @@ test("questionnaire validates answers and blocks submit until the essentials exi
   await expect(page.getByTestId("save-status")).toContainText("Not saved yet");
 
   // Only the meeting schedule is missing: everything else is optional.
-  await goToStep(page, 7);
+  await goToStep(page, 8);
   await expect(page.getByText("1 required answer is missing")).toBeVisible();
   await expect(page.getByRole("link", { name: /Meeting schedule/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Submit for review" })).toBeDisabled();
@@ -112,7 +116,7 @@ test("staff adds a schedule (auto-saved) and submits", async ({ page }) => {
   await page.getByLabel("Beginner friendly").check();
   await waitForSave(page);
 
-  await goToStep(page, 7);
+  await goToStep(page, 8);
   await expect(page.getByText("All required answers are complete.")).toBeVisible();
   await page.getByRole("button", { name: "Submit for review" }).click();
   await expect(page.getByText("Submitted for review.")).toBeVisible();

@@ -69,6 +69,24 @@ describe("StepForm", () => {
     expect(await screen.findByText(/^Saved/)).toBeInTheDocument();
   });
 
+  it("asks for a teacher's school email, but never a student leader's", async () => {
+    const user = userEvent.setup();
+    renderStep(5, { sponsors: [{ name: "Ms. Patel", title: "", email: "" }] });
+    const email = screen.getByLabelText("School email (optional), teacher, coach or sponsor 1");
+    expect(screen.queryByLabelText(/School email.*student leader/)).not.toBeInTheDocument();
+
+    await user.type(email, "nope");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("Enter email addresses like name@school.org.")).toBeInTheDocument();
+    expect(saveMock).not.toHaveBeenCalled();
+
+    await user.clear(email);
+    await user.type(email, "ms.patel@school.org");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(saveMock).toHaveBeenCalled());
+    expect(saveMock.mock.calls.at(-1)?.[3]).toMatchObject({ sponsors: [{ name: "Ms. Patel", email: "ms.patel@school.org" }] });
+  });
+
   it("autosaves after a pause in typing", async () => {
     const user = userEvent.setup();
     renderStep(5);

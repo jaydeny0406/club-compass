@@ -1,5 +1,6 @@
 // The student-facing activity page. Staff preview renders this exact component.
 import { CategoryChip, Pill } from "./badges";
+import { RichText } from "./rich-text";
 import { EXPERIENCE_OPTIONS, JOIN_TYPE_OPTIONS, NATURE_OPTIONS, TEAM_FORMAT_OPTIONS, isBeginnerFriendly, labelFor } from "@/lib/activities/catalog";
 import { NOT_PROVIDED, formatAnswer, formatSeasons, formatWeeklyHours, orNotProvided } from "@/lib/activities/format";
 import { formatPlainDate } from "@/lib/dates/zoned";
@@ -41,7 +42,7 @@ function Facts({ items }: { items: [string, React.ReactNode][] }) {
   );
 }
 
-/** Names with their titles, one per line; "Not provided" when the list is empty. */
+/** Names with their titles (and teachers' emails), one per line; "Not provided" when empty. */
 function people(list: Person[]): React.ReactNode {
   if (list.length === 0) return NOT_PROVIDED;
   return (
@@ -50,10 +51,33 @@ function people(list: Person[]): React.ReactNode {
         <li key={`${p.name}-${i}`}>
           {p.name}
           {p.title ? <span className="font-normal text-ink-muted"> · {p.title}</span> : null}
+          {p.email ? (
+            <a href={`mailto:${p.email}`} className="block break-all text-sm font-normal text-brand underline">
+              {p.email}
+            </a>
+          ) : null}
         </li>
       ))}
     </ul>
   );
+}
+
+function contactEmail(email: string | null): React.ReactNode {
+  if (!email) return NOT_PROVIDED;
+  return (
+    <a href={`mailto:${email}`} className="text-brand underline">
+      {email}
+    </a>
+  );
+}
+
+/** The optional "Good to know" answers that have something in them. */
+function goodToKnow(profile: ActivityRecord["profile"]) {
+  return [
+    { label: "Service hours", answer: profile.service_hours, notes: profile.service_hours_notes },
+    { label: "Travel", answer: profile.travel, notes: profile.travel_notes },
+    { label: "Dues and fees", answer: profile.dues, notes: profile.dues_notes },
+  ].filter((item) => item.answer !== null || Boolean(item.notes?.trim()));
 }
 
 function Prose({ label, value }: { label: string; value: string | null }) {
@@ -71,6 +95,8 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
   const joinLabel = labelFor(JOIN_TYPE_OPTIONS, profile.join_type);
   const joinMethod = profile.join_type === "OTHER" && profile.join_type_other ? profile.join_type_other : joinLabel;
   const hours = formatWeeklyHours(profile.weekly_hours_typical, profile.weekly_hours_max);
+  const extras = goodToKnow(profile);
+  const sponsors = parsePeople(profile.sponsors);
 
   return (
     <article className="space-y-5" aria-labelledby="activity-title">
@@ -113,6 +139,12 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
         />
       </Section>
 
+      {profile.what_we_do?.trim() ? (
+        <Section id="what-we-do" title="What we do">
+          <RichText text={profile.what_we_do} />
+        </Section>
+      ) : null}
+
       <Section id="time" title="Time commitment">
         <Facts
           items={[
@@ -135,20 +167,29 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
         </Section>
       ) : null}
 
+      {extras.length > 0 ? (
+        <Section id="good-to-know" title="Good to know">
+          <dl className="space-y-4">
+            {extras.map((item) => (
+              <div key={item.label}>
+                <dt className="text-sm text-ink-muted">{item.label}</dt>
+                {item.answer ? <dd className="font-medium">{formatAnswer(item.answer)}</dd> : null}
+                {item.notes?.trim() ? (
+                  <dd>
+                    <RichText text={item.notes} />
+                  </dd>
+                ) : null}
+              </div>
+            ))}
+          </dl>
+        </Section>
+      ) : null}
+
       <Section id="contact" title="Leaders and contact">
         <Facts
           items={[
-            ["Teachers, coaches or sponsors", people(parsePeople(profile.sponsors))],
-            [
-              "Email",
-              profile.contact_email ? (
-                <a href={`mailto:${profile.contact_email}`} className="text-brand underline">
-                  {profile.contact_email}
-                </a>
-              ) : (
-                NOT_PROVIDED
-              ),
-            ],
+            ["Teachers, coaches or sponsors", people(sponsors)],
+            ...(profile.contact_email || !sponsors.some((s) => s.email) ? [["Email", contactEmail(profile.contact_email)] as [string, React.ReactNode]] : []),
             ["Student leaders", people(parsePeople(profile.student_leaders))],
             [
               "Website",
@@ -163,6 +204,12 @@ export function ActivityProfileView({ record, schedule, events, joinAnswer }: Pr
           ]}
         />
         <Prose label="Where to go for the next meeting" value={profile.next_meeting_info} />
+        {profile.stay_in_touch?.trim() ? (
+          <div>
+            <h3 className="text-sm font-semibold text-ink-muted">Stay in touch</h3>
+            <RichText text={profile.stay_in_touch} />
+          </div>
+        ) : null}
         {profile.social_links.length > 0 ? (
           <div>
             <h3 className="text-sm font-semibold text-ink-muted">Social media</h3>
