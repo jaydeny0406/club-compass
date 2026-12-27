@@ -14,7 +14,7 @@ schedule, Events, Leaders and contact, Joining, Review and publish. "Good to kno
 * Travel, dues or fees, and the notes about service hours
 
 **Moved:** "Can students earn service hours?" is in "What it is". It is optional, and students see it
-only when it is answered.
+only when it is answered. The only answers are yes and no.
 
 **Changed**
 * "A mix" is no longer a style, since several styles can be chosen. "Both" (individual and team)

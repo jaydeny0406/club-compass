@@ -205,7 +205,7 @@ export function matchesFilters(record: ActivityRecord, q: ExploreQuery, joinStat
     anyOf(q.availability, [joinState]) &&
     anyOf(q.seasons, profile.seasons.includes("YEAR_ROUND") ? ["FALL", "WINTER", "SPRING", "YEAR_ROUND"] : profile.seasons) &&
     anyOf(q.formats, profile.team_format === "BOTH" ? ["INDIVIDUAL", "TEAM"] : profile.team_format ? [profile.team_format] : []) &&
-    (!q.service || profile.service_hours === "YES" || profile.service_hours === "VARIES") &&
+    (!q.service || profile.service_hours === "YES") &&
     (q.style === null || (q.style === "competitive" ? competitive : !competitive))
   );
 }

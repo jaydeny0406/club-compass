@@ -1,7 +1,7 @@
 -- Product feedback 2026-11-30: new categories and formats, 200-word summaries, and sponsors /
 -- student leaders stored as lists of people.
 begin;
-select plan(16);
+select plan(17);
 select tests.setup();
 
 -- ---------------------------------------------------------------- taxonomy
@@ -66,6 +66,9 @@ select throws_ok(
      set sponsors = (select jsonb_agg(jsonb_build_object('name', 'Person ' || n)) from generate_series(1, 11) n)
      where id = '00000000-0000-4000-d000-000000000001' $$,
   '23514', null, 'at most 10 teachers, coaches or sponsors');
+select throws_ok(
+  $$ update public.activity_profiles set service_hours = 'VARIES' where id = '00000000-0000-4000-d000-000000000001' $$,
+  '23514', null, 'service hours are yes or no');
 reset role;
 select is(
   (select sponsors -> 0 ->> 'name' from public.activity_profiles where id = '00000000-0000-4000-d000-000000000001'),

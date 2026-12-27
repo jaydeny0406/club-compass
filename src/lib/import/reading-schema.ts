@@ -128,7 +128,7 @@ export const clubReadingSchema = z.object({
   member_count: text("Digits only, if the document says how many members there are."),
   seasons: z.array(z.enum(SEASONS)).describe("When it is active, only if the document says."),
 
-  service_hours: z.enum(YES_NO).describe("Whether students can earn service hours."),
+  service_hours: z.enum(["YES", "NO", "NOT_STATED"]).describe("YES: students can earn service hours, even if only for some events."),
 
   search_words: z.array(z.string()).describe("Up to 8 single words or short names from the document a student might search for: group names, abbreviations, topics."),
   not_on_page: z

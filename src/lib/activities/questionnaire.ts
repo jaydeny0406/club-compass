@@ -8,6 +8,7 @@ import {
   NATURE_OPTIONS,
   SEASON_OPTIONS,
   TEAM_FORMAT_OPTIONS,
+  YES_NO_OPTIONS,
   type Option,
 } from "./catalog";
 
@@ -93,7 +94,7 @@ export const STEPS: StepDef[] = [
       { name: "team_format", label: "This activity is…", help: "Individual-based, team-based, or both.", kind: "radio", target: "profile", required: true, options: TEAM_FORMAT_OPTIONS },
       { name: "typical_session", label: "What does a typical meeting or practice look like?", kind: "textarea", target: "profile", maxLength: 3000 },
       { name: "natures", label: "Overall, this activity is…", help: "Choose all that apply.", kind: "checkboxes", target: "profile", options: NATURE_OPTIONS },
-      { name: "service_hours", label: "Can students earn service hours?", kind: "radio", target: "profile", options: ANSWER_OPTIONS },
+      { name: "service_hours", label: "Can students earn service hours?", kind: "radio", target: "profile", options: YES_NO_OPTIONS },
     ],
   },
   {
@@ -155,7 +156,7 @@ export const STEPS: StepDef[] = [
     fields: [
       { name: "join_type", label: "How do students join?", kind: "radio", target: "profile", options: JOIN_TYPE_OPTIONS },
       { name: "join_type_other", label: "Describe how students join", kind: "text", target: "profile", maxLength: 200, showWhen: { field: "join_type", in: ["OTHER"] } },
-      { name: "join_any_time", label: "Can new students join at any time during the year?", kind: "radio", target: "profile", options: ANSWER_OPTIONS.filter((o) => o.value !== "NOT_APPLICABLE") },
+      { name: "join_any_time", label: "Can new students join at any time during the year?", kind: "radio", target: "profile", options: ANSWER_OPTIONS },
       { name: "join_window_end", label: "Sign-up deadline (optional)", help: "The last day students can sign up, if there is one.", kind: "date", target: "profile" },
       { name: "join_window_note", label: "Anything else about when to join?", help: "Add tryout, audition and application dates in step 4 (Events) so they appear on calendars.", kind: "textarea", target: "profile", maxLength: 1000 },
       { name: "approx_participants", label: "About how many members are there now?", kind: "number", target: "profile", min: 0, max: 10000 },

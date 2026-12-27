@@ -49,8 +49,10 @@ export const ANSWER_OPTIONS: Option<Answer>[] = [
   { value: "YES", label: "Yes" },
   { value: "NO", label: "No" },
   { value: "VARIES", label: "It varies" },
-  { value: "NOT_APPLICABLE", label: "Not applicable" },
 ];
+
+/** For questions with a plain answer, such as service hours. */
+export const YES_NO_OPTIONS = ANSWER_OPTIONS.filter((o) => o.value !== "VARIES");
 
 export const NATURE_OPTIONS: Option<ActivityNature>[] = [
   { value: "COMPETITIVE", label: "Competitive" },

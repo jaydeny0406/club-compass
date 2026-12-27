@@ -53,6 +53,7 @@ describe("questionnaire definition", () => {
     const field = slug("about").fields.find((f) => f.name === "service_hours");
     expect(field).toMatchObject({ label: "Can students earn service hours?" });
     expect(field?.required).toBeFalsy();
+    expect(field?.options?.map((o) => o.label)).toEqual(["Yes", "No"]);
   });
   it("lists the ways to join without explaining them", () => {
     const options = slug("joining").fields.find((f) => f.name === "join_type")!.options!;
