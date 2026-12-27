@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getStep, STEPS } from "@/lib/activities/questionnaire";
 import { formatDate } from "@/lib/activities/format";
+import { formatWeeklyHours, weeklyHours } from "@/lib/activities/weekly-hours";
 import { todayInZone } from "@/lib/dates/zoned";
 import { loadEditor, resolveStep } from "@/features/activities/editor-data";
 import { EditorsPanel } from "@/features/activities/editors-panel";
@@ -40,6 +41,7 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
   const { profile, activity } = record;
   const timeZone = ctx.school.timezone;
   const today = todayInZone(timeZone);
+  const hasCountedHours = weeklyHours(record.meetings, record.year) !== null;
   const lastUpdated = profile.updated_at > activity.updatedAt ? profile.updated_at : activity.updatedAt;
 
   return (
@@ -114,6 +116,12 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
                 yearStart={record.year.startDate}
                 yearEnd={record.year.endDate}
               />
+              <div className="rounded-lg border border-line bg-canvas px-4 py-3 text-sm">
+                <p>
+                  Hours per week: <strong>{hasCountedHours ? formatWeeklyHours(record.meetings, record.year) : "not known yet"}</strong>
+                </p>
+                <p className="text-ink-muted">Worked out from the meeting times above. A meeting counts once it has a start and an end time.</p>
+              </div>
             </div>
           ) : null}
 

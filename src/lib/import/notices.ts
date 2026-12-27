@@ -5,13 +5,14 @@ export const NO_EDITOR_TEXT = "No teacher can edit this page yet. Add a school e
 
 const TEXT_MAX = 400;
 const QUOTE_MAX = 300;
+const LIST_MAX = 20;
 
 const short = (text: string, max: number) => {
   const tidy = text.replace(/\s+/g, " ").trim();
   return tidy.length > max ? `${tidy.slice(0, max).replace(/\s+\S*$/, "")}…` : tidy;
 };
 
-type Extra = { quote?: string; id?: string; activityId?: string };
+type Extra = { quote?: string; list?: string[]; id?: string; activityId?: string };
 
 export class NoticeList {
   readonly list: ImportNotice[] = [];
@@ -26,7 +27,7 @@ export class NoticeList {
     this.add("info", step, text, extra);
   }
 
-  private add(level: ImportNotice["level"], step: number, text: string, { quote, id, activityId }: Extra) {
+  private add(level: ImportNotice["level"], step: number, text: string, { quote, list, id, activityId }: Extra) {
     const words = short(text, TEXT_MAX);
     if (!words || this.list.some((n) => n.text === words)) return;
     this.list.push({
@@ -34,6 +35,7 @@ export class NoticeList {
       level,
       text: words,
       ...(quote?.trim() ? { quote: short(quote, QUOTE_MAX) } : {}),
+      ...(list ? { list: list.slice(0, LIST_MAX).map((item) => short(item, QUOTE_MAX)) } : {}),
       step,
       ...(activityId ? { activityId } : {}),
       done: false,

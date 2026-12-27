@@ -78,9 +78,10 @@ describe("weekly hours buckets", () => {
 
 describe("query parsing", () => {
   it("reads repeated and comma-separated params and drops junk", () => {
-    const q = parseExploreQuery({ q: "robots", category: ["STEM", "ARTS"], day: "1,9,x", hours: "LT2", sort: "evil", style: "competitive", weekend: "1" });
-    expect(q).toMatchObject({ q: "robots", categories: ["STEM", "ARTS"], days: [1], hours: ["LT2"], sort: "name", style: "competitive", weekend: true });
-    expect(activeFilterCount(q)).toBe(6); // 2 categories, 1 day, 1 hours, weekend, style
+    const q = parseExploreQuery({ q: "robots", category: ["STEM", "ARTS"], day: "1,9,x", hours: "LT2", sort: "evil", style: "competitive", service: "1", weekend: "1", experience: "NONE" });
+    expect(q).toMatchObject({ q: "robots", categories: ["STEM", "ARTS"], days: [1], hours: ["LT2"], sort: "name", style: "competitive", service: true });
+    // Filters that no longer exist (weekend, experience) in an old link do nothing.
+    expect(activeFilterCount(q)).toBe(6); // 2 categories, 1 day, 1 hours, service, style
   });
 });
 
@@ -94,7 +95,6 @@ describe("search", () => {
     expect(matchesSearch(r, "engineering")).toBe(true);
     expect(matchesSearch(r, "olympiad chess")).toBe(false);
     expect(matchesSearch(r, "patel")).toBe(true); // sponsor names are searchable
-    expect(matchesSearch(activity("Band", { profile: { what_we_do: "Play in the fall parade" } }), "parade")).toBe(true);
     expect(normalizeText("Café  Club!")).toBe("cafe club");
   });
 });
@@ -102,19 +102,19 @@ describe("search", () => {
 describe("filters and sorting", () => {
   const chess = activity("Chess", {
     categories: ["RECREATION"],
-    profile: { team_format: "INDIVIDUAL", weekly_hours_typical: 1, natures: ["RECREATIONAL"], experience_level: "NONE", join_any_time: "YES", seasons: ["YEAR_ROUND"] },
+    profile: { team_format: "INDIVIDUAL", natures: ["RECREATIONAL"], join_any_time: "YES", seasons: ["YEAR_ROUND"] },
     meetings: [meeting({ weekdays: [3], start_time: "15:30:00" })],
   });
   const robotics = activity("Robotics", {
     categories: ["STEM"],
-    profile: { team_format: "BOTH", weekly_hours_typical: 8, natures: ["COMPETITIVE"], experience_level: "BEGINNER_FRIENDLY", join_any_time: "NO", seasons: ["FALL", "WINTER"], weekend_commitment: "YES", updated_at: "2026-11-20T00:00:00Z" },
-    meetings: [meeting({ weekdays: [1, 3], start_time: "15:15:00" }), meeting({ weekdays: [6], start_time: "09:00:00" })],
+    profile: { team_format: "BOTH", natures: ["COMPETITIVE"], join_any_time: "NO", seasons: ["FALL", "WINTER"], updated_at: "2026-11-20T00:00:00Z" },
+    meetings: [meeting({ weekdays: [1, 3], start_time: "15:15:00" }), meeting({ weekdays: [6], start_time: "09:00:00", end_time: "12:00:00" })],
     events: [event({ starts_at: "2026-12-10T21:30:00Z" })],
   });
   const jazz = activity("Jazz Band", {
     categories: ["ARTS"],
-    profile: { team_format: "TEAM", weekly_hours_typical: null, natures: ["CREATIVE"], seasons: ["SPRING"] },
-    meetings: [meeting({ weekdays: [2], start_time: "07:00:00" })],
+    profile: { team_format: "TEAM", natures: ["CREATIVE"], seasons: ["SPRING"] },
+    meetings: [meeting({ weekdays: [2], start_time: "07:00:00", end_time: null })],
   });
   const all = [robotics, jazz, chess];
   const run = (params: Record<string, string | string[]>) => exploreActivities(all, parseExploreQuery(params), TZ, TODAY).map((e) => e.record.activity.name);
@@ -127,13 +127,12 @@ describe("filters and sorting", () => {
     expect(run({ day: ["3"], hours: ["LT2"] })).toEqual(["Chess"]);
     expect(run({ category: ["STEM", "ARTS"] })).toEqual(["Jazz Band", "Robotics"]);
   });
-  it("filters by time of day, weekend, style, experience and season", () => {
+  it("filters by time of day, style and season", () => {
     expect(run({ time: "BEFORE" })).toEqual(["Jazz Band"]);
     expect(run({ time: "AFTER" })).toEqual(["Chess", "Robotics"]);
-    expect(run({ weekend: "1" })).toEqual(["Robotics"]);
+    expect(run({ time: "WEEKEND" })).toEqual(["Robotics"]);
     expect(run({ style: "competitive" })).toEqual(["Robotics"]);
     expect(run({ style: "noncompetitive" })).toEqual(["Chess", "Jazz Band"]);
-    expect(run({ experience: ["NONE", "BEGINNER_FRIENDLY"] })).toEqual(["Chess", "Robotics"]);
     expect(run({ season: "FALL" })).toEqual(["Chess", "Robotics"]); // year-round counts for every season
   });
   it("filters individual vs team, with 'Both' matching either", () => {
@@ -152,7 +151,10 @@ describe("filters and sorting", () => {
     expect(found({})).toEqual(["Chess", "Helpers", "Mixed"]);
     expect(activeFilterCount(parseExploreQuery({ service: "1" }))).toBe(1);
   });
-  it("leaves activities without an answer out of that filter", () => {
+  it("filters by hours in the busiest weeks, and leaves out activities whose hours aren't known", () => {
+    const seasonal = activity("Seasonal", { meetings: [meeting({ start_time: "15:30:00", end_time: "16:30:00" }), meeting({ weekdays: [4], start_time: "15:30:00", end_time: "17:00:00", start_date: "2027-01-04", end_date: "2027-03-31" })] });
+    const found = (hours: string) => exploreActivities([seasonal], parseExploreQuery({ hours }), TZ, TODAY).length;
+    expect([found("LT2"), found("2TO5")]).toEqual([0, 1]);
     expect(run({ hours: ["LT2", "2TO5", "5TO10", "10PLUS"] })).toEqual(["Chess", "Robotics"]);
   });
   it("sorts by lowest commitment (unknown last), soonest deadline and recent updates", () => {
@@ -171,7 +173,7 @@ describe("filters and sorting", () => {
 });
 
 describe("compare", () => {
-  const a = activity("Science Olympiad", { profile: { summary: "Build and test", weekly_hours_typical: 4 }, meetings: [meeting({ title: "Practice" })] });
+  const a = activity("Science Olympiad", { profile: { summary: "Build and test" }, meetings: [meeting({ title: "Practice" })] });
   const b = activity("Science Bowl", { profile: { summary: "Buzzer quiz" } });
   const rows = buildCompareRows([a, b], TZ, TODAY);
 
@@ -185,14 +187,10 @@ describe("compare", () => {
     expect(schedule.cells[1]).toEqual(["Not provided"]);
     expect(rows.find((r) => r.key === "members")!.cells).toEqual([["Not provided"], ["Not provided"]]);
   });
-  it("compares service hours, travel and dues, and shortens long explanations", () => {
-    const kite = activity("Kite Club", { profile: { service_hours: "YES", dues: "YES", dues_notes: `$15 per year. ${"More about paying. ".repeat(20)}`, travel_notes: "One trip to a festival." } });
-    const cell = (key: string) => buildCompareRows([kite, b], TZ, TODAY).find((r) => r.key === key)!.cells;
-    expect(cell("service")).toEqual([["Yes"], ["Not provided"]]);
-    expect(cell("travel")[0]).toEqual(["One trip to a festival."]);
-    expect(cell("dues")[0]![0]).toBe("Yes");
-    expect(cell("dues")[0]![1]).toMatch(/^\$15 per year\..*…$/);
-    expect(cell("dues")[0]![1]!.length).toBeLessThanOrEqual(161);
+  it("compares service hours, and the hours per week worked out from the meetings", () => {
+    const kite = activity("Kite Club", { profile: { service_hours: "YES" } });
+    expect(buildCompareRows([kite, b], TZ, TODAY).find((r) => r.key === "service")!.cells).toEqual([["Yes"], ["Not provided"]]);
+    expect(rows.find((r) => r.key === "hours")!.cells).toEqual([["About 1.5 hrs/week"], ["Not provided"]]);
   });
   it("never ranks activities", () => {
     expect(rows.some((r) => /best|rank|score|recommended/i.test(r.label))).toBe(false);

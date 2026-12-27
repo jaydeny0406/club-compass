@@ -13,6 +13,9 @@ import type { SchoolFacts } from "@/lib/import/types";
 // Tests run outside a browser, where this package would load a version made for servers.
 vi.mock("mammoth", async () => vi.importActual("mammoth/mammoth.browser.js"));
 
+// Opening real files takes a second, and longer while the computer is busy with other checks.
+vi.setConfig({ testTimeout: 30_000 });
+
 const FORMATS = ["PERFORMING_ARTS", "RECREATION", "CLUB", "ACADEMIC_TEAM", "SERVICE_ORGANIZATION", "OTHER"];
 const CATEGORIES = ["ARTS", "RECREATION", "LANGUAGE_CULTURE", "HUMANITIES", "STEM", "SERVICE_LEADERSHIP", "MISCELLANEOUS"];
 const school: SchoolFacts = {

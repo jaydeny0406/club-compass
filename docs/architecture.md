@@ -66,8 +66,8 @@ tables have `updated_at` (maintained by trigger).
 | activity_events | id*, school_id*, activity_id*, profile_id*, title*, event_type*, starts_at* (timestamptz), ends_at, all_day*, location, attendance_requirement*, event_status*, description, external_url, travel_note, show_on_calendar* |
 
 Database checks enforce shape rules that never depend on the step a staff member is on: time
-ranges are ordered, weekly hours are `typical <= busiest`, the summary is at most 200 words,
-student leaders are lists of `{name, title}` (decision 010) and sponsors may also have an `email`,
+ranges are ordered, the summary is at most 200 words, sponsors and student leaders are lists of
+`{name, title, email}` where only the name is required (decisions 010 and 013),
 weekdays are 1-7, a weekly meeting has days and a start time (the end time can be missing after an
 import, decision 012), and a `VARIES` meeting has an explanatory note. A `MONTHLY` meeting has
 either one.
@@ -184,7 +184,7 @@ A profile is **stale** when it has not been verified since the current year's `s
   /staff                            layout: STAFF or ADMIN
     /activities                     My Activities
     /activities/new
-    /activities/[activityId]/edit?step=1..8   questionnaire (step 3 has the schedule, step 4 the events)
+    /activities/[activityId]/edit?step=1..7   questionnaire (step 3 has the schedule, step 4 the events)
     /activities/[activityId]/schedule   → redirects to edit?step=3
     /activities/[activityId]/events     → redirects to edit?step=4
     /activities/[activityId]/preview
@@ -241,9 +241,10 @@ docs/                     this package, decisions, milestone reports
 
 ## 8. Staff questionnaire form architecture
 
-> Updated by decision 008: only the essentials are required and everything auto-saves. Since decision
-> 012 there are seven sections plus review: Name and format, What it is, Time commitment and meeting
-> schedule, Events, Leaders and contact, Joining, Good to know (all optional), Review and publish.
+> Updated by decisions 008 and 013: only the essentials are required and everything auto-saves. There
+> are six sections plus review: Name and format, What it is, Time commitment and meeting schedule,
+> Events, Leaders and contact, Joining, Review and publish. Hours per week are worked out from the
+> meeting times.
 
 * Nine steps, matching spec section 5. Steps 1-4, 7 and 8 are forms on
   `/staff/activities/[id]/edit?step=N`. Step 5 (schedule) and step 6 (events) are list editors on
@@ -291,7 +292,7 @@ docs/                     this package, decisions, milestone reports
 | Self-promotion to STAFF/ADMIN | Memberships writable only by that school's admins; the claim RPC derives the role from the verified Google email domain and never grants ADMIN |
 | Service-role key leaks to browser | Only `NEXT_PUBLIC_SUPABASE_URL` and publishable key reach the client; secret scan in `npm run check` |
 | Over-collection | No GPA, grades, student ID, demographics. Profiles hold email + optional display name only |
-| Student leader contact details exposed | Questionnaire collects leader names/titles only, no personal contact fields |
+| Student leader contact details exposed | Optional and typed by staff: name, title and school email only, visible to signed-in members of the school. The database rejects any other detail, such as a phone number. Imports never add student emails (decision 013) |
 | Student details in a school's document reach the AI service | Student and personal emails and phone numbers are taken out in the browser and again on the server; the admin must confirm the school allows it, enforced by the database; the file is never uploaded, and its text is erased when the import is done (decision 012) |
 | A document tricks the AI into publishing something | The text is passed as information, answers have a fixed format, every fact is checked against the document, only staff-domain emails get access, and an admin checks before anything is public |
 | Event spam / profiling | No ads, no tracking scripts, no analytics in V1 |

@@ -17,9 +17,9 @@ async function waitForSave(page: Page) {
 
 async function goToStep(page: Page, step: number) {
   await page.goto(`${editUrl}?step=${step}`);
-  await expect(page.getByText(`Step ${step} of 8`)).toBeVisible();
-  // Wait for the form to hydrate before typing (steps 4 and 8 have no question form).
-  if (![4, 8].includes(step)) await expect(page.locator("form[data-ready=true]").last()).toBeAttached();
+  await expect(page.getByText(`Step ${step} of 7`)).toBeVisible();
+  // Wait for the form to hydrate before typing (steps 4 and 7 have no question form).
+  if (![4, 7].includes(step)) await expect(page.locator("form[data-ready=true]").last()).toBeAttached();
 }
 
 test("staff sees only the activities they maintain", async ({ page }) => {
@@ -57,6 +57,7 @@ test("staff creates a draft and it autosaves", async ({ page }) => {
   await page.getByLabel("Competitive", { exact: true }).check();
   await page.getByLabel("Recreational / for fun", { exact: true }).check();
   await page.getByRole("group", { name: /This activity is/ }).getByLabel(/^Team-based/).check();
+  await page.getByRole("group", { name: "Can students earn service hours?" }).getByLabel("Yes").check();
   await waitForSave(page);
 
   // Draft persists across a reload, including several "Overall, this activity is" choices.
@@ -70,13 +71,12 @@ test("staff creates a draft and it autosaves", async ({ page }) => {
 test("questionnaire validates answers and blocks submit until the essentials exist", async ({ page }) => {
   await signIn(page, ACCOUNTS.sponsor);
   await goToStep(page, 3);
-  await page.getByLabel("Hours per week: typical week").fill("5");
-  await page.getByLabel("Hours per week: busiest weeks").fill("3");
-  await expect(page.getByText("Busiest weeks can't be less than a typical week.")).toBeVisible();
+  await page.getByLabel(/^About how many games, meets/).fill("2.5");
+  await expect(page.getByText("Enter a whole number.")).toBeVisible();
   await expect(page.getByTestId("save-status")).toContainText("Not saved yet");
 
   // Only the meeting schedule is missing: everything else is optional.
-  await goToStep(page, 8);
+  await goToStep(page, 7);
   await expect(page.getByText("1 required answer is missing")).toBeVisible();
   await expect(page.getByRole("link", { name: /Meeting schedule/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Submit for review" })).toBeDisabled();
@@ -86,9 +86,7 @@ test("staff adds a schedule (auto-saved) and submits", async ({ page }) => {
   await signIn(page, ACCOUNTS.sponsor);
 
   await goToStep(page, 3);
-  await page.getByLabel("Hours per week: typical week").fill("2");
-  await page.getByLabel("Hours per week: busiest weeks").fill("");
-  await waitForSave(page);
+  await expect(page.getByText("Hours per week: not known yet")).toBeVisible();
   // With no meetings yet the "Add a meeting time" form is already open, and saves itself once complete.
   const meeting = page.getByRole("form", { name: "Add a meeting time" });
   await meeting.getByRole("group", { name: "Days" }).getByLabel("Wed").check();
@@ -98,6 +96,8 @@ test("staff adds a schedule (auto-saved) and submits", async ({ page }) => {
   await expect(meeting.getByTestId("row-save-status")).toHaveText("Saved");
   await meeting.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("list", { name: "Meeting times" }).getByText("Wednesdays · 3:30–4:30 PM")).toBeVisible();
+  // Nobody has to add up the hours.
+  await expect(page.getByText("Hours per week: About 1 hr/week")).toBeVisible();
 
   // One box per sponsor: no typing names separated by commas.
   await goToStep(page, 5);
@@ -107,16 +107,16 @@ test("staff adds a schedule (auto-saved) and submits", async ({ page }) => {
   await page.getByLabel("Name, teacher, coach or sponsor 2").fill("Mr. Lee");
   await page.getByLabel("Name, student leader 1").fill("Jordan K.");
   await page.getByLabel("Title (optional), student leader 1").fill("President");
+  await page.getByLabel("School email (optional), student leader 1").fill("jordan.k@stu.naperville203.org");
   await waitForSave(page);
   await page.reload();
   await expect(page.getByLabel("Name, teacher, coach or sponsor 2")).toHaveValue("Mr. Lee");
 
   await goToStep(page, 6);
   await page.getByLabel("Open to anyone").check();
-  await page.getByLabel("Beginner friendly").check();
   await waitForSave(page);
 
-  await goToStep(page, 8);
+  await goToStep(page, 7);
   await expect(page.getByText("All required answers are complete.")).toBeVisible();
   await page.getByRole("button", { name: "Submit for review" }).click();
   await expect(page.getByText("Submitted for review.")).toBeVisible();
@@ -144,6 +144,9 @@ test("admin reviews and publishes; student sees it", async ({ page, browser }) =
   await expect(contact).toContainText("Ms. Patel · Sponsor");
   await expect(contact).toContainText("Mr. Lee");
   await expect(contact).toContainText("Jordan K. · President");
+  await expect(contact.getByRole("link", { name: "jordan.k@stu.naperville203.org" })).toBeVisible();
+  await expect(student.getByRole("region", { name: "What it is" })).toContainText("Service hours");
+  await expect(student.getByRole("region", { name: "Time commitment" })).toContainText("About 1 hr/week");
   await expect(student.getByText("Not provided").first()).toBeVisible();
   await expect(student.getByText("undefined")).toHaveCount(0);
   await expect(student.getByText("null")).toHaveCount(0);

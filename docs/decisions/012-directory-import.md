@@ -3,6 +3,10 @@
 Requested by the product owner on 2026-12-23. Migrations: `20261223100000_monthly_meetings.sql` and
 `20261223110000_directory_import.sql`.
 
+> **Updated 2026-12-26 (decision 013):** the optional sections below were removed again, except
+> "Can students earn service hours?". What a club does goes into its summary, and the administrator
+> sees everything else on the club's card, under "In the document, but not on the page".
+
 Schools already have a document or spreadsheet about their clubs. An administrator uploads it under
 **Admin → Import clubs from a document**, the site makes a page for every club, and teachers only
 keep their pages up to date instead of typing everything again.
@@ -71,7 +75,7 @@ under "Left out".
   The upload form asks the administrator to confirm this every time, and the database refuses an
   AI import without it (`ai_allowed_at`).
 * Names of teachers and student leaders in the document are sent. Student leaders are stored with
-  a name and title only.
+  a name and title only, never an email.
 * Anthropic keeps what is sent for up to 30 days and doesn't train on it. The model that is used
   requires that 30-day retention.
 * On the site, the text and the AI's answers are kept only while an import is open. They are erased

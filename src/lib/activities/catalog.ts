@@ -5,7 +5,6 @@ export type ProfileStatus = Enums["profile_status"];
 export type JoinType = Enums["join_type"];
 export type Answer = Enums["answer"];
 export type ActivityNature = Enums["activity_nature"];
-export type ExperienceLevel = Enums["experience_level"];
 export type Season = Enums["season"];
 export type TeamFormat = Enums["team_format"];
 
@@ -37,13 +36,13 @@ export const STATUS_TONE: Record<ProfileStatus, "neutral" | "info" | "warning" |
 };
 
 export const JOIN_TYPE_OPTIONS: Option<JoinType>[] = [
-  { value: "OPEN", label: "Open to anyone", description: "Students can just join." },
-  { value: "APPLICATION", label: "Application", description: "Students apply and are selected." },
-  { value: "TRYOUT", label: "Tryout", description: "Students try out and are selected." },
-  { value: "AUDITION", label: "Audition", description: "Students audition and are selected." },
-  { value: "INVITATION", label: "Invitation or nomination", description: "A teacher or the group invites students." },
-  { value: "COURSE_BASED", label: "Part of a class", description: "Students join by enrolling in a course." },
-  { value: "OTHER", label: "Other", description: "Explain below." },
+  { value: "OPEN", label: "Open to anyone" },
+  { value: "APPLICATION", label: "Application" },
+  { value: "TRYOUT", label: "Tryout" },
+  { value: "AUDITION", label: "Audition" },
+  { value: "INVITATION", label: "Invitation or nomination" },
+  { value: "COURSE_BASED", label: "Part of a class" },
+  { value: "OTHER", label: "Other" },
 ];
 
 export const ANSWER_OPTIONS: Option<Answer>[] = [
@@ -59,20 +58,12 @@ export const NATURE_OPTIONS: Option<ActivityNature>[] = [
   { value: "SERVICE", label: "Service-oriented" },
   { value: "CREATIVE", label: "Creative" },
   { value: "ACADEMIC", label: "Academic" },
-  { value: "MIXED", label: "A mix" },
 ];
 
 export const TEAM_FORMAT_OPTIONS: Option<TeamFormat>[] = [
   { value: "INDIVIDUAL", label: "Individual-based", description: "Students take part or compete on their own." },
   { value: "TEAM", label: "Team-based", description: "Students work or compete as a team." },
-  { value: "BOTH", label: "Both", description: "A mix of individual and team work, e.g. individual events that score for the team." },
-];
-
-export const EXPERIENCE_OPTIONS: Option<ExperienceLevel>[] = [
-  { value: "NONE", label: "No experience needed" },
-  { value: "BEGINNER_FRIENDLY", label: "Beginner friendly", description: "Beginners are welcome and taught the basics." },
-  { value: "SOME_HELPFUL", label: "Some experience helpful" },
-  { value: "ADVANCED", label: "Advanced", description: "Students should already have strong experience." },
+  { value: "BOTH", label: "Both", description: "For example, individual events that score for the team." },
 ];
 
 export const SEASON_OPTIONS: Option<Season>[] = [
@@ -86,10 +77,6 @@ export const SEASON_OPTIONS: Option<Season>[] = [
 export function labelFor<T extends string>(options: Option<T>[], value: T | null | undefined): string | null {
   if (!value) return null;
   return options.find((o) => o.value === value)?.label ?? null;
-}
-
-export function isBeginnerFriendly(level: ExperienceLevel | null | undefined): boolean {
-  return level === "NONE" || level === "BEGINNER_FRIENDLY";
 }
 
 /** Category color keys map to design tokens in globals.css. Always shown with the category name. */

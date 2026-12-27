@@ -1,7 +1,7 @@
 -- Club directory import: optional sections, monthly meetings, editing access by email, and the
 -- import itself (decision 012). Everything here happens inside one transaction and is rolled back.
 begin;
-select plan(67);
+select plan(70);
 select tests.setup();
 
 create temporary table ids (k text primary key, v uuid) on commit drop;
@@ -10,14 +10,13 @@ grant all on ids to authenticated;
 -- Fixture users: 1 student, 3 sponsor of Science Olympiad, 4 unassigned teacher, 5 NNHS admin,
 -- 6 Riverbend admin, 8 outsider.
 
--- ================================================================ optional sections and people
+-- ================================================================ optional answers and people
 select tests.act_as('10000000-0000-4000-8000-000000000003');
 select lives_ok(
   $$ update public.activity_profiles
-     set what_we_do = 'Build nights and mock meets', service_hours = 'YES', service_hours_notes = '5 hours', travel = 'VARIES',
-         travel_notes = 'State if we qualify', dues = 'YES', dues_notes = '$30', stay_in_touch = 'Classroom'
+     set typical_session = 'Build nights and mock meets', service_hours = 'YES', approx_participants = 30
      where id = '00000000-0000-4000-d000-000000000001' $$,
-  'a sponsor can fill in the optional sections of their own activity');
+  'a sponsor can fill in the optional answers of their own activity');
 select lives_ok(
   $$ update public.activity_profiles
      set sponsors = '[{"name": "Ms. Test", "title": "Sponsor", "email": "ms.test@naperville203.org"}, {"name": "Mr. Test", "title": null, "email": null}]'
@@ -27,10 +26,19 @@ select throws_ok(
   $$ update public.activity_profiles set sponsors = '[{"name": "Ms. Test", "email": "not an email"}]'
      where id = '00000000-0000-4000-d000-000000000001' $$,
   '23514', null, 'a teacher''s email must look like an email');
-select throws_ok(
+select lives_ok(
   $$ update public.activity_profiles set student_leaders = '[{"name": "Sam", "email": "sam@stu.naperville203.org"}]'
      where id = '00000000-0000-4000-d000-000000000001' $$,
-  '23514', null, 'a student leader can never have an email');
+  'staff can add a student leader''s school email');
+select throws_ok(
+  $$ update public.activity_profiles set student_leaders = '[{"name": "Sam", "email": "not an email"}]'
+     where id = '00000000-0000-4000-d000-000000000001' $$,
+  '23514', null, 'a student leader''s email must look like an email');
+select tests.act_as('10000000-0000-4000-8000-000000000001');
+select is_empty(
+  $$ update public.activity_profiles set typical_session = 'Nope' where id = '00000000-0000-4000-d000-000000000001' returning id $$,
+  'being listed as a leader gives a student no editing access');
+select tests.act_as('10000000-0000-4000-8000-000000000003');
 select throws_ok(
   $$ update public.activity_profiles set imported_at = now() where id = '00000000-0000-4000-d000-000000000001' $$,
   '42501', null, 'staff cannot mark a page as imported');
@@ -185,7 +193,7 @@ grant execute on all functions in schema pg_temp to authenticated;
 
 update public.directory_import_items set
   answers = pg_temp.answers(name,
-    '{"summary": "We build and fly kites.", "team_format": "INDIVIDUAL", "natures": ["RECREATIONAL"], "travel": "NO",
+    '{"summary": "We build and fly kites.", "team_format": "INDIVIDUAL", "natures": ["RECREATIONAL"], "service_hours": "NO",
       "sponsors": [{"name": "Teacher", "title": "Sponsor", "email": "pgtap.teacher@naperville203.org"}]}',
     '[{"recurrence_type": "MONTHLY", "weekdays": [3], "month_weeks": [2], "start_time": "15:30", "location": "Room 9"}]'),
   teachers = '[{"name": "Teacher", "title": "Sponsor", "email": "pgtap.teacher@naperville203.org", "include": true},
@@ -207,7 +215,7 @@ insert into ids select 'unfinished', public.set_import_item_target((select v fro
 insert into ids select 'skipped', public.set_import_item_target((select v from ids where k = 'item4'));
 
 select results_eq(
-  $$ select p.status::text, p.summary, p.travel::text, (p.imported_at is not null), a.tags
+  $$ select p.status::text, p.summary, p.service_hours::text, (p.imported_at is not null), a.tags
      from public.activity_profiles p join public.activities a on a.id = p.activity_id where p.activity_id = (select v from ids where k = 'kite') $$,
   $$ values ('DRAFT', 'We build and fly kites.', 'NO', true, array['kites']) $$,
   'a club that was read becomes a hidden draft with its answers');
@@ -228,19 +236,20 @@ select tests.act_as('10000000-0000-4000-8000-000000000005');
 insert into ids select 'existing', public.create_activity_draft('00000000-0000-4000-a000-000000000001', 'Pgtap Existing Club',
   (select id from public.activity_types where school_id = '00000000-0000-4000-a000-000000000001' and code = 'CLUB'),
   (select id from public.categories where school_id = '00000000-0000-4000-a000-000000000001' and code = 'ARTS'));
-update public.activity_profiles set summary = 'What the teacher typed.', team_format = 'TEAM', travel = 'NO', schedule_notes = 'Ask in room 5.'
+update public.activity_profiles set summary = 'What the teacher typed.', team_format = 'TEAM', join_type = 'TRYOUT', schedule_notes = 'Ask in room 5.',
+  student_leaders = '[{"name": "Avery Stone", "title": "President", "email": "avery@stu.naperville203.org"}]'
 where activity_id = (select v from ids where k = 'existing');
 update public.activity_profiles set status = 'PUBLISHED' where activity_id = (select v from ids where k = 'existing');
 update public.directory_import_items set
   answers = pg_temp.answers(name,
-    '{"summary": "What the document says.", "team_format": "INDIVIDUAL", "travel": "YES", "travel_notes": "Ohio", "dues": "YES", "dues_notes": "$20"}',
+    '{"summary": "What the document says.", "team_format": "INDIVIDUAL", "join_type": "OTHER", "join_type_other": "Ask Ms. Test", "service_hours": "YES", "approx_participants": 20}',
     '[{"recurrence_type": "WEEKLY", "weekdays": [1], "start_time": "15:15"}]')
 where id = (select v from ids where k = 'item3');
 select throws_ok(
   $$ select public.set_import_item_target((select v from ids where k = 'item3'), '00000000-0000-4000-c000-000000000101') $$,
   '23514', null, 'an import cannot point at another school''s activity');
 select public.set_import_item_target((select v from ids where k = 'item3'), (select v from ids where k = 'existing'));
-select is((select dues::text from public.activity_profiles where activity_id = (select v from ids where k = 'existing')), null,
+select is((select service_hours::text from public.activity_profiles where activity_id = (select v from ids where k = 'existing')), null,
   'nothing on the site changes before the admin publishes');
 
 -- ================================================================ publishing
@@ -268,10 +277,10 @@ select is((select count(*)::int from public.activity_staff where activity_id = (
   'a club that could not be published gives nobody access');
 
 select results_eq(
-  $$ select summary, team_format::text, travel::text, travel_notes, dues::text, dues_notes, schedule_notes, status::text
+  $$ select summary, team_format::text, join_type::text, join_type_other, service_hours::text, approx_participants, schedule_notes, status::text
      from public.activity_profiles where activity_id = (select v from ids where k = 'existing') $$,
-  $$ values ('What the teacher typed.', 'TEAM', 'NO', null::text, 'YES', '$20', 'Ask in room 5.', 'PUBLISHED') $$,
-  'only blanks are filled in: what the teacher typed stays, and their "no travel" gets no travel notes');
+  $$ values ('What the teacher typed.', 'TEAM', 'TRYOUT', null::text, 'YES', 20, 'Ask in room 5.', 'PUBLISHED') $$,
+  'only blanks are filled in: what the teacher typed stays, and their "Tryout" gets no explanation of "Other"');
 select is((select count(*)::int from public.recurring_meetings where activity_id = (select v from ids where k = 'existing')), 0,
   'the teacher''s own schedule stays');
 
@@ -288,7 +297,8 @@ insert into ids select 'import2', id from made;
 insert into public.directory_import_items (import_id, school_id, position, name)
 values ((select v from ids where k = 'import2'), '00000000-0000-4000-a000-000000000001', 1, 'Pgtap Existing Club');
 update public.directory_import_items set answers = pg_temp.answers(name,
-  '{"summary": "What the document says.", "team_format": "INDIVIDUAL", "travel": "YES"}',
+  '{"summary": "What the document says.", "team_format": "INDIVIDUAL", "join_type": "OPEN",
+    "student_leaders": [{"name": "avery stone", "title": "Captain"}, {"name": "Riley Marsh", "title": null}]}',
   '[{"recurrence_type": "WEEKLY", "weekdays": [1], "start_time": "15:15"}]')
 where import_id = (select v from ids where k = 'import2');
 select public.set_import_item_target(id, (select v from ids where k = 'existing'), true)
@@ -298,11 +308,15 @@ select results_eq(
        array(select id from public.directory_import_items where import_id = (select v from ids where k = 'import2')), true) f $$,
   $$ values (true) $$, 'an admin can choose the document''s version');
 select results_eq(
-  $$ select p.summary, p.team_format::text, p.travel::text, p.dues::text, p.schedule_notes, m.weekdays
+  $$ select p.summary, p.team_format::text, p.join_type::text, p.service_hours::text, p.schedule_notes, m.weekdays
      from public.activity_profiles p join public.recurring_meetings m on m.profile_id = p.id
      where p.activity_id = (select v from ids where k = 'existing') $$,
-  $$ values ('What the document says.', 'TEAM', 'YES', 'YES', null::text, array[1]::smallint[]) $$,
+  $$ values ('What the document says.', 'TEAM', 'OPEN', 'YES', null::text, array[1]::smallint[]) $$,
   'the document''s answers replace the old ones; answers it does not have, and the format the AI guessed, do not');
+select is(
+  (select student_leaders from public.activity_profiles where activity_id = (select v from ids where k = 'existing')),
+  '[{"name": "avery stone", "title": "Captain", "email": "avery@stu.naperville203.org"}, {"name": "Riley Marsh", "title": null}]'::jsonb,
+  'a student leader''s email that staff typed stays, since a document never has one');
 select results_eq(
   $$ select status::text, source_text from public.directory_imports where id = (select v from ids where k = 'import2') $$,
   $$ values ('DONE', null::text) $$, 'when every club is dealt with, the document''s text is erased');

@@ -6,7 +6,7 @@ import { planClubs, textOfRanges, type PlannedClub } from "@/lib/import/outline"
 import { emptyReading, type ClubReading, type Outline, type OutlineEntry } from "@/lib/import/reading-schema";
 import { redact } from "@/lib/import/redact";
 import { isSchoolSport } from "@/lib/import/sports";
-import { NO_EDITOR_NOTICE, type ImportNotice, type SchoolFacts } from "@/lib/import/types";
+import { NO_EDITOR_NOTICE, NOT_ON_PAGE_NOTICE, type ImportNotice, type SchoolFacts } from "@/lib/import/types";
 import { practiceReader, practiceText } from "@/features/import/practice-reader";
 import { CATEGORY_CODES, FORMAT_CODES } from "@/lib/import/reading-schema";
 
@@ -71,7 +71,15 @@ describe("the practice directory, from document to pages", () => {
   it("fills in a page from a complete write-up, with nothing to look at", async () => {
     const { answers, teachers, notices } = await read("Kite Club");
     expect(said(notices, "check")).toEqual([]);
-    expect(said(notices, "info")).toEqual(["One date that has already passed was left out."]);
+    expect(said(notices, "info")).toEqual(["One date that has already passed was left out.", "In the document, but not on the page"]);
+    expect(notices.find((n) => n.id === NOT_ON_PAGE_NOTICE)?.list).toEqual([
+      "Service hours: Members can earn up to 10 hours by running the kite table.",
+      "Travel: One bus trip to the festival in January.",
+      "Dues: $15 per year for kite materials. Ask Mr. Lee if you need help paying.",
+      "Stay in touch: Google Classroom code kite4me",
+    ]);
+    // What the club does during the year is part of the summary.
+    expect(answers.profile.summary).toMatch(/^We design, build and fly our own kites\.[^]*\n\n- Build a diamond kite[^]*\n- Run a kite table at the elementary school fair$/);
     expect(answers).toMatchObject({
       name: "Kite Club",
       activity_type_id: "format-CLUB",
@@ -81,9 +89,7 @@ describe("the practice directory, from document to pages", () => {
         team_format: "INDIVIDUAL",
         sponsors: [{ name: "Mr. Lee", title: "Sponsor", email: "teacher@naperville203.org" }],
         student_leaders: [{ name: "Avery Stone", title: "President" }],
-        join_type: "OPEN", join_any_time: "YES", experience_level: "NONE",
-        service_hours: "YES", travel: "YES", dues: "YES", dues_notes: "$15 per year for kite materials. Ask Mr. Lee if you need help paying.",
-        stay_in_touch: "Google Classroom code kite4me",
+        join_type: "OPEN", join_any_time: "YES", service_hours: "YES",
       },
       meetings: [{ recurrence_type: "WEEKLY", weekdays: [2], start_time: "15:15", end_time: "16:15", location: "Room 214", attendance_requirement: "VARIES" }],
       events: [{ title: "Spring Kite Day", starts_at: "2027-04-17T15:00:00.000Z", ends_at: "2027-04-17T19:00:00.000Z", location: "Meadow Park" }],
@@ -132,7 +138,7 @@ describe("the practice directory, from document to pages", () => {
   it("leaves a blank blank when the document never says when a club meets", async () => {
     const { answers, notices } = await read("Recycling Crew");
     expect(answers.meetings).toEqual([]);
-    expect(answers.profile).toMatchObject({ schedule_notes: null, travel: null, travel_notes: null });
+    expect(answers.profile).toMatchObject({ schedule_notes: null, service_hours: "YES" });
     expect(notices).toContainEqual(expect.objectContaining({ level: "info", quote: "Travel: [Yes/No]" }));
   });
 
@@ -146,11 +152,33 @@ describe("the practice directory, from document to pages", () => {
 
   it("keeps a sign-up deadline that has passed, so students see sign-up is closed", async () => {
     const { answers, teachers, notices } = await read("Cooking Around the World");
-    expect(answers.profile).toMatchObject({ join_window_end: "2026-10-01", join_type: "APPLICATION", max_participants: 24, signup_url: "https://example.org/cooking-form" });
+    expect(answers.profile).toMatchObject({ join_window_end: "2026-10-01", join_type: "APPLICATION", signup_url: "https://example.org/cooking-form" });
     expect(answers.meetings).toMatchObject([{ recurrence_type: "MONTHLY", weekdays: [4], month_weeks: [], start_time: "15:15", end_time: "17:00" }]);
     expect(teachers).toEqual([{ name: "Mr. Bello", title: "Sponsor", email: "mr.bello@naperville203.org", include: true }]);
     expect(said(notices, "info").join(" ")).toMatch(/personal email address/);
-    expect(notices).toContainEqual(expect.objectContaining({ level: "info", quote: "Please tell us about any food allergies on the form." }));
+    const notOnPage = notices.find((n) => n.id === NOT_ON_PAGE_NOTICE);
+    expect(notOnPage?.level).toBe("info");
+    expect(notOnPage?.list).toContain("Member limit: We can only take 24 members because of the size of the kitchen.");
+    expect(notOnPage?.list).toContain("Food allergies: Please tell us about any food allergies on the form.");
+  });
+});
+
+describe("what a club does during the year", () => {
+  const about = "We build and fly kites together.";
+  const projects = Array.from({ length: 40 }, (_, i) => `- Project ${i + 1} is a new kite.`);
+
+  it("follows the summary as far as it fits in 200 words, and the admin sees the rest", () => {
+    const { answers, notices } = check([about, ...projects].join("\n"), { summary: about, what_we_do: projects.join("\n") });
+    const summary = String(answers.profile.summary);
+    // Only whole lines: 6 words, then as many projects of 7 words (with the dash) as fit.
+    expect(summary.startsWith(`${about}\n\n- Project 1 is a new kite.\n`)).toBe(true);
+    expect(summary.endsWith("- Project 27 is a new kite.")).toBe(true);
+    const note = notices.find((n) => n.text.startsWith("A summary can have 200 words"));
+    expect(note).toMatchObject({ level: "info", step: 2 });
+    expect(note?.quote).toMatch(/^- Project 28 /);
+  });
+  it("is the summary when the document has no other description", () => {
+    expect(check(projects[0]!, { what_we_do: projects[0]! }).answers.profile.summary).toBe(projects[0]);
   });
 });
 
@@ -179,8 +207,8 @@ describe("answers the document doesn't support", () => {
     expect(r.teachers.every((t) => !t.include)).toBe(true);
   });
   it("flags amounts, times and wording that aren't in the document", () => {
-    const r = check("Dues: $15 a year. Meets Tuesdays 3:15 to 4:15.", {
-      dues: "YES", dues_note: "$25 a year.", meetings: [meeting({ start_time: "15:45", words: "Meets Tuesdays 3:15 to 4:15." })],
+    const r = check("It costs $15 to join. Meets Tuesdays 3:15 to 4:15.", {
+      join_note: "It costs $25 to join.", meetings: [meeting({ start_time: "15:45", words: "Meets Tuesdays 3:15 to 4:15." })],
       summary: "Members explore ancient castles while learning pottery, archery and falconry together.",
     });
     const checks = said(r.notices, "check").join("\n");
@@ -202,8 +230,9 @@ describe("answers the document doesn't support", () => {
     expect(suggestStaffAddress(email, SCHOOL)).toBe(suggestion);
   });
   it("ignores counts the document doesn't have", () => {
-    const r = check("We have about 45 members.", { member_count: "45", member_limit: "60", hours_per_week: "3" });
-    expect(r.answers.profile).toMatchObject({ approx_participants: 45, max_participants: null, weekly_hours_typical: null });
+    const r = check("We have about 45 members.", { member_count: "45" });
+    expect(r.answers.profile.approx_participants).toBe(45);
+    expect(check("We have many members.", { member_count: "60" }).answers.profile.approx_participants).toBeNull();
   });
 });
 

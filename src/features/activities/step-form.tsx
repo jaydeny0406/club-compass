@@ -23,7 +23,7 @@ type SaveState =
 
 const AUTOSAVE_DELAY_MS = 1200;
 
-const blankPerson = (field: FieldDef): PersonInput => ({ name: "", title: "", ...(field.person?.email ? { email: "" } : {}) });
+const blankPerson = (): PersonInput => ({ name: "", title: "", email: "" });
 
 /** People lists start with one empty box so staff can type straight away. */
 function withBlankPeopleRows(step: StepDef, values: FormValues): FormValues {
@@ -31,7 +31,7 @@ function withBlankPeopleRows(step: StepDef, values: FormValues): FormValues {
   for (const field of step.fields) {
     if (field.kind !== "people") continue;
     const rows = out[field.name];
-    if (!Array.isArray(rows) || rows.length === 0) out[field.name] = [blankPerson(field)];
+    if (!Array.isArray(rows) || rows.length === 0) out[field.name] = [blankPerson()];
   }
   return out;
 }
@@ -336,9 +336,9 @@ function Field({
         </select>
       ) : (
         <input
-          type={field.kind === "number" ? "number" : field.kind === "email" ? "email" : field.kind === "url" ? "url" : field.kind === "date" ? "date" : "text"}
-          inputMode={field.kind === "number" ? "decimal" : undefined}
-          step={field.kind === "number" ? (field.decimals === 2 ? "0.01" : field.decimals === 1 ? "0.1" : "1") : undefined}
+          type={field.kind === "number" ? "number" : field.kind === "url" ? "url" : field.kind === "date" ? "date" : "text"}
+          inputMode={field.kind === "number" ? "numeric" : undefined}
+          step={field.kind === "number" ? "1" : undefined}
           min={field.min}
           max={field.max}
           maxLength={field.kind === "text" || field.kind === "tags" ? (field.kind === "tags" ? 600 : field.maxLength) : undefined}
@@ -357,7 +357,7 @@ function Field({
   );
 }
 
-/** One box per person (name, optional title, email for teachers), with buttons to add and remove boxes. */
+/** One box per person (name, optional title and email), with buttons to add and remove boxes. */
 function PeopleField({
   field,
   control,
@@ -395,7 +395,7 @@ function PeopleField({
           const n = index + 1;
           return (
             <li key={row.id} className="rounded-lg border border-line bg-canvas p-3">
-              <div className={clsx("grid gap-3 sm:items-end", field.person?.email ? "sm:grid-cols-2" : "sm:grid-cols-[1fr_1fr_auto]")}>
+              <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
                 <div className="space-y-1">
                   <label htmlFor={`${id}-${index}-name`} className="block text-sm font-medium">
                     Name<span className="sr-only">, {noun} {n}</span>
@@ -423,21 +423,19 @@ function PeopleField({
                     {...register(`${field.name}.${index}.title` as never)}
                   />
                 </div>
-                {field.person?.email ? (
-                  <div className="space-y-1">
-                    <label htmlFor={`${id}-${index}-email`} className="block text-sm font-medium">
-                      School email (optional)<span className="sr-only">, {noun} {n}</span>
-                    </label>
-                    <input
-                      id={`${id}-${index}-email`}
-                      type="email"
-                      maxLength={PERSON_EMAIL_MAX}
-                      autoComplete="off"
-                      className={inputClass}
-                      {...register(`${field.name}.${index}.email` as never)}
-                    />
-                  </div>
-                ) : null}
+                <div className="space-y-1">
+                  <label htmlFor={`${id}-${index}-email`} className="block text-sm font-medium">
+                    School email (optional)<span className="sr-only">, {noun} {n}</span>
+                  </label>
+                  <input
+                    id={`${id}-${index}-email`}
+                    type="email"
+                    maxLength={PERSON_EMAIL_MAX}
+                    autoComplete="off"
+                    className={inputClass}
+                    {...register(`${field.name}.${index}.email` as never)}
+                  />
+                </div>
                 <button
                   type="button"
                   className={buttonClass("ghost", "md", "justify-self-end text-danger hover:bg-danger-soft")}
@@ -455,7 +453,7 @@ function PeopleField({
         })}
       </ol>
       {rows.length < max ? (
-        <button type="button" className={buttonClass("secondary", "sm")} onClick={() => append(blankPerson(field) as never)}>
+        <button type="button" className={buttonClass("secondary", "sm")} onClick={() => append(blankPerson() as never)}>
           + Add {rows.length === 0 ? "a" : "another"} {noun}
         </button>
       ) : (

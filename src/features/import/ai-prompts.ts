@@ -20,7 +20,7 @@ You get the part of the document about one club. Fill in every field it has an a
 
 - Use only what the document says. Never add, guess or improve a fact. When it doesn't answer something, use "" for text, an empty list, or NOT_STATED. The exceptions are format, main_category and individual_or_team: choose the best fit for those.
 - Keep the document's own wording: copy its sentences instead of rewriting them. You may repair broken lines, spacing and obvious typing mistakes, and drop labels such as "Summary:".
-- Put each fact in one place, in the field it fits best. Everything useful to a student should end up somewhere; use not_placed for what fits nowhere.
+- Put each fact in one place, in the field it fits best. Everything useful to a student should end up somewhere; use not_on_page for what has no field.
 - Copy names, email addresses, links, amounts, codes, dates and times exactly.
 - A blank nobody filled in, such as "[Yes/No]" or "[Date]", means the document doesn't say.
 - "[student email removed]", "[personal email removed]" and "[phone number removed]" stand for private details that were taken out. Never copy these marks into an answer.

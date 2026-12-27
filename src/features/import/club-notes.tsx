@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/ui/styles";
 import type { ClubView } from "@/lib/import/club-view";
-import { NO_EDITOR_NOTICE, SIMILAR_NOTICE, type ImportNotice } from "@/lib/import/types";
+import { NO_EDITOR_NOTICE, NOT_ON_PAGE_NOTICE, SIMILAR_NOTICE, type ImportNotice } from "@/lib/import/types";
 import { AddTeacher } from "./club-teachers";
 import { changeTeacherAction, choosePageAction, settleNoticesAction, type CheckResult } from "./check-actions";
 
@@ -102,6 +102,24 @@ function Answer({ notice, schoolSlug, club, pending, run, editHref }: Props & { 
         <span className="text-ink-muted">If it’s wrong, correct it on the club’s page after publishing.</span>
       )}
     </div>
+  );
+}
+
+/** What the document says that pages have no place for, such as dues and travel. */
+export function NotOnPage({ notices, clubName }: { notices: ImportNotice[]; clubName: string }) {
+  const notice = notices.find((n) => n.id === NOT_ON_PAGE_NOTICE);
+  if (!notice?.list?.length) return null;
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer font-semibold text-brand">
+        {notice.text} ({notice.list.length})<span className="sr-only"> for {clubName}</span>
+      </summary>
+      <ul className="mt-2 list-disc space-y-1 pl-5">
+        {notice.list.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

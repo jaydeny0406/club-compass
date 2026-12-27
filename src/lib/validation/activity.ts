@@ -36,7 +36,6 @@ function allowedValues(field: FieldDef, dynamic: DynamicOptions): string[] | nul
 
 function peopleSchema(field: FieldDef): z.ZodType<ParsedValue> {
   const maxItems = field.maxItems ?? 10;
-  const withEmail = field.person?.email ?? false;
   return z
     .preprocess((v) => (Array.isArray(v) ? v : []), z.array(z.unknown()))
     .transform((items, ctx) => {
@@ -46,10 +45,10 @@ function peopleSchema(field: FieldDef): z.ZodType<ParsedValue> {
         const row = item as Record<string, unknown>;
         const name = asText(row.name);
         const title = asText(row.title);
-        const email = withEmail ? asText(row.email).toLowerCase() : "";
+        const email = asText(row.email).toLowerCase();
         if (!name && !title && !email) continue; // an empty box is ignored
         if (!name) {
-          ctx.addIssue({ code: "custom", message: `Add a name in every box that has a title${withEmail ? " or an email" : ""}.` });
+          ctx.addIssue({ code: "custom", message: "Add a name in every box that has a title or an email." });
           return z.NEVER;
         }
         if (name.length > PERSON_NAME_MAX || title.length > PERSON_TITLE_MAX) {
@@ -82,11 +81,6 @@ export function fieldSchema(field: FieldDef, dynamic: DynamicOptions): z.ZodType
         .refine((v) => !maxWords || countWords(v) <= maxWords, `Keep this to ${maxWords} words or fewer.`)
         .transform(emptyToNull);
     }
-    case "email":
-      return z
-        .preprocess(asText, z.string().max(254))
-        .transform((v) => emptyToNull(v.toLowerCase()))
-        .refine((v) => v === null || EMAIL_PATTERN.test(v), "Enter an email address like name@school.org.");
     case "url":
       return z
         .preprocess(asText, z.string().max(500, "That link is too long."))
@@ -97,8 +91,7 @@ export function fieldSchema(field: FieldDef, dynamic: DynamicOptions): z.ZodType
         .preprocess(asText, z.string())
         .transform(emptyToNull)
         .refine((v) => v === null || (DATE_PATTERN.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))), "Enter a valid date.");
-    case "number": {
-      const decimals = field.decimals ?? 0;
+    case "number":
       return z
         .preprocess((v) => asText(v), z.string())
         .transform((v, ctx) => {
@@ -108,7 +101,7 @@ export function fieldSchema(field: FieldDef, dynamic: DynamicOptions): z.ZodType
             ctx.addIssue({ code: "custom", message: "Enter a number." });
             return z.NEVER;
           }
-          if (decimals === 0 && !Number.isInteger(n)) {
+          if (!Number.isInteger(n)) {
             ctx.addIssue({ code: "custom", message: "Enter a whole number." });
             return z.NEVER;
           }
@@ -120,10 +113,8 @@ export function fieldSchema(field: FieldDef, dynamic: DynamicOptions): z.ZodType
             ctx.addIssue({ code: "custom", message: `Enter ${field.max} or less.` });
             return z.NEVER;
           }
-          const factor = 10 ** decimals;
-          return Math.round(n * factor) / factor;
+          return n;
         });
-    }
     case "radio":
     case "select": {
       const allowed = allowedValues(field, dynamic);
@@ -171,15 +162,6 @@ export function stepSchema(step: StepDef, dynamic: DynamicOptions) {
   for (const field of step.fields) shape[field.name] = fieldSchema(field, dynamic);
   let schema = z.object(shape);
 
-  if (step.slug === "time") {
-    schema = schema.superRefine((v, ctx) => {
-      const typical = v.weekly_hours_typical as number | null;
-      const max = v.weekly_hours_max as number | null;
-      if (typical !== null && max !== null && typical > max) {
-        ctx.addIssue({ code: "custom", path: ["weekly_hours_max"], message: "Busiest weeks can't be less than a typical week." });
-      }
-    }) as unknown as typeof schema;
-  }
   if (step.slug === "identity") {
     schema = schema.superRefine((v, ctx) => {
       const name = v.name as string | null;

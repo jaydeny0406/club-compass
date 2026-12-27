@@ -1,11 +1,11 @@
 // Teachers, coaches or sponsors, and student leaders: a list of people with an optional title.
 // Stored as JSON ([{ "name": "Ms. Patel", "title": "Sponsor" }]); the database checks the shape
-// with private.valid_people(). Teachers may also have an email. Student leaders never do.
+// with private.valid_people(). Everyone may also have an email.
 
 export type Person = { name: string; title: string | null; email?: string | null };
 
 /** What the questionnaire form holds for one person (blank strings while typing). */
-export type PersonInput = { name: string; title: string; email?: string };
+export type PersonInput = { name: string; title: string; email: string };
 
 export const PERSON_NAME_MAX = 100;
 export const PERSON_TITLE_MAX = 100;
@@ -29,8 +29,8 @@ export function parsePeople(value: unknown): Person[] {
 }
 
 /** Form rows for a stored list (blanks instead of null). */
-export function toPersonInputs(value: unknown, withEmail = false): PersonInput[] {
-  return parsePeople(value).map((p) => ({ name: p.name, title: p.title ?? "", ...(withEmail ? { email: p.email ?? "" } : {}) }));
+export function toPersonInputs(value: unknown): PersonInput[] {
+  return parsePeople(value).map((p) => ({ name: p.name, title: p.title ?? "", email: p.email ?? "" }));
 }
 
 /** "Ms. Patel (Head sponsor)" */

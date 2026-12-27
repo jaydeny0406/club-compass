@@ -3,7 +3,7 @@ import { ALL_FIELDS, STEPS, getStep } from "@/lib/activities/questionnaire";
 import { toFormValues, type ActivityRecord } from "@/lib/activities/records";
 import { countWords, parseStep, splitForDatabase } from "@/lib/validation/activity";
 import { describeDatabaseError } from "@/lib/activities/errors";
-import { formatSeasons, formatWeeklyHours } from "@/lib/activities/format";
+import { formatSeasons } from "@/lib/activities/format";
 import { formatPerson, parsePeople } from "@/lib/activities/people";
 
 const TYPE_ID = "11111111-1111-4111-8111-111111111111";
@@ -14,9 +14,9 @@ const step = (n: number) => getStep(n)!;
 const slug = (name: string) => STEPS.find((st) => st.slug === name)!;
 
 describe("questionnaire definition", () => {
-  it("has seven sections plus review, in the agreed order", () => {
+  it("has six sections plus review, in the agreed order", () => {
     expect(STEPS.map((s) => `${s.number}:${s.slug}`)).toEqual([
-      "1:identity", "2:about", "3:time", "4:events", "5:contact", "6:joining", "7:extras", "8:review",
+      "1:identity", "2:about", "3:time", "4:events", "5:contact", "6:joining", "7:review",
     ]);
   });
   it("no longer asks the removed questions", () => {
@@ -26,7 +26,11 @@ describe("questionnaire definition", () => {
       "short_name", "description", "what_students_do", "weekly_hours_min", "outside_work", "evening_commitment",
       "join_after_start", "grade_levels", "prerequisites", "course_prerequisites", "join_steps", "question_instructions", "join_window_start",
     ];
-    for (const removed of [...removed2026_11_29, ...removed2026_11_30]) {
+    const removed2026_12_26 = [
+      "what_we_do", "weekly_hours_typical", "weekly_hours_max", "weekend_commitment", "contact_email", "next_meeting_info", "stay_in_touch",
+      "experience_level", "experience_notes", "max_participants", "service_hours_notes", "travel", "travel_notes", "dues", "dues_notes",
+    ];
+    for (const removed of [...removed2026_11_29, ...removed2026_11_30, ...removed2026_12_26]) {
       expect(names).not.toContain(removed);
     }
     expect(ALL_FIELDS.find((f) => f.name === "natures")?.kind).toBe("checkboxes");
@@ -45,9 +49,19 @@ describe("questionnaire definition", () => {
     // The schedule step's requirement is a meeting time or these notes.
     expect(slug("time").fields[0]?.name).toBe("schedule_notes");
   });
-  it("asks about service hours, travel and dues without requiring any of it", () => {
-    expect(slug("extras").fields.map((f) => f.name)).toEqual(["service_hours", "service_hours_notes", "travel", "travel_notes", "dues", "dues_notes"]);
-    expect(slug("extras").fields.some((f) => f.required)).toBe(false);
+  it("asks about service hours in “What it is”, without requiring it", () => {
+    const field = slug("about").fields.find((f) => f.name === "service_hours");
+    expect(field).toMatchObject({ label: "Can students earn service hours?" });
+    expect(field?.required).toBeFalsy();
+  });
+  it("lists the ways to join without explaining them", () => {
+    const options = slug("joining").fields.find((f) => f.name === "join_type")!.options!;
+    expect(options.length).toBeGreaterThan(5);
+    expect(options.every((o) => !o.description)).toBe(true);
+  });
+  it("never offers “A mix”, since several styles can be chosen", () => {
+    const words = ALL_FIELDS.flatMap((f) => f.options ?? []).flatMap((o) => [o.label, o.description ?? ""]);
+    expect(words.join("\n")).not.toMatch(/\ba mix\b/i);
   });
   it("uses unique field names", () => {
     const names = ALL_FIELDS.map((f) => f.name);
@@ -90,26 +104,19 @@ describe("draft validation", () => {
   });
 
   it("validates emails and links on the contact step", () => {
-    const bad = parseStep(slug("contact"), { contact_email: "not-an-email", website_url: "example.com", social_links: "https://ok.example\nnope" }, dynamic);
+    const bad = parseStep(slug("contact"), { student_leaders: [{ name: "Sam", title: "", email: "not-an-email" }], website_url: "example.com", social_links: "https://ok.example\nnope" }, dynamic);
     expect(bad.ok).toBe(false);
-    if (!bad.ok) expect(Object.keys(bad.errors).sort()).toEqual(["contact_email", "social_links", "website_url"]);
+    if (!bad.ok) expect(Object.keys(bad.errors).sort()).toEqual(["social_links", "student_leaders", "website_url"]);
 
-    const good = parseStep(slug("contact"), { contact_email: "Coach@School.org", social_links: "https://a.example\n\nhttps://b.example" }, dynamic);
-    expect(good.ok && good.data.contact_email).toBe("coach@school.org");
+    const good = parseStep(slug("contact"), { student_leaders: [{ name: "Sam", title: "", email: "Sam@Stu.School.org" }], social_links: "https://a.example\n\nhttps://b.example" }, dynamic);
+    expect(good.ok && good.data.student_leaders).toEqual([{ name: "Sam", title: null, email: "sam@stu.school.org" }]);
     expect(good.ok && good.data.social_links).toEqual(["https://a.example", "https://b.example"]);
   });
 
-  it("checks weekly hours are in order", () => {
-    const result = parseStep(slug("time"), { weekly_hours_typical: "5", weekly_hours_max: "3" }, dynamic);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.errors.weekly_hours_max).toMatch(/typical/);
-    const ok = parseStep(slug("time"), { weekly_hours_typical: "2.5", weekly_hours_max: "6" }, dynamic);
-    expect(ok.ok && ok.data.weekly_hours_typical).toBe(2.5);
-  });
-
   it("rejects fractional whole-number answers and out-of-range values", () => {
-    expect(parseStep(slug("joining"), { max_participants: "2.5" }, dynamic).ok).toBe(false);
-    expect(parseStep(slug("time"), { weekly_hours_typical: "99" }, dynamic).ok).toBe(false);
+    expect(parseStep(slug("joining"), { approx_participants: "2.5" }, dynamic).ok).toBe(false);
+    expect(parseStep(slug("time"), { major_events_per_year: "501" }, dynamic).ok).toBe(false);
+    expect(parseStep(slug("time"), { major_events_per_year: "12" }, dynamic)).toMatchObject({ ok: true, data: { major_events_per_year: 12 } });
   });
 
   it("stores sponsors and student leaders as one entry per person, skipping empty boxes", () => {
@@ -199,7 +206,7 @@ describe("completeness", () => {
   it("counts optional answers toward the percentage", () => {
     const few = computeCompleteness(toFormValues(record({ summary: "Fun", team_format: "TEAM" })), [schedule(true)]);
     const more = computeCompleteness(
-      toFormValues(record({ summary: "Fun", team_format: "TEAM", typical_session: "d", natures: ["MIXED", "SERVICE"], sponsors: [{ name: "Ms. P", title: null }] })),
+      toFormValues(record({ summary: "Fun", team_format: "TEAM", typical_session: "d", natures: ["CREATIVE", "SERVICE"], sponsors: [{ name: "Ms. P", title: null }] })),
       [schedule(true)],
     );
     expect(more.answered).toBe(few.answered + 3);
@@ -221,13 +228,6 @@ describe("friendly database errors", () => {
 });
 
 describe("formatting for students", () => {
-  it("formats weekly hours", () => {
-    expect(formatWeeklyHours(null, null)).toBe("Not provided");
-    expect(formatWeeklyHours(4, 10)).toBe("About 4 hrs/week (up to 10 in busy weeks)");
-    expect(formatWeeklyHours(1, null)).toBe("About 1 hr/week");
-    expect(formatWeeklyHours(3, 3)).toBe("About 3 hrs/week");
-    expect(formatWeeklyHours(null, 6)).toBe("Up to 6 hrs/week");
-  });
   it("formats people and ignores malformed stored entries", () => {
     const people = parsePeople([{ name: "Ms. Patel", title: "Sponsor" }, { name: "  " }, "junk", { name: "Mr. Lee", title: null }]);
     expect(people.map(formatPerson)).toEqual(["Ms. Patel (Sponsor)", "Mr. Lee"]);

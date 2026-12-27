@@ -36,7 +36,7 @@ beforeEach(() => {
 describe("StepForm", () => {
   it("labels every field and marks only the essentials as required", () => {
     renderStep(5);
-    expect(screen.getByLabelText(/Official school email for questions/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Website/)).toBeInTheDocument();
     expect(screen.queryAllByText("Required to publish")).toHaveLength(0);
   });
 
@@ -47,14 +47,14 @@ describe("StepForm", () => {
     expect(screen.getByText("Changes save automatically.")).toBeInTheDocument();
   });
 
-  it("shows an accessible error and does not save an invalid email", async () => {
+  it("shows an accessible error and does not save an invalid link", async () => {
     const user = userEvent.setup();
     renderStep(5);
-    await user.type(screen.getByLabelText(/Official school email/), "nope");
+    await user.type(screen.getByLabelText(/^Website/), "nope");
     await user.click(screen.getByRole("button", { name: "Continue" }));
-    const error = await screen.findByText("Enter an email address like name@school.org.");
-    expect(screen.getByLabelText(/Official school email/)).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByLabelText(/Official school email/).getAttribute("aria-describedby")).toContain(error.id);
+    const error = await screen.findByText("Enter a full link starting with https://");
+    expect(screen.getByLabelText(/^Website/)).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText(/^Website/).getAttribute("aria-describedby")).toContain(error.id);
     expect(saveMock).not.toHaveBeenCalled();
   });
 
@@ -69,11 +69,13 @@ describe("StepForm", () => {
     expect(await screen.findByText(/^Saved/)).toBeInTheDocument();
   });
 
-  it("asks for a teacher's school email, but never a student leader's", async () => {
+  it.each([
+    ["sponsors", "teacher, coach or sponsor"],
+    ["student_leaders", "student leader"],
+  ])("has an optional school email for everyone in %s", async (field, noun) => {
     const user = userEvent.setup();
-    renderStep(5, { sponsors: [{ name: "Ms. Patel", title: "", email: "" }] });
-    const email = screen.getByLabelText("School email (optional), teacher, coach or sponsor 1");
-    expect(screen.queryByLabelText(/School email.*student leader/)).not.toBeInTheDocument();
+    renderStep(5, { [field]: [{ name: "Ms. Patel", title: "", email: "" }] });
+    const email = screen.getByLabelText(`School email (optional), ${noun} 1`);
 
     await user.type(email, "nope");
     await user.click(screen.getByRole("button", { name: "Continue" }));
@@ -84,7 +86,7 @@ describe("StepForm", () => {
     await user.type(email, "ms.patel@school.org");
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(saveMock).toHaveBeenCalled());
-    expect(saveMock.mock.calls.at(-1)?.[3]).toMatchObject({ sponsors: [{ name: "Ms. Patel", email: "ms.patel@school.org" }] });
+    expect(saveMock.mock.calls.at(-1)?.[3]).toMatchObject({ [field]: [{ name: "Ms. Patel", email: "ms.patel@school.org" }] });
   });
 
   it("autosaves after a pause in typing", async () => {
@@ -96,7 +98,7 @@ describe("StepForm", () => {
 
   it("gives each sponsor and student leader their own box, with add and remove buttons", async () => {
     const user = userEvent.setup();
-    renderStep(5, { sponsors: [{ name: "Ms. Patel", title: "Head sponsor" }] });
+    renderStep(5, { sponsors: [{ name: "Ms. Patel", title: "Head sponsor", email: "" }] });
     expect(screen.getByLabelText("Name, teacher, coach or sponsor 1")).toHaveValue("Ms. Patel");
     // Lists that are still empty start with one blank box.
     expect(screen.getByLabelText("Name, student leader 1")).toHaveValue("");
@@ -114,15 +116,16 @@ describe("StepForm", () => {
 
   it("autosaves when a person's box is removed", async () => {
     const user = userEvent.setup();
-    renderStep(5, { sponsors: [{ name: "Ms. Patel", title: "" }, { name: "Mr. Lee", title: "" }] });
+    renderStep(5, { sponsors: [{ name: "Ms. Patel", title: "", email: "" }, { name: "Mr. Lee", title: "", email: "" }] });
     await user.click(screen.getByRole("button", { name: "Remove teacher, coach or sponsor 2" }));
     await waitFor(() => expect(saveMock).toHaveBeenCalled(), { timeout: 3000 });
     expect(saveMock.mock.calls.at(-1)?.[3]).toMatchObject({ sponsors: [{ name: "Ms. Patel", title: "" }] });
   });
 
-  it("only asks to describe the join method when it is “Other”", async () => {
+  it("lists the ways to join, and only asks to describe one when it is “Other”", async () => {
     const user = userEvent.setup();
     renderStep(6);
+    expect(screen.getByRole("radio", { name: "Open to anyone" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Describe how students join")).not.toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: /^Other/ }));
     expect(screen.getByLabelText("Describe how students join")).toBeInTheDocument();

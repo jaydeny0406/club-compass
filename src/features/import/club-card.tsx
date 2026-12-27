@@ -8,8 +8,9 @@ import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass, inputClass } from "@/components/ui/styles";
 import { labelFor, TEAM_FORMAT_OPTIONS, type TeamFormat } from "@/lib/activities/catalog";
 import { hasAccess, hasEditor, openChecks, type ClubGroup, type ClubView } from "@/lib/import/club-view";
+import { NOT_ON_PAGE_NOTICE } from "@/lib/import/types";
 import { changeClubAction, choosePageAction, handOverClubsAction, publishClubsAction, skipClubsAction, type CheckResult, type ClubChange } from "./check-actions";
-import { CheckNotes, InfoNotes } from "./club-notes";
+import { CheckNotes, InfoNotes, NotOnPage } from "./club-notes";
 import { describeEditors, TeacherList } from "./club-teachers";
 import { retryClubsAction } from "./reading-actions";
 import { useCheckAction } from "./use-check-action";
@@ -83,6 +84,7 @@ export function ClubCard({ schoolSlug, importId, club, group, choices }: Props) 
               </>
             ) : null}
           </dl>
+          <NotOnPage notices={club.notices} clubName={club.name} />
           {club.missing.length > 0 && group !== "same" ? <Missing club={club} editHref={editHref} /> : null}
           <CheckNotes checks={checks} schoolSlug={schoolSlug} club={club} pending={pending} run={run} editHref={editHref} />
           {isNew ? null : <ExistingPage schoolSlug={schoolSlug} club={club} pending={pending} run={run} />}
@@ -185,7 +187,7 @@ function ExistingPage({ schoolSlug, club, pending, run }: { schoolSlug: string; 
 function Details({ schoolSlug, club, choices, pending, run }: { schoolSlug: string; club: ClubView; choices: Choices; pending: boolean; run: Run }) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  const info = club.notices.filter((n) => n.level === "info");
+  const info = club.notices.filter((n) => n.level === "info" && n.id !== NOT_ON_PAGE_NOTICE);
   const isNew = club.mode === "NEW";
   const notes = info.length > 0 ? ` (${info.length} ${info.length === 1 ? "note" : "notes"})` : "";
   return (

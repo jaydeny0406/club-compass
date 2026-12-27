@@ -2,10 +2,11 @@ import Link from "next/link";
 import clsx from "clsx";
 import { Pill } from "./badges";
 import { JoinPill } from "./schedule-view";
-import { categoryHeaderClass, isBeginnerFriendly } from "@/lib/activities/catalog";
-import { formatWeeklyHours, NOT_PROVIDED } from "@/lib/activities/format";
+import { categoryHeaderClass } from "@/lib/activities/catalog";
+import { NOT_PROVIDED } from "@/lib/activities/format";
 import { primaryCategory, type ActivityRecord } from "@/lib/activities/records";
 import { summarizeMeetings } from "@/lib/activities/schedule";
+import { formatWeeklyHours } from "@/lib/activities/weekly-hours";
 import { cardClass } from "@/components/ui/styles";
 
 /**
@@ -49,13 +50,12 @@ export function ActivityCard({
             <span className="sr-only">Format: </span>
             {activity.typeName}
           </Pill>
-          {isBeginnerFriendly(profile.experience_level) ? <Pill tone="success">✓ Beginner friendly</Pill> : null}
         </div>
         <p className="line-clamp-3 text-sm">{profile.summary}</p>
         <dl className="mt-auto space-y-1 text-sm">
           <div className="flex gap-1">
             <dt className="text-ink-muted">Time:</dt>
-            <dd>{formatWeeklyHours(profile.weekly_hours_typical, profile.weekly_hours_max)}</dd>
+            <dd>{formatWeeklyHours(record.meetings, record.year)}</dd>
           </div>
           <div className="flex gap-1">
             <dt className="text-ink-muted">Meets:</dt>

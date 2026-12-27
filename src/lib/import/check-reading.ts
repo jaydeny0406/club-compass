@@ -10,7 +10,7 @@ import { leftoverBlanks, makeSource, plain, type Source } from "./grounding";
 import { cleanClubName } from "./match";
 import { NoticeList } from "./notices";
 import type { ClubReading, PARTS } from "./reading-schema";
-import type { ImportAnswers, ImportNotice, ImportTeacher, SchoolFacts } from "./types";
+import { NOT_ON_PAGE_NOTICE, type ImportAnswers, type ImportNotice, type ImportTeacher, type SchoolFacts } from "./types";
 
 export type CheckedReading = { answers: ImportAnswers; teachers: ImportTeacher[]; notices: ImportNotice[] };
 
@@ -18,7 +18,6 @@ const NAME_STEP = 1;
 const ABOUT_STEP = 2;
 const PEOPLE_STEP = 5;
 const JOINING_STEP = 6;
-const EXTRAS_STEP = 7;
 
 const PART_STEP: Record<(typeof PARTS)[number], number> = {
   NAME: NAME_STEP,
@@ -27,7 +26,6 @@ const PART_STEP: Record<(typeof PARTS)[number], number> = {
   DATES: 4,
   PEOPLE: PEOPLE_STEP,
   JOINING: JOINING_STEP,
-  EXTRAS: EXTRAS_STEP,
 };
 
 const stated = <T extends string>(value: T | "NOT_STATED"): T | "" => (value === "NOT_STATED" ? "" : value);
@@ -42,49 +40,35 @@ export function checkReading(reading: ClubReading, documentText: string, heading
   const people = checkPeople(reading, documentText, source, school, notices);
   const schedule = checkMeetings(reading, documentText, source, notices);
   const dates = checkDates(reading, documentText, school, source, notices);
-  const { summary, whatWeDo } = checkDescriptions(reading, source, notices);
+  const summary = checkSummary(reading, source, notices);
   const joining = checkJoining(reading);
-  const hours = readHours(reading.hours_per_week, source);
 
   const values: Record<string, FormValue> = {
     summary,
-    what_we_do: whatWeDo,
     typical_session: cleanText(reading.typical_session),
     team_format: reading.individual_or_team,
     natures: [...new Set(reading.style)],
+    service_hours: stated(reading.service_hours),
     schedule_notes: schedule.notes,
-    weekly_hours_typical: hours.typical,
-    weekly_hours_max: hours.busiest,
     seasons: reading.seasons.includes("YEAR_ROUND") ? ["YEAR_ROUND"] : [...new Set(reading.seasons)],
-    weekend_commitment: stated(reading.weekends),
     sponsors: people.sponsors.map((p) => ({ name: p.name, title: p.title ?? "", email: p.email ?? "" })),
-    student_leaders: people.leaders.map((p) => ({ name: p.name, title: p.title ?? "" })),
-    contact_email: people.contactEmail ?? "",
+    // Students' emails are taken out of the document, and none is ever added here.
+    student_leaders: people.leaders.map((p) => ({ name: p.name, title: p.title ?? "", email: "" })),
     website_url: checkLink(reading.website, "website", PEOPLE_STEP, source, notices),
     social_links: reading.social_links
       .slice(0, 10)
       .map((link) => checkLink(link, "social media link", PEOPLE_STEP, source, notices))
       .filter(Boolean)
       .join("\n"),
-    stay_in_touch: cleanText(reading.stay_in_touch),
     ...joining,
     join_window_end: dates.signUpDeadline ?? "",
-    experience_level: stated(reading.experience),
-    experience_notes: cleanText(reading.experience_note),
     approx_participants: readCount(reading.member_count, source),
-    max_participants: readCount(reading.member_limit, source),
     signup_url: checkLink(reading.sign_up_link, "sign-up link", JOINING_STEP, source, notices),
-    service_hours: stated(reading.service_hours),
-    service_hours_notes: cleanText(reading.service_hours_note),
-    travel: stated(reading.travel),
-    travel_notes: cleanText(reading.travel_note),
-    dues: stated(reading.dues),
-    dues_notes: cleanText(reading.dues_note),
   };
 
   // Long texts are the AI's copy of the document's words: anything in them that the document
   // doesn't have is worth a look.
-  for (const field of ["typical_session", "schedule_notes", "stay_in_touch", "join_window_note", "experience_notes", "service_hours_notes", "travel_notes", "dues_notes"]) {
+  for (const field of ["typical_session", "schedule_notes", "join_window_note"]) {
     checkWording(String(values[field] ?? ""), fieldOf(field).label, stepOf(field), source, notices);
   }
 
@@ -92,10 +76,12 @@ export function checkReading(reading: ClubReading, documentText: string, heading
 
   for (const { note, part } of reading.unclear) notices.check(PART_STEP[part], note);
   for (const { line } of leftoverBlanks(documentText)) {
-    notices.info(EXTRAS_STEP, "The document still has a blank here that nobody filled in, so it was left out.", { quote: line });
+    notices.info(ABOUT_STEP, "The document still has a blank here that nobody filled in, so it was left out.", { quote: line });
   }
-  const notPlaced = cleanText(reading.not_placed);
-  if (notPlaced) notices.info(ABOUT_STEP, "The document also says this, but there was no place for it on the page.", { quote: notPlaced });
+  const notOnPage = reading.not_on_page.map(cleanText).filter(Boolean);
+  if (notOnPage.length > 0) {
+    notices.info(ABOUT_STEP, "In the document, but not on the page", { id: NOT_ON_PAGE_NOTICE, list: notOnPage });
+  }
 
   return {
     answers: {
@@ -134,15 +120,14 @@ function checkTags(reading: ClubReading, name: string, source: Source): string[]
   return [...new Set(tags)].slice(0, 20);
 }
 
-/** The summary shown on cards, and "What we do", which also takes whatever doesn't fit there. */
-function checkDescriptions(reading: ClubReading, source: Source, notices: NoticeList) {
+/** What the club is, followed by what it does during the year, as far as that fits in a summary. */
+function checkSummary(reading: ClubReading, source: Source, notices: NoticeList): string {
   const maxLength = fieldOf("summary").maxLength ?? 2500;
-  const [summary, rest] = cutText(cleanText(reading.summary), (t) => countWords(t) <= SUMMARY_MAX_WORDS && t.length <= maxLength);
-  if (rest) notices.info(ABOUT_STEP, `The description was longer than ${SUMMARY_MAX_WORDS} words, so the end of it is under “What we do”.`);
-  const whatWeDo = [rest, cleanText(reading.what_we_do)].filter(Boolean).join("\n");
+  const all = [reading.summary, reading.what_we_do].map(cleanText).filter(Boolean).join("\n\n");
+  const [summary, rest] = cutText(all, (t) => countWords(t) <= SUMMARY_MAX_WORDS && t.length <= maxLength);
+  if (rest) notices.info(ABOUT_STEP, `A summary can have ${SUMMARY_MAX_WORDS} words, so the end of the document's description was left out.`, { quote: rest });
   checkWording(summary, "Summary", ABOUT_STEP, source, notices);
-  checkWording(whatWeDo, "What we do", ABOUT_STEP, source, notices);
-  return { summary, whatWeDo };
+  return summary;
 }
 
 /** Flags a text that says things the document doesn't. */
@@ -181,13 +166,6 @@ function checkJoining(reading: ClubReading): Record<string, FormValue> {
 function readCount(raw: string, source: Source): string {
   const number = /\d+/.exec(raw.replace(/,/g, ""))?.[0];
   return number && Number(number) > 0 && source.unsupported(number).length === 0 ? String(Number(number)) : "";
-}
-
-/** "3" or "3-5" hours a week. */
-function readHours(raw: string, source: Source): { typical: string; busiest: string } {
-  const numbers = (raw.match(/\d+(?:\.\d)?/g) ?? []).filter((n) => Number(n) <= 80 && source.unsupported(n).length === 0);
-  const [typical = "", busiest = ""] = numbers;
-  return { typical, busiest: Number(busiest) > Number(typical) ? busiest : "" };
 }
 
 /** Applies the teacher form's own rules. Texts that are too long are cut after a whole sentence. */

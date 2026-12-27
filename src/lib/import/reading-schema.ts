@@ -46,7 +46,7 @@ export const DATE_KINDS = [
   "GAME", "MEET", "COMPETITION", "TOURNAMENT", "PERFORMANCE", "CONCERT", "VOLUNTEER_EVENT", "TRYOUT", "AUDITION",
   "APPLICATION_DEADLINE", "SIGN_UP_DEADLINE", "SPECIAL_MEETING", "CONFERENCE", "OTHER",
 ] as const;
-export const PARTS = ["NAME", "ABOUT", "SCHEDULE", "DATES", "PEOPLE", "JOINING", "EXTRAS"] as const;
+export const PARTS = ["NAME", "ABOUT", "SCHEDULE", "DATES", "PEOPLE", "JOINING"] as const;
 
 const text = (description: string) => z.string().describe(description);
 const words = "The exact words in the document this comes from, copied as written.";
@@ -60,7 +60,7 @@ export const clubReadingSchema = z.object({
   summary: text(
     "What the club is and what students do, for a student who has never heard of it. At most 200 words. Use the document's own sentences; leave out meeting times, contact details and anything that has its own field below.",
   ),
-  what_we_do: text("Its activities, projects, traditions, trips and fundraisers, in the document's words. One per line starting with \"- \" when there are several."),
+  what_we_do: text("Its activities, projects, traditions and fundraisers during the year, in the document's words. One per line starting with \"- \" when there are several. It is added to the end of the summary, so don't repeat anything."),
   typical_session: text("What a normal meeting or practice looks like, if the document describes one."),
 
   format: z.enum(FORMAT_CODES).describe("The best fit. The document rarely says, so choose."),
@@ -77,10 +77,8 @@ export const clubReadingSchema = z.object({
   student_leaders: z
     .array(z.object({ name: z.string(), title: text("Such as \"President\", or \"\".") }))
     .describe("Students who lead the club. Someone next to \"[student email removed]\" is a student."),
-  club_email: text("An email address for the club itself, not one person's. Copied exactly."),
   website: text("The club's own website. Copied exactly."),
-  social_links: z.array(z.string()).describe("Links to its social media pages, copied exactly. An account name without a link goes in stay_in_touch."),
-  stay_in_touch: text("How members get news: a Google Classroom or Remind code, a group chat, social media account names, morning announcements. In the document's words."),
+  social_links: z.array(z.string()).describe("Links to its social media pages, copied exactly. An account name without a link goes in not_on_page."),
 
   meetings: z
     .array(
@@ -127,23 +125,17 @@ export const clubReadingSchema = z.object({
   can_join_any_time: z.enum(YES_NO).describe("Whether new students can join during the year."),
   join_note: text("Anything else about joining, in the document's words."),
   sign_up_link: text("A form or link for signing up. Copied exactly."),
-  experience: z.enum(["NONE", "BEGINNER_FRIENDLY", "SOME_HELPFUL", "ADVANCED", "NOT_STATED"]).describe("Experience needed to join."),
-  experience_note: text("Requirements such as grades, a physical or a licence, in the document's words."),
   member_count: text("Digits only, if the document says how many members there are."),
-  member_limit: text("Digits only, if the document gives a maximum."),
-  hours_per_week: text("Digits only, only if the document gives weekly hours."),
   seasons: z.array(z.enum(SEASONS)).describe("When it is active, only if the document says."),
-  weekends: z.enum(YES_NO).describe("Whether members are needed on weekends, only if the document says."),
 
   service_hours: z.enum(YES_NO).describe("Whether students can earn service hours."),
-  service_hours_note: text("The rest of what the document says about service hours, in its words. \"\" if it is only yes or no."),
-  travel: z.enum(YES_NO).describe("Whether the club travels."),
-  travel_note: text("The rest of what the document says about travel, in its words. \"\" if it is only yes or no."),
-  dues: z.enum(YES_NO).describe("Whether there are dues or fees."),
-  dues_note: text("Amounts, what they pay for and when they are due, in the document's words."),
 
   search_words: z.array(z.string()).describe("Up to 8 single words or short names from the document a student might search for: group names, abbreviations, topics."),
-  not_placed: text("Useful information for students that fits none of the fields above, in the document's words. Usually \"\"."),
+  not_on_page: z
+    .array(z.string())
+    .describe(
+      "Everything else a student might ask about that has no field above, for the administrator: travel, dues or fees, experience or grades needed, a member limit, hours per week, details about service hours, an email address for the club, how members get news (a Google Classroom code, a group chat). One entry per topic, in the document's words, starting with the topic: \"Dues: $15 per year for kite materials.\" Leave out a plain \"Travel: No\".",
+    ),
   unclear: z
     .array(
       z.object({
@@ -161,11 +153,9 @@ export type ReadDate = ClubReading["dates"][number];
 export function emptyReading(name: string): ClubReading {
   return {
     name, group_names: [], summary: "", what_we_do: "", typical_session: "", format: "CLUB", main_category: "MISCELLANEOUS",
-    other_categories: [], individual_or_team: "BOTH", style: [], teachers: [], student_leaders: [], club_email: "", website: "",
-    social_links: [], stay_in_touch: "", meetings: [], schedule_note: "", dates: [], how_to_join: "NOT_STATED",
-    can_join_any_time: "NOT_STATED", join_note: "", sign_up_link: "", experience: "NOT_STATED", experience_note: "",
-    member_count: "", member_limit: "", hours_per_week: "", seasons: [], weekends: "NOT_STATED", service_hours: "NOT_STATED",
-    service_hours_note: "", travel: "NOT_STATED", travel_note: "", dues: "NOT_STATED", dues_note: "", search_words: [],
-    not_placed: "", unclear: [],
+    other_categories: [], individual_or_team: "BOTH", style: [], teachers: [], student_leaders: [], website: "",
+    social_links: [], meetings: [], schedule_note: "", dates: [], how_to_join: "NOT_STATED",
+    can_join_any_time: "NOT_STATED", join_note: "", sign_up_link: "",
+    member_count: "", seasons: [], service_hours: "NOT_STATED", search_words: [], not_on_page: [], unclear: [],
   };
 }

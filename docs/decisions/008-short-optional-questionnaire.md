@@ -1,5 +1,8 @@
 # 008 A short questionnaire where most questions are optional
 
+> **Updated 2026-12-26 (decision 013):** more questions were removed, and hours per week are worked
+> out from the meeting times.
+
 **Decision (product owner, 2026-11-29).** Staff are busy and won't fill in long forms, so:
 
 * The questionnaire has six sections plus "Review and publish":

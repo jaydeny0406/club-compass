@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import clsx from "clsx";
-import { EXPERIENCE_OPTIONS, JOIN_TYPE_OPTIONS, SEASON_OPTIONS, categoryClasses } from "@/lib/activities/catalog";
+import { JOIN_TYPE_OPTIONS, SEASON_OPTIONS, categoryClasses } from "@/lib/activities/catalog";
 import { WEEKDAYS } from "@/lib/activities/schedule";
 import {
   AVAILABILITY_OPTIONS,
@@ -192,9 +192,6 @@ function ControlsForm({ query, categoryOptions, typeOptions, children, onApplied
         <FilterSection title="Individual or team" count={query.formats.length}>
           {checks("format", TEAM_FILTER_OPTIONS, query.formats)}
         </FilterSection>
-        <FilterSection title="Experience needed" count={query.experience.length}>
-          {checks("experience", EXPERIENCE_OPTIONS, query.experience)}
-        </FilterSection>
         <FilterSection title="Weekly time commitment" count={query.hours.length}>
           {checks("hours", HOURS_OPTIONS, query.hours)}
         </FilterSection>
@@ -204,10 +201,9 @@ function ControlsForm({ query, categoryOptions, typeOptions, children, onApplied
         <FilterSection title="How to join" count={query.join.length}>
           {checks("join", JOIN_TYPE_OPTIONS, query.join)}
         </FilterSection>
-        <FilterSection title="Other" count={(query.weekend ? 1 : 0) + (query.service ? 1 : 0) + (query.style ? 1 : 0)}>
+        <FilterSection title="Other" count={(query.service ? 1 : 0) + (query.style ? 1 : 0)}>
           <div className="flex flex-wrap gap-2">
             {checks("service", [{ value: "1", label: "Earns service hours" }], query.service ? ["1"] : [])}
-            {checks("weekend", [{ value: "1", label: "Has weekend commitments" }], query.weekend ? ["1"] : [])}
             <select name="style" defaultValue={query.style ?? ""} aria-label="Competitive or not" className="min-h-10 rounded-lg border border-line bg-surface px-3 text-sm">
               <option value="">Competitive or not</option>
               {STYLE_OPTIONS.map((o) => (

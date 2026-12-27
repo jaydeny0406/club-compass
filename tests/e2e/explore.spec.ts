@@ -23,7 +23,7 @@ test("filters are listed in the agreed order and open one group at a time", asyn
   await openExplore(page);
   const titles = await page.locator("details[data-filter-section]").evaluateAll((els) => els.map((el) => el.getAttribute("data-filter-section")));
   expect(titles).toEqual([
-    "Activity format", "Meets on", "Time of day", "Season", "Individual or team", "Experience needed",
+    "Activity format", "Meets on", "Time of day", "Season", "Individual or team",
     "Weekly time commitment", "Can I join?", "How to join", "Other",
   ]);
   // Closed by default, so the panel is short.
@@ -95,8 +95,8 @@ test("cards show enough to decide, with no blank values", async ({ page }) => {
   await expect(header).toContainText("STEM");
   await expect(header.getByRole("heading", { name: "Science Olympiad" })).toBeVisible();
   expect(await header.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
-  await expect(card).toContainText("Beginner friendly");
-  await expect(card).toContainText("About 4 hrs/week");
+  // Worked out from its meetings: one practice a week, and build sessions in winter.
+  await expect(card).toContainText("1.5–3.5 hrs/week");
   await expect(card).toContainText("Tue 3:30–5:00 PM");
   await expect(card).toContainText("Closed for this season");
   await expect(page.locator("main")).not.toContainText("undefined");

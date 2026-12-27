@@ -45,13 +45,12 @@ function hasStudentEmail(name: string, documentText: string): boolean {
   return next?.[0] === STUDENT_EMAIL_REMOVED && !/[,;.] ?(?:mr|mrs|ms|dr|and)\b/.test(after.slice(0, next.index));
 }
 
-export type CheckedPeople = { teachers: ImportTeacher[]; sponsors: Person[]; leaders: Person[]; contactEmail: string | null };
+export type CheckedPeople = { teachers: ImportTeacher[]; sponsors: Person[]; leaders: Person[] };
 
 export function checkPeople(reading: ClubReading, documentText: string, source: Source, school: SchoolFacts, notices: NoticeList): CheckedPeople {
   const domains = { staff: school.staffDomains, student: school.studentDomains };
   const teachers: ImportTeacher[] = [];
   const leaders: Person[] = [];
-  let spareEmail: string | null = null;
 
   const addLeader = (rawName: string, rawTitle: string) => {
     const name = tidyName(rawName).slice(0, PERSON_NAME_MAX);
@@ -81,10 +80,7 @@ export function checkPeople(reading: ClubReading, documentText: string, source: 
     if (name && !source.hasWords(name)) {
       notices.check(PEOPLE_STEP, `The name “${name}” isn't written like that in the document. Please check it.`);
     }
-    if (!name) {
-      if (!email) continue;
-      spareEmail ??= email;
-    }
+    if (!name && !email) continue;
 
     const known = teachers.findIndex((t) => (email && t.email === email) || (name && plain(t.name) === plain(name)));
     const isStaff = email !== null && isStaffAddress(email, school);
@@ -133,12 +129,5 @@ export function checkPeople(reading: ClubReading, documentText: string, source: 
     teachers: kept,
     sponsors: kept.filter((t) => t.name).map((t) => ({ name: t.name, title: t.title, ...(t.email ? { email: t.email } : {}) })),
     leaders: leaders.slice(0, MAX_LEADERS),
-    contactEmail: checkClubEmail(reading.club_email, source, domains) ?? spareEmail,
   };
-}
-
-function checkClubEmail(raw: string, source: Source, domains: { staff: string[]; student: string[] }): string | null {
-  const email = raw.trim().toLowerCase().replace(/[.,;:]+$/, "");
-  if (!EMAIL_PATTERN.test(email) || !source.has(email)) return null;
-  return isStudentAddress(domainOf(email), domains) || isPersonalAddress(domainOf(email)) ? null : email;
 }

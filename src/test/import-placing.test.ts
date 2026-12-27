@@ -5,7 +5,7 @@ import { canPublish, countNewEditors, groupOf, hasEditor, type ClubView, type Te
 import { ANSWER_GROUPS, answersRequired, compareWithSite, relevantNotices } from "@/lib/import/compare-site";
 import { joinExisting, leaveExisting, placeClub, type SiteActivity } from "@/lib/import/place-club";
 import { addTeacher, changeTeacher, updateEditorNotice, withSponsorEmail, type TeacherList } from "@/lib/import/teachers";
-import { NO_EDITOR_NOTICE, SIMILAR_NOTICE, type ImportAnswers, type ImportNotice, type ImportTeacher } from "@/lib/import/types";
+import { NO_EDITOR_NOTICE, NOT_ON_PAGE_NOTICE, SIMILAR_NOTICE, type ImportAnswers, type ImportNotice, type ImportTeacher } from "@/lib/import/types";
 
 const SCHOOL = { staffDomains: ["naperville203.org"] };
 const teacher = (over: Partial<ImportTeacher> = {}): ImportTeacher => ({ name: "Mr. Lee", title: null, email: "teacher@naperville203.org", include: true, ...over });
@@ -109,7 +109,7 @@ describe("what a document changes on an existing page", () => {
   const documentMeeting = { ...meeting, start_time: "15:15", end_time: "16:15" } as unknown as ImportAnswers["meetings"][number];
 
   it("uses the same groups as the database, and knows every question in them", () => {
-    const sql = readFileSync("supabase/migrations/20261223110000_directory_import.sql", "utf8");
+    const sql = readFileSync("supabase/migrations/20261226100000_simpler_form.sql", "utf8");
     const groups = JSON.parse(/v_groups constant jsonb := '([\s\S]*?)'::jsonb/.exec(sql)![1]!);
     expect(ANSWER_GROUPS.map((g) => g.fields)).toEqual(groups);
     const known = ALL_FIELDS.filter((f) => f.target === "profile").map((f) => f.name).filter((n) => n !== "schedule_notes");
@@ -117,10 +117,10 @@ describe("what a document changes on an existing page", () => {
   });
   it("lists what it adds and what is different, and ignores what is the same", () => {
     const c = compareWithSite(
-      record({ summary: "We fly  Kites.", dues: "NO", sponsors: [{ name: "Mr. Lee", title: "Sponsor" }] }),
-      answers({ summary: "We fly kites.", dues: "YES", dues_notes: "$15", travel: "YES", sponsors: [{ name: "Mr. Lee", title: null, email: "teacher@naperville203.org" }] }, { meetings: [documentMeeting] }),
+      record({ summary: "We fly  Kites.", service_hours: "NO", sponsors: [{ name: "Mr. Lee", title: "Sponsor" }] }),
+      answers({ summary: "We fly kites.", service_hours: "YES", approx_participants: 20, sponsors: [{ name: "Mr. Lee", title: null, email: "teacher@naperville203.org" }] }, { meetings: [documentMeeting] }),
     );
-    expect(c).toEqual({ adds: ["Travel"], differs: [{ label: "Dues and fees", site: "No", document: "Yes · $15" }] });
+    expect(c).toEqual({ adds: ["Number of members"], differs: [{ label: "Service hours", site: "No", document: "Yes" }] });
   });
   it("compares schedules in words", () => {
     const thursday = { ...documentMeeting, weekdays: [4], end_time: null };
@@ -134,10 +134,10 @@ describe("what a document changes on an existing page", () => {
     expect(compareWithSite(record({ team_format: "TEAM" }), answers({ team_format: "INDIVIDUAL" })).differs).toEqual([]);
   });
   it("leaves out notes about answers that won't be used", () => {
-    const comparison = { adds: ["Travel"], differs: [{ label: "Summary", site: "a", document: "b" }, { label: "Meeting schedule", site: "a", document: "b" }] };
-    const notes = [notice({ id: "about", step: 2 }), notice({ id: "schedule", step: 3 }), notice({ id: "extras", step: 7 }), notice({ id: "email:0", step: 5 }), notice({ id: "names", step: 5 })];
-    expect(ids(relevantNotices(notes, comparison, false))).toEqual(["extras", "email:0"]);
-    expect(ids(relevantNotices(notes, comparison, true))).toEqual(["about", "schedule", "extras", "email:0"]);
+    const comparison = { adds: ["Number of members"], differs: [{ label: "Summary", site: "a", document: "b" }, { label: "Meeting schedule", site: "a", document: "b" }] };
+    const notes = [notice({ id: "about", step: 2 }), notice({ id: "schedule", step: 3 }), notice({ id: "joining", step: 6 }), notice({ id: "email:0", step: 5 }), notice({ id: "names", step: 5 }), notice({ id: NOT_ON_PAGE_NOTICE, level: "info", step: 2 })];
+    expect(ids(relevantNotices(notes, comparison, false))).toEqual(["joining", "email:0", NOT_ON_PAGE_NOTICE]);
+    expect(ids(relevantNotices(notes, comparison, true))).toEqual(["about", "schedule", "joining", "email:0", NOT_ON_PAGE_NOTICE]);
   });
   it("knows which required answers the document has", () => {
     expect(answersRequired("meeting_schedule", answers({}, { meetings: [documentMeeting] }))).toBe(true);

@@ -1,12 +1,13 @@
 // Student Explore directory: search, combinable filters and sorting. Pure functions over published
 // activity records, driven by URL search params so results are linkable and work without JavaScript.
 // Decisions: docs/decisions/009-explore-filters.md.
-import type { ExperienceLevel, JoinType, Season, TeamFormat } from "./catalog";
+import type { JoinType, Season, TeamFormat } from "./catalog";
 import type { ActivityRecord } from "./records";
 import { computeJoinStatus, type JoinState } from "./join-status";
 import { joinInputFor } from "./join-input";
 import { JOIN_EVENT_TYPES, eventLocalDate } from "./schedule";
 import { parsePeople } from "./people";
+import { weeklyHours } from "./weekly-hours";
 
 // ------------------------------------------------------------------------------------------------
 // Buckets (product decisions for NNHS; school-agnostic code)
@@ -50,14 +51,17 @@ export const HOURS_OPTIONS: { value: HoursBucket; label: string }[] = [
   { value: "10PLUS", label: "10+ hrs/week" },
 ];
 
-/** Bucket for the typical weekly hours (null when staff didn't answer). */
-export function hoursBucket(typical: number | null): HoursBucket | null {
-  if (typical === null) return null;
-  if (typical < 2) return "LT2";
-  if (typical < 5) return "2TO5";
-  if (typical < 10) return "5TO10";
+/** Bucket for the weekly hours (null when they can't be worked out). */
+export function hoursBucket(hours: number | null): HoursBucket | null {
+  if (hours === null) return null;
+  if (hours < 2) return "LT2";
+  if (hours < 5) return "2TO5";
+  if (hours < 10) return "5TO10";
   return "10PLUS";
 }
+
+/** The busiest weeks decide, so "Under 2 hrs/week" never leads to a club that sometimes takes more. */
+const busiestHours = (record: ActivityRecord) => weeklyHours(record.meetings, record.year)?.max ?? null;
 
 export const AVAILABILITY_OPTIONS: { value: JoinState; label: string }[] = [
   { value: "OPEN_NOW", label: "Open now" },
@@ -95,12 +99,10 @@ export type ExploreQuery = {
   days: number[];
   times: TimeOfDay[];
   hours: HoursBucket[];
-  experience: ExperienceLevel[];
   join: JoinType[];
   availability: JoinState[];
   seasons: Season[];
   formats: Exclude<TeamFormat, "BOTH">[];
-  weekend: boolean;
   /** Only activities where students can earn service hours. */
   service: boolean;
   style: "competitive" | "noncompetitive" | null;
@@ -127,12 +129,10 @@ export function parseExploreQuery(params: Params): ExploreQuery {
     days: list(params, "day").map(Number).filter((d) => Number.isInteger(d) && d >= 1 && d <= 7),
     times: oneOf(list(params, "time"), ["BEFORE", "DURING", "AFTER", "EVENING", "WEEKEND"] as const),
     hours: oneOf(list(params, "hours"), ["LT2", "2TO5", "5TO10", "10PLUS"] as const),
-    experience: oneOf(list(params, "experience"), ["NONE", "BEGINNER_FRIENDLY", "SOME_HELPFUL", "ADVANCED"] as const),
     join: oneOf(list(params, "join"), ["OPEN", "APPLICATION", "TRYOUT", "AUDITION", "INVITATION", "COURSE_BASED", "OTHER"] as const),
     availability: oneOf(list(params, "open"), ["OPEN_NOW", "ROLLING", "UPCOMING", "CLOSED"] as const),
     seasons: oneOf(list(params, "season"), ["FALL", "WINTER", "SPRING", "SUMMER", "YEAR_ROUND"] as const),
     formats: oneOf(list(params, "format"), ["INDIVIDUAL", "TEAM"] as const),
-    weekend: list(params, "weekend").includes("1"),
     service: list(params, "service").includes("1"),
     style: style === "competitive" || style === "noncompetitive" ? style : null,
     sort: (SORT_OPTIONS.some((o) => o.value === sortRaw) ? sortRaw : "name") as SortKey,
@@ -142,8 +142,8 @@ export function parseExploreQuery(params: Params): ExploreQuery {
 /** Number of active filters (search and sort excluded). */
 export function activeFilterCount(q: ExploreQuery): number {
   return (
-    q.categories.length + q.types.length + q.days.length + q.times.length + q.hours.length + q.experience.length +
-    q.join.length + q.availability.length + q.seasons.length + q.formats.length + (q.weekend ? 1 : 0) + (q.service ? 1 : 0) + (q.style ? 1 : 0)
+    q.categories.length + q.types.length + q.days.length + q.times.length + q.hours.length +
+    q.join.length + q.availability.length + q.seasons.length + q.formats.length + (q.service ? 1 : 0) + (q.style ? 1 : 0)
   );
 }
 
@@ -167,7 +167,6 @@ function searchableText(record: ActivityRecord): string {
       activity.name,
       activity.typeName,
       profile.summary,
-      profile.what_we_do,
       profile.typical_session,
       ...parsePeople(profile.sponsors).map((p) => p.name),
       ...record.categories.map((c) => c.name),
@@ -193,8 +192,7 @@ export function matchesFilters(record: ActivityRecord, q: ExploreQuery, joinStat
   const { profile, meetings } = record;
   const meetingDays = meetings.filter((m) => m.recurrence_type !== "VARIES").flatMap((m) => m.weekdays);
   const times = [...new Set(meetings.flatMap(meetingTimesOfDay))];
-  const bucket = hoursBucket(profile.weekly_hours_typical);
-  const weekend = profile.weekend_commitment === "YES" || times.includes("WEEKEND");
+  const bucket = hoursBucket(busiestHours(record));
   const competitive = profile.natures.includes("COMPETITIVE");
 
   return (
@@ -203,12 +201,10 @@ export function matchesFilters(record: ActivityRecord, q: ExploreQuery, joinStat
     anyOf(q.days, meetingDays) &&
     anyOf(q.times, times) &&
     anyOf(q.hours, bucket ? [bucket] : []) &&
-    anyOf(q.experience, profile.experience_level ? [profile.experience_level] : []) &&
     anyOf(q.join, profile.join_type ? [profile.join_type] : []) &&
     anyOf(q.availability, [joinState]) &&
     anyOf(q.seasons, profile.seasons.includes("YEAR_ROUND") ? ["FALL", "WINTER", "SPRING", "YEAR_ROUND"] : profile.seasons) &&
     anyOf(q.formats, profile.team_format === "BOTH" ? ["INDIVIDUAL", "TEAM"] : profile.team_format ? [profile.team_format] : []) &&
-    (!q.weekend || weekend) &&
     (!q.service || profile.service_hours === "YES" || profile.service_hours === "VARIES") &&
     (q.style === null || (q.style === "competitive" ? competitive : !competitive))
   );
@@ -237,7 +233,7 @@ export function exploreActivities(records: ActivityRecord[], q: ExploreQuery, ti
 
   switch (q.sort) {
     case "hours":
-      return entries.sort((a, b) => nullsLast(a.record.profile.weekly_hours_typical, b.record.profile.weekly_hours_typical) || byName(a, b));
+      return entries.sort((a, b) => nullsLast(busiestHours(a.record), busiestHours(b.record)) || byName(a, b));
     case "deadline":
       return entries.sort(
         (a, b) => nullsLast(nextJoinDeadline(a.record, timeZone, today), nextJoinDeadline(b.record, timeZone, today)) || byName(a, b),

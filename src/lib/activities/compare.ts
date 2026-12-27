@@ -1,13 +1,13 @@
 // Side-by-side comparison rows. Every row has one cell per activity, aligned in the same order,
 // and missing answers read "Not provided". Nothing is ranked or scored.
-import { EXPERIENCE_OPTIONS, JOIN_TYPE_OPTIONS, NATURE_OPTIONS, TEAM_FORMAT_OPTIONS, labelFor } from "./catalog";
-import type { Answer } from "./catalog";
-import { NOT_PROVIDED, formatAnswer, formatSeasons, formatWeeklyHours } from "./format";
+import { JOIN_TYPE_OPTIONS, NATURE_OPTIONS, TEAM_FORMAT_OPTIONS, labelFor } from "./catalog";
+import { NOT_PROVIDED, formatAnswer, formatSeasons } from "./format";
 import { formatPerson, parsePeople } from "./people";
 import { canJoinInOctober, computeJoinStatus } from "./join-status";
 import { joinInputFor } from "./join-input";
 import { sortedCategories, type ActivityRecord } from "./records";
 import { describeMeeting, eventTypeLabel, formatEventWhen, upcomingEvents } from "./schedule";
+import { formatWeeklyHours } from "./weekly-hours";
 import { formatPlainDate } from "@/lib/dates/zoned";
 
 /** A cell is one or more short lines of text. */
@@ -15,15 +15,6 @@ export type CompareCell = string[];
 export type CompareRow = { key: string; label: string; cells: CompareCell[] };
 
 const orNP = (value: string | null | undefined): CompareCell => (value && value.trim() ? [value] : [NOT_PROVIDED]);
-
-const NOTE_MAX = 160;
-
-/** "Yes" and the start of the explanation; the full text is on the activity's page. */
-function answerWithNotes(answer: Answer | null, notes: string | null): CompareCell {
-  const note = notes?.replace(/\s+/g, " ").trim() ?? "";
-  const short = note.length > NOTE_MAX ? `${note.slice(0, NOTE_MAX).replace(/\s+\S*$/, "")}…` : note;
-  return [answer || !short ? formatAnswer(answer) : "", short];
-}
 
 export function buildCompareRows(records: ActivityRecord[], timeZone: string, today: string): CompareRow[] {
   const row = (key: string, label: string, cell: (r: ActivityRecord) => CompareCell): CompareRow => ({
@@ -51,9 +42,8 @@ export function buildCompareRows(records: ActivityRecord[], timeZone: string, to
       if (r.profile.schedule_notes) lines.push(r.profile.schedule_notes);
       return lines;
     }),
-    row("hours", "Weekly time commitment", (r) => [formatWeeklyHours(r.profile.weekly_hours_typical, r.profile.weekly_hours_max)]),
+    row("hours", "Weekly time commitment", (r) => [formatWeeklyHours(r.meetings, r.year)]),
     row("season", "Season", (r) => [formatSeasons(r.profile.seasons)]),
-    row("experience", "Experience", (r) => [labelFor(EXPERIENCE_OPTIONS, r.profile.experience_level) ?? NOT_PROVIDED, r.profile.experience_notes ?? ""]),
     row("join", "How to join", (r) => {
       const method = r.profile.join_type === "OTHER" && r.profile.join_type_other ? r.profile.join_type_other : labelFor(JOIN_TYPE_OPTIONS, r.profile.join_type);
       const deadline = r.profile.join_window_end ? `Sign up by ${formatPlainDate(r.profile.join_window_end, true)}` : "";
@@ -70,11 +60,9 @@ export function buildCompareRows(records: ActivityRecord[], timeZone: string, to
       const shown = upcoming.slice(0, 3).map((e) => `${e.title} (${eventTypeLabel(e.event_type)}): ${formatEventWhen(e, timeZone)}`);
       return upcoming.length > 3 ? [...shown, `+${upcoming.length - 3} more`] : shown;
     }),
-    row("service", "Service hours", (r) => answerWithNotes(r.profile.service_hours, r.profile.service_hours_notes)),
-    row("travel", "Travel", (r) => answerWithNotes(r.profile.travel, r.profile.travel_notes)),
-    row("dues", "Dues and fees", (r) => answerWithNotes(r.profile.dues, r.profile.dues_notes)),
+    row("service", "Service hours", (r) => [formatAnswer(r.profile.service_hours)]),
     row("members", "Current members", (r) => [r.profile.approx_participants !== null ? `About ${r.profile.approx_participants}` : NOT_PROVIDED]),
-    row("contact", "Contact", (r) => [...parsePeople(r.profile.sponsors).map(formatPerson), r.profile.contact_email ?? ""]),
+    row("contact", "Contact", (r) => parsePeople(r.profile.sponsors).map(formatPerson)),
   ];
 }
 

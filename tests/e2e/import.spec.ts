@@ -76,6 +76,11 @@ test("an administrator uploads the directory, settles what is unclear and publis
   await card(page, "Morning Math League").getByRole("button", { name: /^Looks right/ }).click();
   await expect(page.locator("#look")).toHaveCount(0);
 
+  // Dues have no place on a page, so the administrator is told about them.
+  const kites = card(page, "Kite Club");
+  await kites.getByText("In the document, but not on the page (4)").click();
+  await expect(kites).toContainText("Dues: $15 per year for kite materials.");
+
   // This one can't be published: the document never says when it meets.
   await expect(card(page, "Recycling Crew").getByRole("link", { name: /^Meeting schedule/ })).toBeVisible();
   await card(page, "Recycling Crew").getByRole("button", { name: /^Let the teacher finish it/ }).click();
@@ -169,10 +174,11 @@ test("students find the clubs and see what the document says", async ({ page }) 
   await page.getByRole("link", { name: named("Kite Club") }).click();
   // The page's own title (level 1): the card in Explore has the same name.
   await expect(page.getByRole("heading", { level: 1, name: named("Kite Club") })).toBeVisible({ timeout: 45_000 });
-  await expect(page.getByRole("region", { name: "What we do" }).getByRole("listitem")).toHaveCount(3);
+  // What the club does during the year is part of the summary.
+  await expect(page.locator("article header").getByRole("listitem").filter({ hasText: /kite/i })).toHaveCount(3);
   await expect(page.getByRole("region", { name: "When it meets" })).toContainText("Tuesdays · 3:15–4:15 PM");
-  const goodToKnow = page.getByRole("region", { name: "Good to know" });
-  await expect(goodToKnow).toContainText("$15 per year for kite materials.");
+  await expect(page.getByRole("region", { name: "What it is" })).toContainText("Service hours");
+  await expect(page.locator("main")).not.toContainText("$15");
   const contact = page.getByRole("region", { name: "Leaders and contact" });
   await expect(contact).toContainText("teacher@naperville203.org");
   // A student leader's name is shown, never their email.
@@ -201,7 +207,8 @@ test("a real PDF is opened in the browser, and its import can be removed", async
   await expect(page.getByText(/^Found /)).toContainText("5 pages");
   await readDocument(page);
   await expect(page.getByText("practice-club-directory.pdf", { exact: true })).toBeVisible();
-  await expect(page.getByRole("article")).toHaveCount(9);
+  // Counts closed groups too: this computer's site may already have these clubs ("Nothing new").
+  await expect(page.locator("article")).toHaveCount(9);
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: /^Remove this import/ }).click();

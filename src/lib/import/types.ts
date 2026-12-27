@@ -64,6 +64,8 @@ export type ImportNotice = {
   text: string;
   /** The document's own words. */
   quote?: string;
+  /** Several things the note is about, each in the document's own words. */
+  list?: string[];
   /** Which step of the teacher form has the answer. */
   step: number;
   /** An activity on the site that this may be about. */
@@ -76,6 +78,7 @@ export const NO_EDITOR_NOTICE = "no-editor";
 export const SIMILAR_NOTICE = "similar";
 export const INACTIVE_NOTICE = "inactive";
 export const MORE_TEACHERS_NOTICE = "more-teachers";
+export const NOT_ON_PAGE_NOTICE = "not-on-page";
 
 export type LeftOutReason = "SPORT" | "LISTED_ONLY" | "OTHER" | "NOT_READ";
 export type LeftOut = { name: string; reason: LeftOutReason };

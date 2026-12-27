@@ -1,40 +1,30 @@
 // What a document would change on a club that is already on the site, so the admin can decide.
-// The database makes the actual change: private.apply_import_answers() in the directory_import
+// The database makes the actual change: private.apply_import_answers() in the simpler_form
 // migration. The groups below are the same ones (a test compares them).
 import { ALL_FIELDS, STEPS } from "@/lib/activities/questionnaire";
 import { formatPerson, parsePeople } from "@/lib/activities/people";
 import type { ActivityRecord } from "@/lib/activities/records";
 import { summarizeMeetings, type Meeting } from "@/lib/activities/schedule";
 import { formatPlainDate } from "@/lib/dates/zoned";
-import { INACTIVE_NOTICE, MORE_TEACHERS_NOTICE, NO_EDITOR_NOTICE, SIMILAR_NOTICE, type ImportAnswers, type ImportNotice } from "./types";
+import { INACTIVE_NOTICE, MORE_TEACHERS_NOTICE, NO_EDITOR_NOTICE, NOT_ON_PAGE_NOTICE, SIMILAR_NOTICE, type ImportAnswers, type ImportNotice } from "./types";
 
 /** Questions that only make sense together are added or replaced together. */
 export const ANSWER_GROUPS: { label: string; fields: string[] }[] = [
   { label: "Summary", fields: ["summary"] },
   { label: "Individual or team", fields: ["team_format"] },
   { label: "A typical meeting", fields: ["typical_session"] },
-  { label: "What we do", fields: ["what_we_do"] },
   { label: "Style", fields: ["natures"] },
+  { label: "Service hours", fields: ["service_hours"] },
   { label: "How to join", fields: ["join_type", "join_type_other"] },
   { label: "When to join", fields: ["join_any_time", "join_window_end", "join_window_note"] },
-  { label: "Experience", fields: ["experience_level", "experience_notes"] },
-  { label: "Member limit", fields: ["max_participants"] },
   { label: "Number of members", fields: ["approx_participants"] },
   { label: "Sign-up link", fields: ["signup_url"] },
-  { label: "Hours per week", fields: ["weekly_hours_typical", "weekly_hours_max"] },
-  { label: "Weekends", fields: ["weekend_commitment"] },
   { label: "Events per year", fields: ["major_events_per_year"] },
   { label: "Seasons", fields: ["seasons"] },
   { label: "Teachers listed on the page", fields: ["sponsors"] },
   { label: "Student leaders", fields: ["student_leaders"] },
-  { label: "Email for questions", fields: ["contact_email"] },
   { label: "Website", fields: ["website_url"] },
   { label: "Social media", fields: ["social_links"] },
-  { label: "Next meeting", fields: ["next_meeting_info"] },
-  { label: "Stay in touch", fields: ["stay_in_touch"] },
-  { label: "Service hours", fields: ["service_hours", "service_hours_notes"] },
-  { label: "Travel", fields: ["travel", "travel_notes"] },
-  { label: "Dues and fees", fields: ["dues", "dues_notes"] },
 ];
 
 /** The AI chose it, not the document, so it never replaces a teacher's answer. */
@@ -117,7 +107,7 @@ const stepOf = (label: string): number | undefined => {
   return STEPS.find((s) => s.fields.some((f) => f.name === field))?.number;
 };
 
-const ABOUT_THE_PAGE = [NO_EDITOR_NOTICE, SIMILAR_NOTICE, INACTIVE_NOTICE, MORE_TEACHERS_NOTICE];
+const ABOUT_THE_PAGE = [NO_EDITOR_NOTICE, SIMILAR_NOTICE, INACTIVE_NOTICE, MORE_TEACHERS_NOTICE, NOT_ON_PAGE_NOTICE];
 
 /** Leaves out notes about answers that won't be used, because the page already has its own. */
 export function relevantNotices(notices: ImportNotice[], comparison: SiteComparison, replace: boolean): ImportNotice[] {

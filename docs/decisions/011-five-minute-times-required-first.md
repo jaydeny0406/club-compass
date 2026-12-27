@@ -12,7 +12,7 @@ Requested by the product owner on 2026-12-07.
 * The server validates the step, and the database enforces it on `recurring_meetings` and
   `activity_events` (migration `20261208100000_five_minute_times.sql`). New tables that store a time
   of day need the same check.
-* Dates, and the "hours per week" numbers, are not times of day and did not change.
+* Dates are not times of day and did not change.
 
 **Required answers come first in every section.**
 * Each questionnaire step lists its required questions before the optional ones (unit tested).

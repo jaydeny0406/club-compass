@@ -5,6 +5,10 @@ Confirmed by the product owner on 2026-11-29.
 > **Updated 2026-11-30 (decision 010):** "My Plan" is now "Saved Activities" (`/saved`), "type" is
 > "Activity format", the filters collapse and follow a new order, and search no longer covers the
 > removed short name, description and "what students do" answers.
+>
+> **Updated 2026-12-26 (decision 013):** the experience and weekend commitment filters and the
+> experience row are gone. Weekly hours are worked out from the meeting times, and the filter and sort
+> use the busiest weeks.
 
 **Explore (Milestone 4)**
 * Filters: category (shown as color-coded buttons with counts), type, meeting day, time of day,
