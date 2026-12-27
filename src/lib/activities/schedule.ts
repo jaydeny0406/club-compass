@@ -135,7 +135,10 @@ function formatBiweekly(days: number[]): string {
 
 export type MeetingDescription = {
   title: string;
+  /** "Tuesdays · 3:30–5:00 PM": the days and the time together. */
   when: string;
+  days: string;
+  time: string | null;
   /** "Every week". Null when `when` already says how often. */
   recurrence: string | null;
   dates: string | null;
@@ -148,13 +151,15 @@ export type MeetingDescription = {
 export type DescribableMeeting = Pick<Meeting, "title" | "recurrence_type" | "weekdays" | "month_weeks" | "start_time" | "end_time" | "start_date" | "end_date" | "season" | "location" | "attendance_requirement" | "schedule_precision" | "notes">;
 
 export function describeMeeting(m: DescribableMeeting): MeetingDescription {
-  const time = m.start_time ? formatTimeRange(m.start_time, m.end_time) : null;
-  const when =
-    m.recurrence_type === "VARIES"
-      ? "Schedule varies"
-      : m.recurrence_type === "MONTHLY"
-        ? [formatMonthlyPattern(m.weekdays, m.month_weeks), time].filter(Boolean).join(" · ")
-        : `${m.recurrence_type === "BIWEEKLY" ? formatBiweekly(m.weekdays) : formatWeekdays(m.weekdays)} · ${time ?? "time not set"}`;
+  const varies = m.recurrence_type === "VARIES";
+  const days = varies
+    ? "Schedule varies"
+    : m.recurrence_type === "MONTHLY"
+      ? formatMonthlyPattern(m.weekdays, m.month_weeks)
+      : m.recurrence_type === "BIWEEKLY"
+        ? formatBiweekly(m.weekdays)
+        : formatWeekdays(m.weekdays);
+  const time = varies ? null : m.start_time ? formatTimeRange(m.start_time, m.end_time) : m.recurrence_type === "MONTHLY" ? null : "time not set";
   let dates: string | null = null;
   if (m.start_date && m.end_date) dates = `${formatPlainDate(m.start_date)} – ${formatPlainDate(m.end_date, true)}`;
   else if (m.start_date) dates = `Starting ${formatPlainDate(m.start_date, true)}`;
@@ -163,7 +168,9 @@ export function describeMeeting(m: DescribableMeeting): MeetingDescription {
 
   return {
     title: m.title ?? "Meeting",
-    when,
+    when: [days, time].filter(Boolean).join(" · "),
+    days,
+    time,
     recurrence: m.recurrence_type === "WEEKLY" ? labelOf(RECURRENCE_OPTIONS, m.recurrence_type) : null,
     dates,
     location: m.location,
@@ -209,6 +216,27 @@ export function formatEventWhen(e: Pick<ActivityEvent, "starts_at" | "ends_at" |
   const end = utcToZoned(e.ends_at, timeZone);
   if (end.date === start.date) return `${day(start.date)} · ${formatTimeRange(start.time, end.time)}`;
   return `${day(start.date)} ${formatTime(start.time)} – ${day(end.date)} ${formatTime(end.time)}`;
+}
+
+/** The parts of a date tile, "Feb", "20" and "Sat", and the times on that day. */
+export function eventTile(e: Pick<ActivityEvent, "starts_at" | "ends_at" | "all_day">, timeZone: string) {
+  const start = utcToZoned(e.starts_at, timeZone);
+  const part = (date: string, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+  const lastDay = eventLastLocalDate(e, timeZone);
+  const until = part(lastDay, { weekday: "short", month: "short", day: "numeric" });
+  const end = e.ends_at ? utcToZoned(e.ends_at, timeZone) : null;
+  let time = formatTime(start.time);
+  if (e.all_day) time = lastDay > start.date ? `All day, through ${until}` : "All day";
+  else if (end) time = lastDay > start.date ? `${formatTime(start.time)} – ${until}, ${formatTime(end.time)}` : formatTimeRange(start.time, end.time);
+  return {
+    date: start.date,
+    month: part(start.date, { month: "short" }),
+    day: part(start.date, { day: "numeric" }),
+    weekday: part(start.date, { weekday: "short" }),
+    full: part(start.date, { weekday: "short", month: "short", day: "numeric", year: "numeric" }),
+    time,
+  };
 }
 
 /** Local date of an event's start in the school's timezone. */

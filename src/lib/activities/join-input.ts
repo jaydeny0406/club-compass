@@ -1,5 +1,5 @@
 import type { ActivityRecord } from "./records";
-import type { JoinInput } from "./join-status";
+import { computeJoinStatus, type JoinInput, type JoinStatus } from "./join-status";
 import { JOIN_EVENT_TYPES, eventLocalDate } from "./schedule";
 
 /** Builds the join-status input from a stored activity, using the school's timezone. */
@@ -15,4 +15,9 @@ export function joinInputFor(record: ActivityRecord, timeZone: string): JoinInpu
     yearStart: record.year.startDate,
     yearEnd: record.year.endDate,
   };
+}
+
+/** "Can I join?" on `today` ("YYYY-MM-DD" in the school's timezone). */
+export function joinStatusFor(record: ActivityRecord, timeZone: string, today: string): JoinStatus {
+  return computeJoinStatus(joinInputFor(record, timeZone), today);
 }

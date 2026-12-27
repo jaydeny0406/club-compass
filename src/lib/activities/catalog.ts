@@ -88,6 +88,9 @@ export const CATEGORY_COLOR_KEYS = [
 ] as const;
 export type CategoryColorKey = (typeof CATEGORY_COLOR_KEYS)[number];
 
+const colorKeyOrOther = (key: string) =>
+  (CATEGORY_COLOR_KEYS as readonly string[]).includes(key) ? (key as CategoryColorKey) : "other";
+
 const CATEGORY_CLASSES: Record<CategoryColorKey, string> = {
   stem: "bg-cat-stem-soft text-cat-stem border-cat-stem/30",
   business: "bg-cat-business-soft text-cat-business border-cat-business/30",
@@ -105,7 +108,7 @@ const CATEGORY_CLASSES: Record<CategoryColorKey, string> = {
 };
 
 export function categoryClasses(colorKey: string): string {
-  return CATEGORY_CLASSES[(CATEGORY_COLOR_KEYS as readonly string[]).includes(colorKey) ? (colorKey as CategoryColorKey) : "other"];
+  return CATEGORY_CLASSES[colorKeyOrOther(colorKey)];
 }
 
 // Every category color is dark enough for white text (WCAG AA contrast).
@@ -127,5 +130,11 @@ const CATEGORY_HEADER: Record<CategoryColorKey, string> = {
 
 /** Solid header color for activity cards, always shown with the category name in white text. */
 export function categoryHeaderClass(colorKey: string): string {
-  return CATEGORY_HEADER[(CATEGORY_COLOR_KEYS as readonly string[]).includes(colorKey) ? (colorKey as CategoryColorKey) : "other"];
+  return CATEGORY_HEADER[colorKeyOrOther(colorKey)];
+}
+
+/** Gives everything inside a .club-page element the category's colors (see globals.css). */
+export function categoryColors(colorKey: string): Record<`--${string}`, string> {
+  const key = colorKeyOrOther(colorKey);
+  return { "--club": `var(--color-cat-${key})`, "--club-soft": `var(--color-cat-${key}-soft)` };
 }

@@ -82,21 +82,25 @@ test("staff adds, edits and removes events, saved automatically", async ({ page 
 test("students see the schedule, events, and when they can join", async ({ page }) => {
   await signIn(page, ACCOUNTS.student);
   await page.goto("/s/nnhs/activities/science-olympiad");
-  const schedule = page.getByRole("region", { name: "When it meets" });
-  await expect(schedule.getByText("Tuesdays · 3:30–5:00 PM")).toBeVisible();
+  const schedule = page.getByRole("region", { name: "Meeting details" });
+  await expect(schedule.getByText("Tuesdays, 3:30–5:00 PM")).toBeVisible();
   await expect(schedule.getByText(MEETING)).toBeVisible();
   await expect(schedule.getByText("Times are approximate")).toBeVisible();
+  await expect(schedule).toContainText(/Time commitment [0-9.–]+ hours a week/);
 
-  const events = page.getByRole("region", { name: "Events" });
+  const events = page.getByRole("region", { name: "Upcoming events" });
   await expect(events.getByText(EVENT)).toBeVisible();
   await expect(events.getByRole("listitem").filter({ hasText: EVENT })).toContainText("Tentative");
 
-  const join = page.getByTestId("join-answer");
-  await expect(join).toContainText("Can I still join in October? No. The sign-up deadline is Sep 18, 2026.");
+  const join = page.getByRole("region", { name: "Can I join?" });
+  await expect(join).toContainText("Closed for this season");
+  await expect(join).toContainText("Sep 18, 2026");
+  await expect(join.locator("dl > div").filter({ hasText: "Join in October?" })).toContainText("No");
+  await expect(join.getByRole("button", { name: "I’m interested" })).toHaveCount(0);
 
   await page.goto("/s/nnhs/activities/science-bowl");
-  await expect(page.getByTestId("join-answer")).toContainText("Can I join? Join any time");
-  await expect(page.getByTestId("join-answer")).toContainText("Can I still join in October? Yes.");
+  await expect(join).toContainText("Join any time");
+  await expect(join.getByRole("button", { name: "I’m interested" })).toBeVisible();
 });
 
 test("staff removes the test event and meeting", async ({ page }) => {

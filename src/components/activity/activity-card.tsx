@@ -1,7 +1,7 @@
 import Link from "next/link";
 import clsx from "clsx";
 import { Pill } from "./badges";
-import { JoinPill } from "./schedule-view";
+import { JoinPill } from "./join-answer";
 import { categoryHeaderClass } from "@/lib/activities/catalog";
 import { NOT_PROVIDED } from "@/lib/activities/format";
 import { primaryCategory, type ActivityRecord } from "@/lib/activities/records";
@@ -20,12 +20,15 @@ export function ActivityCard({
   timeZone,
   today,
   actions,
+  titleAs: Title = "h2",
 }: {
   record: ActivityRecord;
   schoolSlug: string;
   timeZone: string;
   today: string;
   actions?: React.ReactNode;
+  /** "h3" when the cards are below a heading of their own. */
+  titleAs?: "h2" | "h3";
 }) {
   const primary = primaryCategory(record);
   const { profile, activity } = record;
@@ -38,11 +41,11 @@ export function ActivityCard({
             {primary.name}
           </p>
         ) : null}
-        <h2 id={`card-${activity.id}`} className="text-xl font-bold leading-snug sm:text-2xl">
+        <Title id={`card-${activity.id}`} className="text-xl font-bold leading-snug sm:text-2xl">
           <Link href={`/s/${schoolSlug}/activities/${activity.slug}`} className="underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-white">
             {activity.name}
           </Link>
-        </h2>
+        </Title>
       </header>
       <div className="flex flex-1 flex-col gap-3 p-5">
         <div className="flex flex-wrap gap-2">

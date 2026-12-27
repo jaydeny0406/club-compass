@@ -13,8 +13,9 @@ Naperville North High School (NNHS), but nothing in the code or schema assumes N
 
 Milestones 0-5 are complete: secure multi-school foundation with Google sign-in and roles, the staff
 activity questionnaire (autosave, preview, review and publishing), structured schedules, events and
-joining windows, and the student side (Explore, Saved Activities, Compare). Administrators can also
-import the club document their school already has. See [`docs/milestones/`](docs/milestones) for what
+joining windows, and the student side (Explore, Saved Activities, Compare). Students can tell a club
+that they are interested, and its teachers get a list of who did. Administrators can also import the
+club document their school already has. See [`docs/milestones/`](docs/milestones) for what
 each milestone delivered and how it was tested. Next: Milestone 6, the personal calendar.
 
 ## Local test accounts
@@ -23,7 +24,7 @@ each milestone delivered and how it was tested. Next: Milestone 6, the personal 
 
 | Account | Role | Notes |
 |---|---|---|
-| `student1@stu.naperville203.org` | Student (NNHS) | |
+| `student1@stu.naperville203.org`, `student2@…` | Student (NNHS) | |
 | `sponsor@naperville203.org` | Staff (NNHS) | maintains Science Olympiad and Science Bowl |
 | `coach@naperville203.org` | Staff (NNHS) | maintains Drama Club (draft) |
 | `teacher@naperville203.org` | Staff (NNHS) | maintains nothing (for permission tests) |

@@ -9,6 +9,9 @@ Confirmed by the product owner on 2026-11-29.
 > **Updated 2026-12-26 (decision 013):** the experience and weekend commitment filters and the
 > experience row are gone. Weekly hours are worked out from the meeting times, and the filter and sort
 > use the busiest weeks.
+>
+> **Updated 2026-12-26 (decision 015):** Saved Activities also shows the clubs a student is interested
+> in, on top. Only that list is visible to the clubs' teachers. The saved list stays private.
 
 **Explore (Milestone 4)**
 * Filters: category (shown as color-coded buttons with counts), type, meeting day, time of day,

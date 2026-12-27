@@ -91,13 +91,20 @@ export default async function AdminActivitiesPage({ params, searchParams }: Page
                   <td className="px-4 py-3">
                     {a.maintainers.join(", ")}
                     {a.waitingEditors.map((email) => (
-                      <span key={email} className="block break-all">
-                        {email} <span className="text-ink-muted">(hasn’t signed in yet)</span>
+                      <span key={email} className="block">
+                        <span className="break-all">{email}</span> <span className="text-ink-muted">(hasn’t signed in yet)</span>
                       </span>
                     ))}
                     {a.maintainers.length + a.waitingEditors.length === 0 ? <span className="font-semibold text-warning">No one assigned</span> : null}
                   </td>
-                  <td className="px-4 py-3"><StatusBadge status={a.status} /></td>
+                  <td className="px-4 py-3">
+                    <StatusBadge status={a.status} />
+                    {a.interested > 0 ? (
+                      <Link href={`${base}/staff/activities/${a.id}/interested`} className="mt-1.5 block font-semibold whitespace-nowrap text-brand underline underline-offset-2">
+                        {a.interested} interested<span className="sr-only"> in {a.name}</span>
+                      </Link>
+                    ) : null}
+                  </td>
                   <td className="px-4 py-3">{formatDate(a.updatedAt, ctx.school.timezone)}</td>
                   <td className="px-4 py-3">{a.lastVerifiedAt ? formatDate(a.lastVerifiedAt, ctx.school.timezone) : "Never"}</td>
                   <td className="px-4 py-3">

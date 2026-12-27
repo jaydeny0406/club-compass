@@ -5,10 +5,12 @@ import type { Season } from "./catalog";
 import { NOT_PROVIDED } from "./format";
 import type { Meeting } from "./schedule";
 
-type MeetingTimes = Pick<Meeting, "recurrence_type" | "weekdays" | "month_weeks" | "start_time" | "end_time" | "start_date" | "end_date" | "season">;
-type SchoolYear = { startDate: string; endDate: string };
+export type MeetingTimes = Pick<Meeting, "recurrence_type" | "weekdays" | "month_weeks" | "start_time" | "end_time" | "start_date" | "end_date" | "season">;
+export type SchoolYear = { startDate: string; endDate: string };
 /** From the first day up to, not including, the last. */
 type Period = { from: string; to: string };
+/** Part of the year with the same meetings every week, and the hours they take. */
+export type Stretch = Period & { hours: number };
 
 export type WeeklyHours = {
   /** Rounded to half hours. The same number twice when the schedule never changes. */
@@ -63,36 +65,78 @@ function activePeriod(m: MeetingTimes, year: SchoolYear): Period {
   return { from: m.start_date ?? year.startDate, to: addDays(m.end_date ?? year.endDate, 1) };
 }
 
-export function weeklyHours(meetings: MeetingTimes[], year: SchoolYear): WeeklyHours | null {
+/** The school year in order, one item for every change in hours. Weeks without a meeting are left out. */
+function stretches(meetings: MeetingTimes[], year: SchoolYear): Stretch[] {
   const counted = meetings.flatMap((m) => {
     const minutes = minutesPerWeek(m);
     return minutes ? [{ minutes, ...activePeriod(m, year) }] : [];
   });
-
-  // Every stretch of the year with the same meetings, and how many days each total lasts.
   const changes = [...new Set(counted.flatMap((m) => [m.from, m.to]))].sort();
-  const days = new Map<number, number>();
-  for (const [i, from] of changes.slice(0, -1).entries()) {
+  const found = changes.slice(0, -1).flatMap((from, i) => {
     const running = counted.filter((m) => m.from <= from && from < m.to);
-    if (running.length === 0) continue;
-    const hours = toHalfHours(running.reduce((sum, m) => sum + m.minutes, 0));
-    days.set(hours, (days.get(hours) ?? 0) + daysIn({ from, to: changes[i + 1]! }));
+    if (running.length === 0) return [];
+    return [{ from, to: changes[i + 1]!, hours: toHalfHours(running.reduce((sum, m) => sum + m.minutes, 0)) }];
+  });
+  return joinEqual(found);
+}
+
+function joinEqual(list: Stretch[]): Stretch[] {
+  const joined: Stretch[] = [];
+  for (const next of list) {
+    const last = joined.at(-1);
+    if (last && last.to === next.from && last.hours === next.hours) last.to = next.to;
+    else joined.push({ ...next });
   }
+  return joined;
+}
+
+/**
+ * The same stretches for a drawing. A light one of less than four weeks right before or after a
+ * busier one becomes part of it, just like it doesn't count in the range below.
+ */
+export function yearStretches(meetings: MeetingTimes[], year: SchoolYear): Stretch[] {
+  let list = stretches(meetings, year);
+  for (;;) {
+    const i = list.findIndex(
+      (s, n) =>
+        daysIn(s) < LIGHT_WEEKS_MIN_DAYS &&
+        [list[n - 1], list[n + 1]].some((other) => other && other.hours > s.hours && (other.to === s.from || other.from === s.to)),
+    );
+    if (i < 0) return list;
+    const { from, to, hours } = list[i]!;
+    const before = list[i - 1];
+    list = joinEqual(
+      list.flatMap((s, n) => {
+        if (n === i) return [];
+        const takesOver = before && before.to === from && before.hours > hours ? n === i - 1 : n === i + 1;
+        return [takesOver ? { ...s, from: s.from < from ? s.from : from, to: s.to > to ? s.to : to } : s];
+      }),
+    );
+  }
+}
+
+export function weeklyHours(meetings: MeetingTimes[], year: SchoolYear): WeeklyHours | null {
+  // How many days of the year each number of hours lasts.
+  const days = new Map<number, number>();
+  for (const s of stretches(meetings, year)) days.set(s.hours, (days.get(s.hours) ?? 0) + daysIn(s));
   if (days.size === 0) return null;
 
   const max = Math.max(...days.keys());
   const lasting = [...days].filter(([, length]) => length >= LIGHT_WEEKS_MIN_DAYS).map(([hours]) => hours);
-  return { min: Math.min(max, ...lasting), max, partial: counted.length < meetings.length };
+  return { min: Math.min(max, ...lasting), max, partial: meetings.some((m) => !minutesPerWeek(m)) };
 }
 
-/** "About 1.5 hrs/week", "1.5–3.5 hrs/week", or "Varies". */
-export function formatWeeklyHours(meetings: MeetingTimes[], year: SchoolYear): string {
+const UNITS = { short: ["hr/week", "hrs/week"], long: ["hour a week", "hours a week"] } as const;
+
+/** "About 1.5 hrs/week", "1.5–3.5 hrs/week", or "Varies". The long version writes "hours a week". */
+export function formatWeeklyHours(meetings: MeetingTimes[], year: SchoolYear, words: keyof typeof UNITS = "short"): string {
   const hours = weeklyHours(meetings, year);
   if (!hours) return meetings.some((m) => m.recurrence_type === "VARIES") ? "Varies" : NOT_PROVIDED;
   const { min, max, partial } = hours;
-  const unit = max === 1 ? "hr/week" : "hrs/week";
+  const [one, many] = UNITS[words];
+  const unit = max === 1 ? one : many;
   if (partial) return `At least ${min < max ? `${min}–${max}` : max} ${unit}`;
-  if (max < 1) return "Under 1 hr/week";
+  if (max < 1) return `Under 1 ${one}`;
   if (min === max) return `About ${max} ${unit}`;
   return min < 1 ? `Up to ${max} ${unit}` : `${min}–${max} ${unit}`;
 }

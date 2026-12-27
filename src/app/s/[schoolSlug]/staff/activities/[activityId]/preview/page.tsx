@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { loadEditor } from "@/features/activities/editor-data";
 import { ActivityProfileView } from "@/components/activity/profile-view";
-import { scheduleSections } from "@/components/activity/schedule-view";
+import { InterestPanel } from "@/features/interest/interest-panel";
+import { joinStatusFor } from "@/lib/activities/join-input";
 import { REVIEW_STEP } from "@/lib/activities/questionnaire";
 import { todayInZone } from "@/lib/dates/zoned";
 import { StatusBadge } from "@/components/activity/badges";
@@ -17,6 +18,9 @@ export default async function PreviewPage({ params }: PageProps<"/s/[schoolSlug]
   const { ctx, record, completeness } = await loadEditor(schoolSlug, activityId);
   const base = `/s/${schoolSlug}/staff/activities/${activityId}`;
   const openImport = ctx.role === "ADMIN" ? await findOpenImport(ctx.school.id, activityId) : null;
+  const timeZone = ctx.school.timezone;
+  const today = todayInZone(timeZone);
+  const isClosed = joinStatusFor(record, timeZone, today).state === "CLOSED";
 
   return (
     <div className="space-y-6">
@@ -42,7 +46,12 @@ export default async function PreviewPage({ params }: PageProps<"/s/[schoolSlug]
         </div>
       </div>
 
-      <ActivityProfileView record={record} {...scheduleSections(record, ctx.school.timezone, todayInZone(ctx.school.timezone))} />
+      <ActivityProfileView
+        record={record}
+        timeZone={timeZone}
+        today={today}
+        interest={isClosed ? undefined : <InterestPanel schoolSlug={schoolSlug} activityId={activityId} activityName={record.activity.name} student={null} />}
+      />
 
       {ctx.role === "ADMIN" && !openImport ? (
         <section aria-labelledby="admin-review" className={`${cardClass} space-y-3 p-5`}>

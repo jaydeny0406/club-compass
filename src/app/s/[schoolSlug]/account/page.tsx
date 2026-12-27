@@ -23,10 +23,16 @@ export default async function AccountPage({ params }: PageProps<"/s/[schoolSlug]
           </div>
         ))}
       </dl>
-      <p className="text-sm text-ink-muted">
-        Club Compass only stores your school email and name. Your saved plans and personal schedule are private to
-        you. Staff and administrators can&apos;t see them.
-      </p>
+      <div className="space-y-2 text-sm text-ink-muted">
+        <p>Club Compass stores your name and school email. The activities you save are private: staff and administrators can’t see them.</p>
+        {role === "STUDENT" ? (
+          <p>
+            When you press “I’m interested” on a club’s page, that club’s teachers and your school’s administrators can see what you send: your name, school
+            email, grade, student ID number, and whether you’re new to the club. If you change your mind, press “No longer interested” on the club’s page.
+            Then they only see your name, your email and the date.
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }

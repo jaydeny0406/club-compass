@@ -4,6 +4,7 @@ import { PASSWORD } from "../../scripts/local-test-accounts.mjs";
 
 export const ACCOUNTS = {
   student: "student1@stu.naperville203.org",
+  otherStudent: "student2@stu.naperville203.org",
   sponsor: "sponsor@naperville203.org",
   coach: "coach@naperville203.org",
   teacher: "teacher@naperville203.org",

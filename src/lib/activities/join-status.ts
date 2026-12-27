@@ -84,7 +84,7 @@ export function computeJoinStatus(input: JoinInput, today: string): JoinStatus {
     case "VARIES":
       return { state: "CHECK", label: JOIN_STATE_LABEL.CHECK, detail: "Joining depends on the situation. Contact the sponsor to ask." };
     default:
-      return { state: "CHECK", label: JOIN_STATE_LABEL.CHECK, detail: "Joining details weren't provided. Contact the sponsor to ask." };
+      return { state: "CHECK", label: JOIN_STATE_LABEL.CHECK, detail: "The club hasn't said when new members can join. Contact the sponsor to ask." };
   }
 }
 

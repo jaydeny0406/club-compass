@@ -12,8 +12,22 @@ test("students can browse and read an activity on a phone", async ({ page }) => 
   await page.goto("/s/nnhs/explore");
   await expectNoHorizontalScroll(page);
   await page.getByRole("link", { name: "Science Olympiad" }).click();
-  await expect(page.getByTestId("join-answer")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Can I join?" })).toBeVisible();
   await expectNoHorizontalScroll(page);
+});
+
+test("the interest form fits on a phone", async ({ page }) => {
+  await signIn(page, ACCOUNTS.student);
+  await page.goto("/s/nnhs/activities/science-bowl");
+  const button = page.getByRole("button", { name: "I’m interested" });
+  await expect(button).toHaveAttribute("data-ready", "true");
+  await button.click();
+  const form = page.getByRole("dialog");
+  await form.getByRole("button", { name: "Send" }).scrollIntoViewIfNeeded();
+  await expect(form.getByRole("button", { name: "Send" })).toBeInViewport();
+  await expectNoHorizontalScroll(page);
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await expect(form).toHaveCount(0);
 });
 
 test("staff can use the questionnaire on a phone", async ({ page }) => {

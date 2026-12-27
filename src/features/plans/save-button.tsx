@@ -2,7 +2,8 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CONNECTION_ERROR } from "@/lib/activities/errors";
-import { buttonClass } from "@/components/ui/styles";
+import { Icon } from "@/components/ui/icon";
+import { bannerButtonClass, buttonClass } from "@/components/ui/styles";
 import { setSavedAction } from "./actions";
 
 /** "Save" toggle for an activity. Updates instantly and rolls back if saving fails. */
@@ -12,12 +13,15 @@ export function SaveButton({
   activityName,
   initiallySaved,
   refreshOnChange = false,
+  onBanner = false,
 }: {
   schoolSlug: string;
   activityId: string;
   activityName: string;
   initiallySaved: boolean;
   refreshOnChange?: boolean;
+  /** On the club page's colored banner. */
+  onBanner?: boolean;
 }) {
   const router = useRouter();
   const [saved, setSaved] = useState(initiallySaved);
@@ -51,13 +55,13 @@ export function SaveButton({
         disabled={pending}
         data-ready={ready ? "true" : undefined}
         onClick={toggle}
-        className={buttonClass(saved ? "primary" : "secondary", "sm")}
+        className={onBanner ? bannerButtonClass("filled") : buttonClass(saved ? "primary" : "secondary", "sm")}
       >
-        <span aria-hidden="true">{saved ? "★" : "☆"}</span>
+        {onBanner ? <Icon name="star" filled={saved} /> : <span aria-hidden="true">{saved ? "★" : "☆"}</span>}
         {saved ? "Saved" : "Save"}
       </button>
       {error ? (
-        <span role="alert" className="text-xs text-danger">
+        <span role="alert" className={onBanner ? "mt-1 text-sm font-medium" : "text-xs text-danger"}>
           {error}
         </span>
       ) : null}

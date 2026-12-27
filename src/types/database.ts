@@ -121,6 +121,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"activity_interests": {
+                  Row: {
+                    "academic_year_id": string,"activity_id": string,"added_at": string | null,"created_at": string,"grade": number | null,"id": string,"interested_at": string,"is_new": boolean | null,"school_id": string,"student_email": string,"student_name": string,"student_number": string | null,"updated_at": string,"user_id": string,"withdrawn_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "academic_year_id": string,"activity_id": string,"added_at"?: string | null,"created_at"?: string,"grade"?: number | null,"id"?: string,"interested_at"?: string,"is_new"?: boolean | null,"school_id": string,"student_email": string,"student_name": string,"student_number"?: string | null,"updated_at"?: string,"user_id": string,"withdrawn_at"?: string | null
+                  }
+                  Update: {
+                    "academic_year_id"?: string,"activity_id"?: string,"added_at"?: string | null,"created_at"?: string,"grade"?: number | null,"id"?: string,"interested_at"?: string,"is_new"?: boolean | null,"school_id"?: string,"student_email"?: string,"student_name"?: string,"student_number"?: string | null,"updated_at"?: string,"user_id"?: string,"withdrawn_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "activity_interests_academic_year_id_school_id_fkey"
+      columns: ["academic_year_id","school_id"]
+isOneToOne: false
+      referencedRelation: "academic_years"
+      referencedColumns: ["id","school_id"]
+    },{
+      foreignKeyName: "activity_interests_activity_id_school_id_fkey"
+      columns: ["activity_id","school_id"]
+isOneToOne: false
+      referencedRelation: "activities"
+      referencedColumns: ["id","school_id"]
+    },{
+      foreignKeyName: "activity_interests_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"activity_profiles": {
                   Row: {
                     "academic_year_id": string,"activity_id": string,"approx_participants": number | null,"created_at": string,"created_by": string | null,"id": string,"imported_at": string | null,"join_any_time": Database["public"]['Enums']["answer"] | null,"join_type": Database["public"]['Enums']["join_type"] | null,"join_type_other": string | null,"join_window_end": string | null,"join_window_note": string | null,"last_verified_at": string | null,"major_events_per_year": number | null,"natures": (Database["public"]['Enums']["activity_nature"])[],"published_at": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"schedule_notes": string | null,"school_id": string,"seasons": (Database["public"]['Enums']["season"])[],"service_hours": Database["public"]['Enums']["answer"] | null,"signup_url": string | null,"social_links": (string)[],"sponsors": NonNullable<Json>,"status": Database["public"]['Enums']["profile_status"],"student_leaders": NonNullable<Json>,"submitted_at": string | null,"summary": string | null,"team_format": Database["public"]['Enums']["team_format"] | null,"typical_session": string | null,"updated_at": string,"updated_by": string | null,"website_url": string | null
@@ -511,6 +543,9 @@ isOneToOne: false
 "remove_directory_import":
 { Args: { "p_import_id": string }; Returns: number
                            },
+"send_interest":
+{ Args: { "p_activity_id": string,"p_grade": number,"p_is_new": boolean,"p_name": string,"p_student_number": string }; Returns: undefined
+                           },
 "set_activity_categories":
 { Args: { "p_activity_id": string,"p_additional_category_ids"?: (string)[],"p_primary_category_id": string }; Returns: undefined
                            },
@@ -522,6 +557,9 @@ isOneToOne: false
                            },
 "skip_import_items":
 { Args: { "p_import_id": string,"p_item_ids": (string)[],"p_skip": boolean }; Returns: undefined
+                           },
+"withdraw_interest":
+{ Args: { "p_activity_id": string }; Returns: undefined
                            }
           }
           Enums: {

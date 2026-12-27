@@ -19,8 +19,8 @@ select results_eq(
      where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')
      order by 1 $$,
   $$ values ('assign_activity_editor'::text), ('claim_import_items'::text), ('claim_school_memberships'::text), ('create_activity_draft'::text),
-     ('finish_import_items'::text), ('remove_directory_import'::text), ('set_activity_categories'::text), ('set_activity_saved'::text),
-     ('set_import_item_target'::text), ('skip_import_items'::text) $$,
+     ('finish_import_items'::text), ('remove_directory_import'::text), ('send_interest'::text), ('set_activity_categories'::text),
+     ('set_activity_saved'::text), ('set_import_item_target'::text), ('skip_import_items'::text), ('withdraw_interest'::text) $$,
   'signed-in users can call only the app RPCs listed here');
 
 select is_empty(

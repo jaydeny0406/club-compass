@@ -33,6 +33,12 @@ export function toPersonInputs(value: unknown): PersonInput[] {
   return parsePeople(value).map((p) => ({ name: p.name, title: p.title ?? "", email: p.email ?? "" }));
 }
 
+/** "Ms. Patel" -> "MP", "Avery Stone" -> "AS". */
+export function initials(name: string): string {
+  const letters = name.replace(/\(.*?\)/g, " ").split(/\s+/).flatMap((word) => /\p{L}/u.exec(word)?.[0].toUpperCase() ?? []);
+  return letters.length < 2 ? (letters[0] ?? "") : letters[0]! + letters.at(-1)!;
+}
+
 /** "Ms. Patel (Head sponsor)" */
 export function formatPerson(person: Person): string {
   return person.title ? `${person.name} (${person.title})` : person.name;

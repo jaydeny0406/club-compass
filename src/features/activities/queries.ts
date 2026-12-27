@@ -185,6 +185,9 @@ export type ActivitySummary = {
   lacksEndTime: boolean;
   /** A hidden draft of an import that isn't finished yet (admins only). */
   inOpenImport: boolean;
+  /** Students who pressed "I'm interested" this year, and how many of them no teacher marked as added. */
+  interested: number;
+  toAdd: number;
 };
 
 /** True until someone confirms a page that was filled in from the school's directory. */
@@ -207,11 +210,18 @@ async function listSummaries(schoolId: string, onlyUserId: string | null): Promi
        activity_profiles(status, updated_at, last_verified_at, imported_at, academic_year_id, recurring_meetings(start_time, end_time)),
        activity_staff_invites(email),
        directory_import_items(mode, status),
+       interested:activity_interests(count),
+       to_add:activity_interests(count),
        ${staffEmbed}(user_id, title, user:user_profiles!activity_staff_user_id_fkey(display_name, email))`,
     )
     .eq("school_id", schoolId)
     .eq("is_retired", false)
     .eq("activity_profiles.academic_year_id", year.id)
+    .eq("interested.academic_year_id", year.id)
+    .is("interested.withdrawn_at", null)
+    .eq("to_add.academic_year_id", year.id)
+    .is("to_add.withdrawn_at", null)
+    .is("to_add.added_at", null)
     .order("name");
   if (onlyUserId) query = query.eq("activity_staff.user_id", onlyUserId);
   const { data, error } = await query;
@@ -233,6 +243,8 @@ async function listSummaries(schoolId: string, onlyUserId: string | null): Promi
     }[];
     activity_staff_invites: { email: string }[];
     directory_import_items: { mode: string; status: string }[];
+    interested: { count: number }[];
+    to_add: { count: number }[];
     activity_staff: { user_id: string; title: string | null; user: { display_name: string | null; email: string } | null }[];
   };
 
@@ -254,6 +266,8 @@ async function listSummaries(schoolId: string, onlyUserId: string | null): Promi
       needsCheck: needsImportCheck(profile),
       lacksEndTime: (profile?.recurring_meetings ?? []).some(lacksEndTime),
       inOpenImport: profile?.status !== "PUBLISHED" && isOpenImportDraft(row.directory_import_items),
+      interested: row.interested[0]?.count ?? 0,
+      toAdd: row.to_add[0]?.count ?? 0,
     };
   });
 }

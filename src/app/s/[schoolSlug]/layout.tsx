@@ -20,7 +20,7 @@ export default async function SchoolLayout({ children, params }: LayoutProps<"/s
 
   return (
     <CompareProvider schoolSlug={school.slug}>
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col overflow-x-clip">
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center justify-between gap-3">

@@ -15,7 +15,7 @@ import { PageCheck } from "@/features/import/page-check";
 import { findOpenImport } from "@/features/import/queries";
 import { EventEditor } from "@/features/scheduling/event-editor";
 import { MeetingEditor } from "@/features/scheduling/meeting-editor";
-import { JoinAnswer } from "@/components/activity/schedule-view";
+import { JoinAnswer } from "@/components/activity/join-answer";
 import { StatusBadge } from "@/components/activity/badges";
 import { RequiredTag } from "@/components/forms/required-tag";
 import { Notice } from "@/components/ui/notice";

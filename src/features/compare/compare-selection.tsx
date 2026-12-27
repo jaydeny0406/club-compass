@@ -2,7 +2,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { buttonClass } from "@/components/ui/styles";
+import { Icon } from "@/components/ui/icon";
+import { bannerButtonClass, buttonClass } from "@/components/ui/styles";
 
 export const MAX_COMPARE = 4;
 export const MIN_COMPARE = 2;
@@ -78,10 +79,19 @@ function useCompare(): CompareState {
   return ctx;
 }
 
-/** "Compare" checkbox on an activity card. */
-export function CompareToggle({ id, name }: { id: string; name: string }) {
+/** "Compare" checkbox on an activity card, or as a button on the club page's colored banner. */
+export function CompareToggle({ id, name, onBanner = false }: { id: string; name: string; onBanner?: boolean }) {
   const { selected, toggle } = useCompare();
   const checked = selected.some((s) => s.id === id);
+  if (onBanner) {
+    return (
+      <label className={bannerButtonClass("outline", "relative cursor-pointer has-[:checked]:bg-white/20 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-white")}>
+        <input type="checkbox" checked={checked} onChange={() => toggle({ id, name })} className="absolute inset-0 size-full cursor-pointer opacity-0" />
+        <Icon name={checked ? "check" : "compare"} />
+        Compare<span className="sr-only"> {name}</span>
+      </label>
+    );
+  }
   return (
     <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-line px-3 text-sm font-semibold has-[:checked]:border-brand has-[:checked]:bg-brand-soft">
       <input type="checkbox" checked={checked} onChange={() => toggle({ id, name })} className="size-4 accent-[var(--color-brand)]" />

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { practiceText } from "../../src/features/import/practice-reader";
-import { removeTestData } from "./cleanup";
+import { removeTestData } from "./test-data";
 import { ACCOUNTS, pickTime, signIn } from "./helpers";
 
 // The whole club import with the made-up practice directory: an administrator uploads it, settles
@@ -175,11 +175,12 @@ test("students find the clubs and see what the document says", async ({ page }) 
   // The page's own title (level 1): the card in Explore has the same name.
   await expect(page.getByRole("heading", { level: 1, name: named("Kite Club") })).toBeVisible({ timeout: 45_000 });
   // What the club does during the year is part of the summary.
-  await expect(page.locator("article header").getByRole("listitem").filter({ hasText: /kite/i })).toHaveCount(3);
-  await expect(page.getByRole("region", { name: "When it meets" })).toContainText("Tuesdays · 3:15–4:15 PM");
-  await expect(page.getByRole("region", { name: "What it is" })).toContainText("Service hours");
+  const about = page.getByRole("region", { name: "About Our Club" });
+  await expect(about.getByRole("listitem").filter({ hasText: /kite/i })).toHaveCount(3);
+  await expect(about).toContainText("service hours");
+  await expect(page.getByRole("region", { name: "Meeting details" })).toContainText("Tuesdays, 3:15–4:15 PM");
   await expect(page.locator("main")).not.toContainText("$15");
-  const contact = page.getByRole("region", { name: "Leaders and contact" });
+  const contact = page.getByRole("region", { name: "Club leadership" });
   await expect(contact).toContainText("teacher@naperville203.org");
   // A student leader's name is shown, never their email.
   await expect(contact).toContainText("Avery Stone · President");

@@ -24,6 +24,7 @@ activity_profiles 1──* recurring_meetings
 activity_profiles 1──* activity_events
 activities 1──* activity_staff_invites  (editing access waiting for a teacher's first sign-in)
 schools 1──* directory_imports 1──* directory_import_items *──0..1 activities  (decision 012)
+activities 1──* activity_interests *──1 user_profiles   (one per student and academic year, decision 015)
 
 Reserved for later milestones (not created yet):
 schools 1──* invitations              (M7)
@@ -64,6 +65,7 @@ tables have `updated_at` (maintained by trigger).
 | activity_profiles | id*, school_id*, activity_id*, academic_year_id*, status*; questionnaire fields (all optional at the database level while drafting; see section 8); submitted_at, published_at, last_verified_at, review_note, reviewed_by, updated_by |
 | recurring_meetings | id*, school_id*, activity_id*, profile_id*, title, recurrence_type*, weekdays* (ISO 1-7), month_weeks* (monthly meetings: 1-4, -1 = last), start_time, end_time, start_date, end_date, season, location, attendance_requirement*, schedule_precision*, notes, sort_order* |
 | activity_events | id*, school_id*, activity_id*, profile_id*, title*, event_type*, starts_at* (timestamptz), ends_at, all_day*, location, attendance_requirement*, event_status*, description, external_url, travel_note, show_on_calendar* |
+| activity_interests | id*, school_id*, activity_id*, academic_year_id*, user_id*, student_name*, student_email* (copied from the account), grade, is_new, student_number (all three required until the student is no longer interested, then erased), interested_at*, added_at (a teacher put them on the club's email list), withdrawn_at |
 
 Database checks enforce shape rules that never depend on the step a staff member is on: time
 ranges are ordered, the summary is at most 200 words, sponsors and student leaders are lists of
@@ -94,6 +96,8 @@ supplies a role.
 | Read other users' profiles | ✗ | ✗ | members of own school |
 | Anything in another school | ✗ | ✗ | ✗ |
 | Private plans / busy blocks (M5-M6) | own only | ✗ | ✗ in normal UI |
+| Say "I'm interested", correct it, take it back | own only | ✗ | ✗ |
+| See a club's interested students, mark them as added | ✗ | assigned only | ✓ (own school) |
 
 `ADMIN` is the school-level operations role. It can later be split into `SCHOOL_ADMIN` and
 `PLATFORM_ADMIN` by adding an enum value and a separate platform table, without touching
@@ -129,6 +133,9 @@ activity entities.
   Imports are changed by `claim_import_items`, `set_import_item_target`, `finish_import_items`,
   `skip_import_items` and `remove_directory_import`, which check for an admin of that school
   themselves. Which activity an import writes to can't be changed any other way.
+* Students write to `activity_interests` only through `send_interest` and `withdraw_interest`, which take
+  the email from the account and check the role and that the activity is published. Teachers can only
+  change `added_at`.
 * The Next.js server re-checks the same rules (`src/lib/permissions`) to give friendly
   redirects, but the database is the source of truth. The service-role key is only used by local
   scripts and is never imported by app code (`scripts/check-secrets.mjs` fails the build if it is).
@@ -188,6 +195,7 @@ A profile is **stale** when it has not been verified since the current year's `s
     /activities/[activityId]/schedule   → redirects to edit?step=3
     /activities/[activityId]/events     → redirects to edit?step=4
     /activities/[activityId]/preview
+    /activities/[activityId]/interested   students who said "I'm interested" (decision 015)
   /admin                            layout: ADMIN
     /activities                     all activities, statuses, review actions
     /import                         upload the school's club document; earlier imports
@@ -206,7 +214,7 @@ src/
   app/                    routes only; thin pages that call features/ and lib/
   proxy.ts                session refresh + signed-out redirect (Next 16 "proxy", formerly middleware)
   components/             presentational building blocks shared across features
-    activity/             student-facing activity page, badges, schedule/event/join views
+    activity/             student-facing club page (decision 014), cards, badges
     forms/                accessible field components for plain forms
     layout/               school header navigation, sign-out button
     ui/                   notices and shared class names (buttons, inputs, cards)
@@ -214,6 +222,7 @@ src/
     auth/                 Google button, local test sign-in, post-sign-in routing
     activities/           queries, questionnaire actions, step form, step nav, review step
     scheduling/           meeting and event editors and their actions
+    interest/             the "I'm interested" form and the teacher's list (decision 015)
     admin/                admin list filters (M7 adds assignment and invitations)
     import/               club document import: AI reader, practice reader, check screen (decision 012)
   lib/                    framework-free logic (unit tested)
@@ -291,7 +300,9 @@ docs/                     this package, decisions, milestone reports
 | School A reads School B drafts or users | All policies scoped by `school_id` membership; composite FKs; cross-school pgTAP tests |
 | Self-promotion to STAFF/ADMIN | Memberships writable only by that school's admins; the claim RPC derives the role from the verified Google email domain and never grants ADMIN |
 | Service-role key leaks to browser | Only `NEXT_PUBLIC_SUPABASE_URL` and publishable key reach the client; secret scan in `npm run check` |
-| Over-collection | No GPA, grades, student ID, demographics. Profiles hold email + optional display name only |
+| Over-collection | No GPA or demographics. Profiles hold email + optional display name only. Grade and student ID number are asked for only when a student says "I'm interested" (decision 015); the school has to agree to that before real students use it |
+| Someone else reads the details a student sent to a club | Readable only by that student, the club's own teachers and the school's admins (RLS, pgTAP deny tests). Grade, student ID number and new/returning are erased when the student is no longer interested |
+| Someone signs up another student | The email comes from the account, never from the form; only the student's own entry can be sent or taken back |
 | Student leader contact details exposed | Optional and typed by staff: name, title and school email only, visible to signed-in members of the school. The database rejects any other detail, such as a phone number. Imports never add student emails (decision 013) |
 | Student details in a school's document reach the AI service | Student and personal emails and phone numbers are taken out in the browser and again on the server; the admin must confirm the school allows it, enforced by the database; the file is never uploaded, and its text is erased when the import is done (decision 012) |
 | A document tricks the AI into publishing something | The text is passed as information, answers have a fixed format, every fact is checked against the document, only staff-domain emails get access, and an admin checks before anything is public |

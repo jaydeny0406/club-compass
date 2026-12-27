@@ -4,11 +4,14 @@ import { notFound } from "next/navigation";
 import { requireArea } from "@/lib/auth/session";
 import { loadPublishedActivity } from "@/features/activities/queries";
 import { ActivityProfileView } from "@/components/activity/profile-view";
-import { scheduleSections } from "@/components/activity/schedule-view";
+import { Icon } from "@/components/ui/icon";
 import { todayInZone } from "@/lib/dates/zoned";
 import { formatDate } from "@/lib/activities/format";
 import { loadSavedActivityIds } from "@/features/plans/queries";
 import { SaveButton } from "@/features/plans/save-button";
+import { InterestPanel } from "@/features/interest/interest-panel";
+import { loadInterestStart } from "@/features/interest/queries";
+import { joinStatusFor } from "@/lib/activities/join-input";
 import { CompareToggle } from "@/features/compare/compare-selection";
 
 export async function generateMetadata({ params }: PageProps<"/s/[schoolSlug]/activities/[activitySlug]">): Promise<Metadata> {
@@ -19,31 +22,53 @@ export async function generateMetadata({ params }: PageProps<"/s/[schoolSlug]/ac
 export default async function ActivityPage({ params }: PageProps<"/s/[schoolSlug]/activities/[activitySlug]">) {
   const { schoolSlug, activitySlug } = await params;
   const ctx = await requireArea(schoolSlug, "student");
-  const [record, saved] = await Promise.all([
+  const [record, saved, interestStart] = await Promise.all([
     loadPublishedActivity(ctx.school.id, activitySlug),
     loadSavedActivityIds(ctx.school.id, ctx.user.id),
+    ctx.role === "STUDENT" ? loadInterestStart(ctx.school.id, ctx.user) : null,
   ]);
   if (!record) notFound();
 
-  return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href={`/s/${schoolSlug}/explore`} className="text-sm font-semibold text-brand">
-          ← All activities
-        </Link>
-        <div className="flex flex-wrap items-center gap-2">
-          <CompareToggle id={record.activity.id} name={record.activity.name} />
-          <SaveButton
-            schoolSlug={schoolSlug}
-            activityId={record.activity.id}
-            activityName={record.activity.name}
-            initiallySaved={saved.has(record.activity.id)}
-          />
-        </div>
+  const { activity } = record;
+  const timeZone = ctx.school.timezone;
+  const today = todayInZone(timeZone);
+  const student = interestStart?.(activity.id) ?? null;
+  // A club that is closed for the season takes no new names, but whoever signed up can still change that.
+  const showInterest = Boolean(student?.sent) || joinStatusFor(record, timeZone, today).state !== "CLOSED";
+  const toolbar = (
+    <>
+      <Link href={`/s/${schoolSlug}/explore`} className="flex min-h-10 items-center gap-2 text-[0.9375rem] font-medium underline-offset-4 hover:underline">
+        <Icon name="back" />
+        All activities
+      </Link>
+      <div className="flex flex-wrap items-start gap-2.5">
+        <CompareToggle id={activity.id} name={activity.name} onBanner />
+        <SaveButton schoolSlug={schoolSlug} activityId={activity.id} activityName={activity.name} initiallySaved={saved.has(activity.id)} onBanner />
       </div>
-      <ActivityProfileView record={record} {...scheduleSections(record, ctx.school.timezone, todayInZone(ctx.school.timezone))} />
-      <p className="text-sm text-ink-muted">
-        Information provided by the activity&apos;s staff. Last updated {formatDate(record.profile.updated_at, ctx.school.timezone)}.
+    </>
+  );
+
+  return (
+    // The banner starts right below the site's own header.
+    <div className="-mt-6 space-y-6 sm:-mt-8">
+      <ActivityProfileView
+        record={record}
+        timeZone={timeZone}
+        today={today}
+        toolbar={toolbar}
+        interest={
+          showInterest ? (
+            <InterestPanel
+              schoolSlug={schoolSlug}
+              activityId={activity.id}
+              activityName={activity.name}
+              student={student && { ...student, sentOn: student.sent && formatDate(student.sent.sentAt, timeZone) }}
+            />
+          ) : undefined
+        }
+      />
+      <p className="text-[0.90625rem] text-ink-muted">
+        Information provided by the activity&apos;s staff. Last updated {formatDate(record.profile.updated_at, timeZone)}.
       </p>
     </div>
   );

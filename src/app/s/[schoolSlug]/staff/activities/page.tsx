@@ -5,7 +5,8 @@ import { requireArea } from "@/lib/auth/session";
 import { listMyActivities } from "@/features/activities/queries";
 import { formatDate } from "@/lib/activities/format";
 import { STAFF_GROUPS, staffGroupFor, type StaffGroupKey } from "@/lib/activities/lifecycle";
-import { CategoryChip, StatusBadge } from "@/components/activity/badges";
+import { CategoryChip, Pill, StatusBadge } from "@/components/activity/badges";
+import { Icon } from "@/components/ui/icon";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 
 export const metadata: Metadata = { title: "My Activities" };
@@ -90,6 +91,20 @@ export default async function MyActivitiesPage({ params }: PageProps<"/s/[school
                             </li>
                           ) : null}
                         </ul>
+                      ) : null}
+                      {a.status === "PUBLISHED" || a.interested > 0 ? (
+                        <Link
+                          href={`/s/${schoolSlug}/staff/activities/${a.id}/interested`}
+                          className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm font-semibold hover:bg-brand-soft"
+                        >
+                          <Icon name="hand" className="text-brand" />
+                          {a.interested} interested {a.interested === 1 ? "student" : "students"}
+                          <span className="sr-only"> in {a.name}</span>
+                          {a.toAdd > 0 ? <Pill tone="warning">{a.toAdd} to add</Pill> : null}
+                          <span aria-hidden="true" className="ml-auto">
+                            →
+                          </span>
+                        </Link>
                       ) : null}
                       <div className="mt-auto flex flex-wrap gap-2">
                         <Link href={`/s/${schoolSlug}/staff/activities/${a.id}/edit?step=1`} className={buttonClass("primary", "sm")}>

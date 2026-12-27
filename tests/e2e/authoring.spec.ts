@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { removeTestData } from "./cleanup";
+import { removeTestData } from "./test-data";
 import { ACCOUNTS, pickTime, signIn } from "./helpers";
 
 // One staff -> admin -> student loop. Tests run in order and share the database state.
@@ -140,23 +140,26 @@ test("admin reviews and publishes; student sees it", async ({ page, browser }) =
   await expect(student).toHaveURL(/\/activities\//);
   await expect(student.getByRole("heading", { name: NAME })).toBeVisible();
   await expect(student.getByText("Play chess, learn openings, and compete in friendly tournaments.")).toBeVisible();
-  const contact = student.getByRole("region", { name: "Leaders and contact" });
+  const contact = student.getByRole("region", { name: /^Club leadership/ });
   await expect(contact).toContainText("Ms. Patel · Sponsor");
   await expect(contact).toContainText("Mr. Lee");
   await expect(contact).toContainText("Jordan K. · President");
   await expect(contact.getByRole("link", { name: "jordan.k@stu.naperville203.org" })).toBeVisible();
-  await expect(student.getByRole("region", { name: "What it is" })).toContainText("Service hours");
-  await expect(student.getByRole("region", { name: "Time commitment" })).toContainText("About 1 hr/week");
-  await expect(student.getByText("Not provided").first()).toBeVisible();
-  await expect(student.getByText("undefined")).toHaveCount(0);
-  await expect(student.getByText("null")).toHaveCount(0);
+  await expect(student.getByRole("region", { name: "About Our Club" })).toContainText("service hours");
+  await expect(student.getByRole("region", { name: "Meeting details" })).toContainText("About 1 hour a week");
+  // Questions without an answer are left out.
+  await expect(student.locator("article")).not.toContainText(/not provided|undefined|null/i);
   await studentContext.close();
 });
 
 test("preview matches the student page", async ({ page, browser }) => {
+  // Everything but the row with Compare and Save, which is only there for students.
+  const contentOf = (on: Page) => on.locator("article h1, article header ul, article section").allInnerTexts();
   await signIn(page, ACCOUNTS.sponsor);
   await page.goto(editUrl.replace(/\/edit$/, "/preview"));
-  const previewText = await page.locator("article").innerText();
+  await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
+  const previewText = await contentOf(page);
+  expect(previewText.length).toBeGreaterThan(5);
 
   const studentContext = await browser.newContext();
   const student = await studentContext.newPage();
@@ -164,8 +167,8 @@ test("preview matches the student page", async ({ page, browser }) => {
   await student.goto("/s/nnhs/explore");
   await student.getByRole("link", { name: NAME }).click();
   await expect(student).toHaveURL(/\/activities\//);
-  const studentText = await student.locator("article").innerText();
-  expect(previewText).toBe(studentText);
+  await expect(student.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
+  expect(await contentOf(student)).toEqual(previewText);
   await studentContext.close();
 });
 

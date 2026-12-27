@@ -4,7 +4,7 @@ import { ACCOUNTS, signIn } from "./helpers";
 test.describe.configure({ mode: "serial" });
 
 /** Titles of the seeded demo clubs only, so activities added locally don't affect these tests. */
-const cardTitles = (page: Page) => page.locator("main ul > li article h2").filter({ hasText: /^Science (Bowl|Olympiad)$/ });
+const cardTitles = (page: Page) => page.locator("main ul > li article :is(h2, h3)").filter({ hasText: /^Science (Bowl|Olympiad)$/ });
 
 async function openExplore(page: Page, query = "") {
   await page.goto(`/s/nnhs/explore${query}`);
@@ -115,6 +115,7 @@ test("students save activities to a private Saved Activities list", async ({ pag
   await expect(page).toHaveURL(/\/saved$/);
   await expect(page.getByRole("heading", { name: "Saved Activities" })).toBeVisible();
   await expect(cardTitles(page)).toHaveText(["Science Olympiad"]);
+  await expect(page.getByRole("region", { name: "Saved (1)" })).toContainText("Only you can see this list.");
   // Old "My Plan" links still work.
   await page.goto("/s/nnhs/my-plan");
   await expect(page).toHaveURL(/\/saved$/);
@@ -122,7 +123,7 @@ test("students save activities to a private Saved Activities list", async ({ pag
   // Another student does not see it.
   const other = await browser.newContext();
   const otherPage = await other.newPage();
-  await signIn(otherPage, "student2@stu.naperville203.org");
+  await signIn(otherPage, ACCOUNTS.otherStudent);
   await otherPage.goto("/s/nnhs/saved");
   await expect(otherPage.getByText("You haven't saved any activities yet.")).toBeVisible();
   await other.close();
