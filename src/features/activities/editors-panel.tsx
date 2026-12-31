@@ -2,6 +2,7 @@
 // The teachers who can edit this page. Only administrators see it.
 import { useId, useState } from "react";
 import { ActionNotice } from "@/components/ui/action-notice";
+import { EmailText } from "@/components/ui/email-text";
 import { buttonClass, cardClass, inputClass } from "@/components/ui/styles";
 import { InviteButton, type Sender } from "@/features/admin/message-buttons";
 import { useAdminAction } from "@/features/admin/use-admin-action";
@@ -40,7 +41,9 @@ export function EditorsPanel({ sender, club, editors }: { sender: Sender; club: 
             <li key={person.userId} className="flex items-start justify-between gap-2">
               <span className="min-w-0">
                 <span className="block font-medium break-words">{person.name}</span>
-                <span className="block break-words text-ink-muted">{person.email}</span>
+                <span className="block text-ink-muted">
+                  <EmailText>{person.email}</EmailText>
+                </span>
                 {person.hasAccess ? null : <span className="block font-medium text-warning">Access is turned off</span>}
               </span>
               {removeButton(person.name, { userId: person.userId })}
@@ -48,7 +51,9 @@ export function EditorsPanel({ sender, club, editors }: { sender: Sender; club: 
           ))}
           {editors.waiting.map((person) => (
             <li key={person.email} className="space-y-1.5">
-              <span className="block font-medium break-words">{person.email}</span>
+              <span className="block font-medium">
+                <EmailText>{person.email}</EmailText>
+              </span>
               <span className="block text-ink-muted">Hasn’t signed in yet{person.invitedAt ? `, invited ${formatDate(person.invitedAt, timeZone)}` : ""}</span>
               <div className="flex flex-wrap items-center gap-1.5">
                 <InviteButton sender={sender} email={person.email} clubs={[club.name]} invited={person.invitedAt !== null} />

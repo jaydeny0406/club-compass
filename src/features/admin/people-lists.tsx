@@ -7,6 +7,7 @@ import { TextField } from "@/components/forms/fields";
 import { useFormAction } from "@/components/forms/use-form-action";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { ActionNotice } from "@/components/ui/action-notice";
+import { EmailText } from "@/components/ui/email-text";
 import { Notice } from "@/components/ui/notice";
 import { Cell, Row, RowTitle, StackTable } from "@/components/ui/stack-table";
 import { buttonClass } from "@/components/ui/styles";
@@ -25,7 +26,11 @@ function Person({ name, email, you }: { name: string; email: string; you?: boole
       <span className="block text-base font-semibold break-words">
         {name} {you ? <span className="font-normal text-ink-muted">(you)</span> : null}
       </span>
-      {name === email ? null : <span className="block text-sm break-all text-ink-muted">{email}</span>}
+      {name === email ? null : (
+        <span className="block text-sm text-ink-muted">
+          <EmailText>{email}</EmailText>
+        </span>
+      )}
     </>
   );
 }
@@ -115,7 +120,9 @@ export function WaitingList({ sender, teachers }: { sender: Sender; teachers: Wa
         {teachers.map((teacher) => (
           <Row key={teacher.email}>
             <RowTitle>
-              <span className="text-base font-semibold break-all">{teacher.email}</span>
+              <span className="text-base font-semibold">
+                <EmailText>{teacher.email}</EmailText>
+              </span>
             </RowTitle>
             <Cell label="Clubs">
               <Clubs schoolSlug={schoolSlug} clubs={teacher.clubs} />

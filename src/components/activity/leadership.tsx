@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { ClubCard } from "./club-card";
+import { EmailText } from "@/components/ui/email-text";
 import { Icon } from "@/components/ui/icon";
 import { siteName } from "@/lib/activities/links";
 import { initials, parsePeople, type Person } from "@/lib/activities/people";
@@ -25,8 +26,8 @@ function People({ title, people, strong }: { title: string; people: Person[]; st
                 {p.title ? <span className="text-ink-muted"> · {p.title}</span> : null}
               </p>
               {p.email ? (
-                <a href={`mailto:${p.email}`} className="-my-0.5 block py-1 text-[0.90625rem] break-all text-club-deep underline underline-offset-2">
-                  {p.email}
+                <a href={`mailto:${p.email}`} className="-my-0.5 block py-1 text-[0.90625rem] text-club-deep underline underline-offset-2">
+                  <EmailText>{p.email}</EmailText>
                 </a>
               ) : null}
             </div>

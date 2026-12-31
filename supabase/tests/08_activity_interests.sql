@@ -3,6 +3,8 @@
 begin;
 select plan(37);
 select tests.setup();
+-- Entries from trying out the site. They are back when this test ends.
+delete from public.activity_interests;
 
 -- ------------------------------------------------------------------ a student sends their details
 select tests.act_as('10000000-0000-4000-8000-000000000001');

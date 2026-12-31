@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Link } from "@/components/ui/link";
 import { CategoryChip, StatusBadge } from "@/components/activity/badges";
 import { SearchForm } from "@/components/forms/search-form";
+import { EmailText } from "@/components/ui/email-text";
 import { Notice } from "@/components/ui/notice";
 import { Cell, Row, RowTitle, StackTable } from "@/components/ui/stack-table";
 import { buttonClass, cardClass } from "@/components/ui/styles";
@@ -170,7 +171,7 @@ function Teachers({ club, timeZone }: { club: ActivitySummary; timeZone: string 
       ))}
       {club.waitingEditors.map((t) => (
         <li key={t.email}>
-          <span className="break-all">{t.email}</span>
+          <EmailText>{t.email}</EmailText>
           <span className="block text-sm text-ink-muted">{t.invitedAt ? `Invited ${formatDate(t.invitedAt, timeZone)}` : "Not invited yet"}</span>
         </li>
       ))}

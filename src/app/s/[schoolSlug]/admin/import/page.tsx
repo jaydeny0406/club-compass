@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Notice } from "@/components/ui/notice";
+import { loadCurrentYear } from "@/features/activities/queries";
 import { ToolHeader } from "@/features/admin/tool-header";
+import { YearFirstNotice } from "@/features/admin/year-first-notice";
 import { checkAiConnection } from "@/features/import/ai-reader";
 import { ImportForm } from "@/features/import/import-form";
 import { ImportList } from "@/features/import/import-list";
@@ -14,7 +16,7 @@ export const metadata: Metadata = { title: "Import clubs" };
 export default async function ImportClubsPage({ params }: PageProps<"/s/[schoolSlug]/admin/import">) {
   const { schoolSlug } = await params;
   const { school } = await requireArea(schoolSlug, "admin");
-  const [imports, domains] = await Promise.all([listImports(school.id), loadDomains(school.id)]);
+  const [imports, domains, year] = await Promise.all([listImports(school.id), loadDomains(school.id), loadCurrentYear(school.id)]);
 
   return (
     <div className="space-y-6">
@@ -23,10 +25,16 @@ export default async function ImportClubsPage({ params }: PageProps<"/s/[schoolS
         title="Import clubs from a document"
         intro="Upload the document or spreadsheet your school already has about its clubs. Each club gets a page with everything the document says, so teachers only have to keep it up to date. You check the clubs before students see them."
       />
-      <Suspense>
-        <AiStatus />
-      </Suspense>
-      <ImportForm schoolSlug={schoolSlug} domains={domains} practiceMode={practiceModeEnabled} />
+      {year ? (
+        <>
+          <Suspense>
+            <AiStatus />
+          </Suspense>
+          <ImportForm schoolSlug={schoolSlug} domains={domains} practiceMode={practiceModeEnabled} />
+        </>
+      ) : (
+        <YearFirstNotice schoolSlug={schoolSlug} isAdmin />
+      )}
       <section aria-labelledby="imports" className="space-y-3">
         <h2 id="imports" className="text-xl font-bold">
           Your imports

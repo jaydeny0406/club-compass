@@ -4,7 +4,8 @@ import { signIn } from "./helpers";
 import { openTestSchool, publishTestClub, signedIn } from "./test-data";
 
 // Runs top to bottom in a school of its own, because these tools change things for a whole school.
-test.describe.configure({ mode: "serial" });
+// Every test follows several people, one after the other, and that takes a while.
+test.describe.configure({ mode: "serial", timeout: 180_000 });
 
 let school: Awaited<ReturnType<typeof openTestSchool>>;
 let admin = "";

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Link } from "@/components/ui/link";
 import { redirect } from "next/navigation";
 import { SignOutButton } from "@/components/layout/sign-out-button";
+import { EmailText } from "@/components/ui/email-text";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { listMyActivities } from "@/features/activities/queries";
 import { requireMembership } from "@/lib/auth/session";
@@ -26,7 +27,11 @@ export default async function InvitationPage({ params }: PageProps<"/s/[schoolSl
     redirect(clubs.length === 1 ? `${myActivities}/${clubs[0]!.id}/edit?step=1&welcome=1` : `${myActivities}?welcome=1`);
   }
 
-  const email = <strong className="break-words text-ink">{user.email}</strong>;
+  const email = (
+    <strong className="text-ink">
+      <EmailText>{user.email}</EmailText>
+    </strong>
+  );
   return (
     <section className={`${cardClass} mx-auto max-w-lg space-y-4 p-6`}>
       {state === "EXPIRED" ? (

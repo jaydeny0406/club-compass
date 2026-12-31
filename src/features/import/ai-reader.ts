@@ -14,7 +14,7 @@ const MODEL = "claude-opus-5-6";
 const OUTLINE_LIMIT = { maxTokens: 64_000, milliseconds: 280_000 };
 const CLUB_LIMIT = { maxTokens: 16_000, milliseconds: 220_000 };
 
-const NOT_CONNECTED = "The AI service isn't connected. Ask the person who runs this site to connect it (the steps are in the README).";
+const NOT_CONNECTED = "The AI service isn't connected. Ask the person who runs this site to connect it (the steps are in the guide for going online).";
 
 type Question<T> = { schema: z.ZodType<T>; instructions: string; request: string; limit: { maxTokens: number; milliseconds: number } };
 

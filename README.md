@@ -9,9 +9,22 @@ Naperville North High School (NNHS), but nothing in the code or schema assumes N
 * Design decisions: [`docs/decisions/`](docs/decisions)
 * Milestone reports: [`docs/milestones/`](docs/milestones)
 
+## Guides
+
+| Guide | For |
+|---|---|
+| [Going online](docs/guides/going-online.md) | whoever sets the site up and runs it: every step, updates, backups, problems |
+| [Administrators](docs/guides/admin-setup.md) ([PDF](docs/guides/pdf/Club%20Compass%20-%20guide%20for%20administrators.pdf)) | the school's administrators |
+| [Teachers](docs/guides/teachers.md) ([PDF](docs/guides/pdf/Club%20Compass%20-%20guide%20for%20teachers.pdf)) | teachers and sponsors |
+| [Showing Club Compass](docs/guides/demo-script.md) | a demo of about 8 minutes, with what to click and what to say |
+
+After a change to one of the two guides for the school, `node scripts/make-guide-pdfs.mjs` makes the PDF
+files again.
+
 ## Status
 
-Milestones 0-8 are complete: secure multi-school foundation with Google sign-in and roles, the staff
+Milestones 0-9 are complete, except that the site isn't online yet. That needs accounts that only its
+owner can make. What is there: secure multi-school foundation with Google sign-in and roles, the staff
 activity questionnaire (autosave, preview, review and publishing), structured schedules, events and
 joining windows, and the student side (Explore, Saved Activities and Compare). Every account has a
 private week calendar that saves by itself and marks what overlaps in red. Every club can have a
@@ -20,7 +33,7 @@ Administrators have a to-do list, invitations that go out from their own email, 
 categories and settings, and one button that starts a new school year. They can also import the club
 document their school already has. Every page works on phones and with the keyboard only. See
 [`docs/milestones/`](docs/milestones) for what each milestone delivered and how it was tested. Next:
-Milestone 9, guides and going online.
+going online, and after that the optional Milestone 10, "Find activities that fit me".
 
 ## Local test accounts
 
@@ -84,8 +97,10 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 ```
 
 To use a key instead, add `ANTHROPIC_API_KEY=...` to `.env.local` (git-ignored) and restart
-`npm run dev`. The import page says whether the service is connected. A directory of about 50 clubs
-should cost a few dollars, and the account's owner can set a spending limit in the Console.
+`npm run dev`. For the site on the internet, see step 9 of the
+[guide for going online](docs/guides/going-online.md#step-9-let-the-site-read-your-club-document). The
+import page says whether the service is connected. A directory of about 50 clubs should cost a few
+dollars, and the account's owner can set a spending limit in the Console.
 
 **Before uploading a real directory**, get the school's or district's permission: names in the
 document are sent to the AI service. Student emails, personal emails and phone numbers are taken out
@@ -109,14 +124,16 @@ To enable Google locally:
    ```
 4. Restart Supabase: `npm run db:stop` then `npm run db:start`.
 
-For a hosted Supabase project, enable the Google provider in the dashboard, add
-`https://<project>.supabase.co/auth/v1/callback` as the redirect URI in Google, and add
-`https://<your-site>/auth/callback` to Supabase's allowed redirect URLs.
+For the site on the internet, see steps 2 and 4 of the
+[guide for going online](docs/guides/going-online.md#step-2-signing-in-with-google).
 
 ## When something doesn't work
 
 * **"This site can't be reached."** Start Docker Desktop, then `npm run db:start` and `npm run dev`.
 * **The local test accounts can't sign in.** The database isn't running yet: `npm run db:start`.
+* **"Something went wrong" and a code, or "Something went wrong while saving".** The reason is in the
+  window where `npm run dev` runs, next to that code (`digest`) or after "Database error". Online, it is
+  in the logs of the hosting service. What people typed isn't in there.
 * **A picture can't be saved** on your own computer, and the storage service's log says `42P10`. The
   local database was set up by a newer version of that service, and lacks an index. This adds it:
   ```powershell
@@ -141,7 +158,8 @@ For a hosted Supabase project, enable the Google provider in the dashboard, add
 | `db:seed-users` | Create local test accounts and staff assignments |
 
 `node scripts/make-practice-directory.mjs` makes the files in `samples/` again after a change to
-`src/features/import/practice-directory.ts`.
+`src/features/import/practice-directory.ts`. `.\club-compass.cmd supabase …` runs the Supabase tool
+without a global Node install, for example `.\club-compass.cmd supabase migration up` after an update.
 
 ## Environment variables
 
@@ -150,13 +168,11 @@ secret/service-role key is used only by local scripts (read live from `supabase 
 never be added to app code; `npm run check:secrets` enforces this. The optional
 `ANTHROPIC_API_KEY` is only used on the server and must never get a `NEXT_PUBLIC_` name.
 
-## Deploying (outline, finalized in Milestone 9)
+## Deploying
 
-1. Create a hosted Supabase project; run `npx supabase link` and `npx supabase db push`.
-2. Enable the Google provider; disable email sign-ups.
-3. Deploy to Vercel with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and
-   `NEXT_PUBLIC_SITE_URL`. Do **not** set `NEXT_PUBLIC_ENABLE_PASSWORD_LOGIN`. For the club
-   document import, add `ANTHROPIC_API_KEY` as a server-only secret and allow requests of up to 5
-   minutes (the import page asks for this with `maxDuration`).
-4. Insert the school row (name, slug, timezone, email domains) and grant the first admin
-   membership with SQL.
+[Putting Club Compass online](docs/guides/going-online.md) has every step, with the commands and the SQL:
+a hosted Supabase project, Google sign-in, Vercel, the school, and the first administrator. It also covers
+updates, backups, error codes and requests about personal data.
+
+The database for the internet starts empty: `supabase/seed.sql` is only for your own computer. For a demo,
+`supabase/demo-clubs.sql` adds 14 made-up clubs. It refuses to run at a school that has clubs already.

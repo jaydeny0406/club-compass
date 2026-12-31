@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ChoiceGroup, TextField } from "@/components/forms/fields";
 import { Dialog } from "@/components/ui/dialog";
+import { EmailText } from "@/components/ui/email-text";
 import { Icon } from "@/components/ui/icon";
 import { Notice } from "@/components/ui/notice";
 import { clubButtonClass } from "@/components/ui/styles";
@@ -122,7 +123,7 @@ export function InterestPanel({ schoolSlug, activityId, activityName, student }:
               <p className="font-medium">School email</p>
               <p className="flex min-h-11 items-center gap-2.5 rounded-lg border border-line bg-canvas px-3 py-2">
                 <Icon name="lock" className="text-ink-muted" />
-                <span className="min-w-0 break-all">{student?.email ?? "The email the student signed in with"}</span>
+                <span className="min-w-0">{student ? <EmailText>{student.email}</EmailText> : "The email the student signed in with"}</span>
               </p>
               <p className="text-sm text-ink-muted">Always the email you signed in with.</p>
             </div>

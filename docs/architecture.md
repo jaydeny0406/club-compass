@@ -294,10 +294,12 @@ supabase/
   migrations/             ordered SQL migrations, one per milestone (source of truth for schema)
   tests/                  pgTAP tests: roles, RLS allow/deny, isolation, privileges
   seed.sql                local demo data only
+  demo-clubs.sql          made-up clubs for a demo on the internet, only for an empty school
 samples/                  made-up club directory (PDF, Word, Excel, CSV) to try the import with
 scripts/                  local tooling (env configure, seed users, type gen, secret scan)
 tests/e2e/                Playwright journeys
 docs/                     this package, decisions, milestone reports
+docs/guides/              for the people who use and run the site: going online, administrators, teachers, demo
 ```
 
 ## 8. Staff questionnaire form architecture
@@ -376,6 +378,13 @@ docs/                     this package, decisions, milestone reports
 * `supabase/seed.sql` creates two demo schools (NNHS and a second school for isolation tests),
   academic years and representative activities. Local test accounts are created by
   `npm run db:seed-users` through the Auth admin API (never in production).
+* **On the internet** (decision 021): a Supabase project and a Vercel project, set up by hand with
+  `docs/guides/going-online.md`. The site needs two public settings, and an optional key for the AI
+  service. The database starts empty; a demo can load `supabase/demo-clubs.sql`.
+* **Errors:** a page that fails shows a code, and the server's log has the reason next to the same code.
+  Unexpected database errors while saving are logged too (`describeDatabaseError`), without what was typed.
+* **Backups:** daily by Supabase (paid plan), and by hand before bigger changes. The guide has the
+  commands for both directions. They were tried.
 * Tests:
   * Vitest unit tests for join status, schedule summaries, timezone conversion, validation
     schemas, completeness and permission helpers; React Testing Library for key form components.
@@ -401,5 +410,5 @@ docs/                     this package, decisions, milestone reports
 | 6 | Personal calendar & conflicts | own events, saved clubs and school in one week; exact overlaps that never block; private | done (m6) |
 | 7 | Admin portal & resilience | assignment, invitations, rollover, stale data | done (m7) |
 | 8 | Mobile / a11y / performance QA | core tasks on phone and Chromebook; no critical accessibility defects; pages load reliably; errors fail gracefully | done (m8) |
-| 9 | Demo data & deployment | | |
+| 9 | Demo data & deployment | demo data apart from real data; every step for going online written down and tried; guides for administrators and teachers; demo script; recovery instructions | done except going online itself, which needs the owner's accounts (m9) |
 | 10 | Optional "Find activities that fit me" | | |

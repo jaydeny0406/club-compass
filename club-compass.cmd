@@ -1,6 +1,6 @@
 @echo off
 setlocal
-rem Runs an npm script with the project-local Node.js in .tools\ (no global Node install needed).
+rem Runs an npm script, or the Supabase tool, with the project-local Node.js in .tools\ (no global Node install needed).
 set "PROJECT_ROOT=%~dp0"
 set "NODE_DIR=%PROJECT_ROOT%.tools\node-v24.20.0-win-x64"
 set "DOCKER_USER_BIN=%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin"
@@ -16,7 +16,12 @@ set "PATH=%NODE_DIR%;%PATH%"
 if exist "%DOCKER_USER_BIN%\docker.exe" set "PATH=%DOCKER_USER_BIN%;%PATH%"
 if exist "%DOCKER_SYSTEM_BIN%\docker.exe" set "PATH=%DOCKER_SYSTEM_BIN%;%PATH%"
 cd /d "%PROJECT_ROOT%"
+if /i "%~1"=="supabase" goto supabase
 call "%NODE_DIR%\npm.cmd" run %*
+exit /b %errorlevel%
+
+:supabase
+call "%NODE_DIR%\npx.cmd" %*
 exit /b %errorlevel%
 
 :usage
@@ -32,4 +37,5 @@ echo   db:seed-users  Create local test accounts for every role
 echo   db:test        Database security (RLS) tests
 echo   db:types       Regenerate src/types/database.ts
 echo   test:e2e       Browser tests (uses installed Microsoft Edge)
+echo   supabase ...   The Supabase tool, for example: supabase migration up
 exit /b 1

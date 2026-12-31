@@ -216,15 +216,28 @@ describe("completeness", () => {
 });
 
 describe("friendly database errors", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("lists missing required answers by their questionnaire labels", () => {
     const message = describeDatabaseError({ code: "23514", hint: "missing_required_fields", message: "Some required information is missing: summary, meeting_schedule" });
     expect(message).toContain("Summary");
     expect(message).toContain("Meeting schedule");
   });
-  it("hides raw permission errors", () => {
+  it("hides raw permission errors, and keeps them in the server's log", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(describeDatabaseError({ code: "42501", message: "new row violates row-level security policy" })).toBe(
       "You don't have permission to make that change.",
     );
+    expect(log).toHaveBeenCalledWith("Database error", { code: "42501", message: "new row violates row-level security policy" });
+  });
+  it("doesn't log refusals that were meant for the person, and never logs what someone typed", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(describeDatabaseError({ code: "42501", message: "Only an administrator can do this." })).toBe("Only an administrator can do this.");
+    expect(describeDatabaseError({ code: "23505", message: "duplicate key value violates unique constraint" })).toContain("already used");
+    expect(log).not.toHaveBeenCalled();
+    expect(describeDatabaseError({ code: "22P02", message: 'invalid input syntax for type date: "my private note"' })).toContain("Something went wrong");
+    expect(JSON.stringify(log.mock.calls)).toContain("22P02");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("private");
   });
 });
 

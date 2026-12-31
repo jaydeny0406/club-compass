@@ -6,7 +6,6 @@ const status = localSupabaseStatus();
 const managed = {
   NEXT_PUBLIC_SUPABASE_URL: status.API_URL,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: status.PUBLISHABLE_KEY,
-  NEXT_PUBLIC_SITE_URL: "http://localhost:3000",
   NEXT_PUBLIC_ENABLE_PASSWORD_LOGIN: "true",
 };
 

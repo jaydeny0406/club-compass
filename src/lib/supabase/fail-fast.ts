@@ -10,6 +10,10 @@ const MAX_CONNECTION_FAILURES = 4;
  *
  * After giving up, no more requests are sent. A late retry could otherwise use up the refresh token
  * after the response (and its cookies) had already gone out, which would sign the user out.
+ *
+ * "Too many requests" counts as a failed connection. All visitors reach Supabase through the few
+ * addresses of our own server, so one busy minute can use up its limit. supabase-js would take that
+ * answer as the end of the session, and sign the user out.
  */
 export function createFailFast(maxFailures = MAX_CONNECTION_FAILURES, baseFetch: typeof fetch = (...args) => fetch(...args)) {
   let failures = 0;
@@ -21,6 +25,7 @@ export function createFailFast(maxFailures = MAX_CONNECTION_FAILURES, baseFetch:
     if (gaveUp) throw new TypeError("Supabase is unreachable.");
     try {
       const response = await baseFetch(input, init);
+      if (response.status === 429) throw new TypeError("Supabase has too many requests right now.");
       failures = 0;
       return response;
     } catch (error) {

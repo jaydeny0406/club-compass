@@ -339,6 +339,8 @@ select is((select updated_at from public.activity_profiles where id = '00000000-
   'and the page of the club does not look newer than it is');
 
 -- ------------------------------------------------------------------ setting up a new school (docs/guides/going-online.md)
+-- A new project on supabase.com doesn't give the server key this right by itself.
+grant insert on public.schools to service_role;
 set local role service_role;
 select lives_ok(
   $$ insert into public.schools (slug, name, timezone, staff_email_domains) values ('new-school', 'New School', 'America/Chicago', '{new-school.test}') $$,

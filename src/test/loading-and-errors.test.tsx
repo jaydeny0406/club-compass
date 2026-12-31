@@ -55,10 +55,17 @@ describe("the line on top while a page loads", () => {
 describe("messages when something went wrong", () => {
   it("offers to try a page that failed again", async () => {
     const retry = vi.fn();
-    render(<PageError retry={retry} />);
+    render(<PageError error={new Error("secret reason")} retry={retry} />);
     expect(screen.getByRole("alert")).toHaveTextContent("Everything you saved before is still there.");
+    expect(screen.getByRole("alert")).toHaveTextContent("tell your school's Club Compass administrator.");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("secret reason");
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it("shows the code that is in the server's log too", () => {
+    render(<PageError error={Object.assign(new Error("secret reason"), { digest: "1234567890" })} retry={vi.fn()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("administrator and give them this code: 1234567890.");
   });
 
   it("scrolls to a refusal, and leaves the page where it is after a success", () => {

@@ -103,7 +103,7 @@ function ControlsForm({ query, categoryOptions, typeOptions, children, onApplied
       className="space-y-4"
       data-pending={pending ? "true" : undefined}
     >
-      <fieldset>
+      <fieldset hidden={categoryOptions.length === 0}>
         <legend className="mb-2 text-sm font-semibold">Browse by category</legend>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           {categoryOptions.map((c) => (

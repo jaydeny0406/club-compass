@@ -5,6 +5,7 @@ import { staffPageTitle } from "@/features/activities/page-title";
 import { loadEditableRecord } from "@/features/activities/queries";
 import { InterestedList, type ListedStudent } from "@/features/interest/interested-list";
 import { loadInterestedStudents } from "@/features/interest/queries";
+import { EmailText } from "@/components/ui/email-text";
 import { Notice } from "@/components/ui/notice";
 import { cardClass } from "@/components/ui/styles";
 import { formatDate } from "@/lib/activities/format";
@@ -80,7 +81,7 @@ export default async function InterestedStudentsPage({ params }: Props) {
             {left.map((s) => (
               <li key={s.id} className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 py-2.5">
                 <span className="min-w-0">
-                  <span className="font-semibold">{s.name}</span> <span className="break-all">{s.email}</span>
+                  <span className="font-semibold">{s.name}</span> <EmailText>{s.email}</EmailText>
                 </span>
                 <span className="text-sm text-ink-muted">Since {formatDate(s.withdrawnAt!, timeZone)}</span>
               </li>

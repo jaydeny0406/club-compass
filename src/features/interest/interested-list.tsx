@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { Pill } from "@/components/activity/badges";
+import { EmailText } from "@/components/ui/email-text";
 import { Icon } from "@/components/ui/icon";
 import { Notice } from "@/components/ui/notice";
 import { Cell, Row, RowTitle, StackTable } from "@/components/ui/stack-table";
@@ -98,8 +99,8 @@ export function InterestedList({ schoolSlug, activityId, fileName, students }: P
               <span className="text-base font-semibold break-words md:text-[0.9375rem]">{s.name}</span>
             </RowTitle>
             <Cell label="School email">
-              <a href={`mailto:${s.email}`} className="-my-0.5 inline-block py-0.5 break-all text-brand underline underline-offset-2 md:break-normal">
-                {s.email}
+              <a href={`mailto:${s.email}`} className="-my-0.5 inline-block py-0.5 text-brand underline underline-offset-2 md:whitespace-nowrap">
+                <EmailText>{s.email}</EmailText>
               </a>
             </Cell>
             <Cell label="Grade">{s.grade}</Cell>
