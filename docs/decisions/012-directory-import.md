@@ -42,6 +42,8 @@ keep their pages up to date instead of typing everything again.
   verified Google address.
 * Only the school's own staff email domains are accepted, checked by the database. A student can
   never get editing access. An address with a likely typo is suggested, never changed silently.
+* A teacher whose access an administrator turned off (decision 018) doesn't get a club. The card says so,
+  and the club is published once the access is back on or the teacher is unticked.
 * Administrators can change this later with the **"Who can edit"** panel on every activity.
 * Teachers are not emailed. They see a "please check this page" note until they press "Everything
   is up to date".

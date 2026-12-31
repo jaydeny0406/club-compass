@@ -32,6 +32,41 @@ things in the site itself:
 * The hosting service would have used a newer Node.js than the one everything was tested with. The version
   is fixed now.
 
+## The last check of everything
+
+At the end, two separate code reviews went over all the work of that day: one over the calendar, the pictures
+and saving, the other over the tools for administrators, the import and the database. Each found seven
+mistakes. A third one checked only these fixes, and found that two of them weren't complete. The browser tests
+then showed one more, in three places. A fourth review of the newest changes found six more situations, most
+of them only with quick clicks on a slow connection. Everything is fixed, and has tests.
+
+**Saving, calendar and pictures**
+* When a new event couldn't be deleted again, the window closed as if it had worked. This was so in the
+  calendar and for meetings and events in the club form.
+* When a window was closed while something was missing, the last change was lost without a word.
+* "No, just once" and then "Yes, every week" brought back days that had been taken out. And someone who
+  picked such a day as the first one didn't see the event on it.
+* A save that finished late could change the address of the page someone had gone to in the meantime.
+* Someone who changed an event, a meeting or a step of the club form and opened it again right away could see
+  the old answers. The next change would have saved those again.
+* When two people had the same step of a club's form open, the one who saved last put the old answers of the
+  other one back, even with "Continue" and no change at all. Now only the answers that are new are saved.
+* After "Done", the cursor could jump out of the next box while someone was typing in it.
+* Loading a picture in a busy minute could sign someone out.
+* An old error stayed next to "Saved." in the settings.
+* When the files of an old picture couldn't be deleted, the teacher wasn't told.
+
+**Administrators, import and database**
+* When a club couldn't be deleted, its picture was gone already.
+* The account of an administrator who left couldn't always be deleted.
+* From a form that was still open, a club could get a category or format that had been taken away.
+* After importing this year's list, students still read "last year's info".
+* A teacher whose access was off was listed as "not signed in yet", with a button to invite them.
+* An address with a corrected typo came back wrong from an import that wasn't finished, also from clubs that
+  hadn't been read yet.
+* A new school year also deleted old events of teachers and administrators, although only students' events
+  were announced.
+
 ## How it was checked
 
 * **Setting up:** all migrations on an empty database without automatic rights, the school, the first
@@ -52,7 +87,8 @@ things in the site itself:
 * New: `docs/guides/`, `scripts/make-guide-pdfs.mjs`, `supabase/demo-clubs.sql`,
   `src/features/admin/year-first-notice.tsx`, `src/components/ui/email-text.tsx`. New tool for the PDF files:
   [marked](https://github.com/markedjs/marked) (only on a developer's computer).
-* No migration. No change to who may see or change what.
+* One migration, from the last check: `20261231233000_safer_admin_tools.sql`. Update an existing site with
+  `npx supabase migration up`. It changes no answers, and nobody can see more than before.
 
 ## Acceptance, from the product spec
 
@@ -70,13 +106,14 @@ things in the site itself:
 | Check | Result |
 | --- | --- |
 | Type check, lint, secret scan | pass |
-| Unit tests | 562 of 562 pass (4 new) |
-| Database tests | 506 of 506 pass |
+| Unit tests | 623 of 623 pass (65 new) |
+| Database tests | 523 of 523 pass (17 new) |
 | Production build | pass |
 | Browser tests (laptop and phone sizes) | 70 of 70 pass |
 
-The six browser tests for administrators had to run a second time. In the first run, with four groups at
-once on this laptop, the longest one ran out of its 90 seconds. They have three minutes now.
+All of this was run again after the last change. The browser tests passed in one go, without a second try. The
+six for administrators have three minutes each now, because 90 seconds were too short for the longest one when
+several groups run at once on a laptop.
 
 ## Known limits
 

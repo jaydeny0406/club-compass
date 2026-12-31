@@ -92,8 +92,10 @@ select '00000000-0000-4000-a000-000000000001'::uuid, '10000000-0000-4000-8000-00
 from (values ('Over', current_date - 5, '{}'::smallint[], null::date), ('Today', current_date, '{}', null), ('Coming', current_date + 5, '{}', null),
   ('Weekly, over', current_date - 90, '{1}', current_date - 1), ('Weekly, until today', current_date - 90, '{1}', current_date), ('Weekly, for good', current_date - 300, '{1}', null))
   as v (title, first_day, days, last_day);
-insert into public.personal_events (school_id, user_id, title, kind, start_time, end_time, start_date)
-values ('00000000-0000-4000-a000-000000000002', '10000000-0000-4000-8000-000000000007', 'Riverbend', 'WORK', '16:00', '18:00', current_date - 5);
+insert into public.personal_events (school_id, user_id, title, kind, start_time, end_time, start_date) values
+  ('00000000-0000-4000-a000-000000000002', '10000000-0000-4000-8000-000000000007', 'Riverbend', 'WORK', '16:00', '18:00', current_date - 5),
+  ('00000000-0000-4000-a000-000000000001', '10000000-0000-4000-8000-000000000003', 'Of a teacher', 'WORK', '16:00', '18:00', current_date - 5),
+  ('00000000-0000-4000-a000-000000000001', '10000000-0000-4000-8000-000000000005', 'Of an administrator', 'WORK', '16:00', '18:00', current_date - 5);
 delete from public.activity_log;
 
 -- ------------------------------------------------------------------ when it can't start
@@ -156,7 +158,7 @@ select tests.act_as_server();
 select is_empty($$ select 1 from public.activity_interests $$, 'names, grades and student IDs from "I''m interested" are deleted');
 select results_eq(
   $$ select title from public.personal_events order by title $$,
-  $$ values ('Coming'), ('Riverbend'), ('Today'), ('Weekly, for good'), ('Weekly, until today') $$,
+  $$ values ('Coming'), ('Of a teacher'), ('Of an administrator'), ('Riverbend'), ('Today'), ('Weekly, for good'), ('Weekly, until today') $$,
   'events of students that are over are deleted, at this school only');
 
 -- ------------------------------------------------------------------ afterwards

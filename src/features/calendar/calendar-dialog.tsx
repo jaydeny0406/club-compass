@@ -1,4 +1,4 @@
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Link } from "@/components/ui/link";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { Icon, type IconName } from "@/components/ui/icon";
@@ -6,53 +6,66 @@ import { Notice } from "@/components/ui/notice";
 import { buttonClass } from "@/components/ui/styles";
 import { CONNECTION_ERROR } from "@/lib/activities/errors";
 import { ATTENDANCE_OPTIONS } from "@/lib/activities/schedule";
-import type { CalendarItem, OwnEvent } from "@/lib/calendar/items";
+import { isOnDay, type CalendarItem, type OwnEvent } from "@/lib/calendar/items";
 import { kindColors, kindLabel } from "@/lib/calendar/kinds";
 import type { Overlap } from "@/lib/calendar/overlaps";
 import { formatDay } from "@/lib/calendar/week";
 import { DOUBT_TEXT, itemTime, repeatText } from "@/lib/calendar/words";
 import { deleteEventAction } from "./actions";
-import { EventForm, type EventStart, type SavedDays } from "./event-form";
+import { EventForm, type EventStart, type SaveEvent } from "./event-form";
 import { OverlapText } from "./overlap-text";
 
-/** What the window on top of the calendar shows. `event` is null for a club, which only teachers change. */
-export type DialogPage =
-  | { name: "DETAILS" | "CHANGE" | "DELETE"; item: CalendarItem; event: OwnEvent | null }
-  | { name: "FORM"; start: EventStart };
+/** What the window on top of the calendar shows. */
+export type DialogPage = { name: "DETAILS" | "CHANGE" | "DELETE"; item: CalendarItem } | { name: "FORM"; start: EventStart };
 
 type Props = {
   schoolSlug: string;
   page: DialogPage;
   onPage: (page: DialogPage) => void;
-  /** Everything that overlaps in the week that is shown. */
+  /** Everything with a time in the week that is shown, and what overlaps there. */
+  items: CalendarItem[];
   overlaps: Overlap[];
+  /** All of someone's own events. */
+  events: OwnEvent[];
+  /** The last change isn't on the calendar yet. */
+  saving: boolean;
   onClose: () => void;
-  onSaved: (days: SavedDays) => void;
-  onLost: (message: string) => void;
+  onSave: SaveEvent;
+  onLost: (text: string) => void;
 };
 
 const HEADING = "pr-10 text-[1.4375rem] leading-tight font-bold text-balance break-words outline-none";
 
-export function CalendarDialog({ schoolSlug, page, onPage, overlaps, onClose, onSaved, onLost }: Props) {
+export function CalendarDialog({ schoolSlug, page, onPage, items, overlaps, events, saving, onClose, onSave, onLost }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
+
+  // Someone can open an event while its last change is still being saved. Then the new version appears here.
+  const item = page.name === "FORM" ? null : (items.find((i) => i.key === page.item.key) ?? page.item);
+  // A club's meetings aren't in there: only its teachers change them, in its form.
+  const event = events.find((e) => item?.source.type === "OWN" && e.id === item.source.id) ?? null;
+  /** Its last change put it on another day, or this day is an event of its own now. */
+  const isGone = item?.source.type === "OWN" && !(event && isOnDay(event, item.day));
+  useEffect(() => {
+    if (isGone) dialog.current?.close();
+  }, [isGone]);
 
   const change = (event: OwnEvent, onlyDay: string | null) =>
     onPage({ name: "FORM", start: { event, onlyDay, date: onlyDay ?? event.date, start: event.start, end: event.end } });
 
   function content() {
-    if (page.name === "FORM") return <EventForm schoolSlug={schoolSlug} start={page.start} onSaved={onSaved} onLost={onLost} onClose={close} />;
-    const { item, event } = page;
+    if (page.name === "FORM") return <EventForm schoolSlug={schoolSlug} start={page.start} onSave={onSave} onLost={onLost} onClose={close} />;
+    if (!item) return null;
     if (page.name === "DETAILS" || !event) {
       return (
         <Details schoolSlug={schoolSlug} item={item} event={event} overlaps={overlaps.filter((o) => o.a.key === item.key || o.b.key === item.key)}>
           {event ? (
             <>
-              <button type="button" onClick={() => (event.weekdays.length > 0 ? onPage({ ...page, name: "CHANGE" }) : change(event, null))} className={buttonClass("primary")}>
+              <button type="button" disabled={saving} onClick={() => (event.weekdays.length > 0 ? onPage({ ...page, name: "CHANGE" }) : change(event, null))} className={buttonClass("primary")}>
                 <Icon name="pencil" />
-                Change
+                {saving ? "Saving…" : "Change"}
               </button>
-              <button type="button" onClick={() => onPage({ ...page, name: "DELETE" })} className={buttonClass("danger")}>
+              <button type="button" disabled={saving} onClick={() => onPage({ ...page, name: "DELETE" })} className={buttonClass("danger")}>
                 Delete
               </button>
             </>

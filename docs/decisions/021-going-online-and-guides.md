@@ -2,7 +2,7 @@
 
 Requested by the product owner on 2026-12-31: "A setup guide for admins, a short guide for teachers, a
 script for showing the site, and steps for going online (Milestone 9)." Going online itself waits for the
-owner, because it needs accounts that only they can make. No migration.
+owner, because it needs accounts that only they can make.
 
 ## The guides
 

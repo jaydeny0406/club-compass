@@ -9,11 +9,18 @@ type Enums = Database["public"]["Enums"];
 export type ItemStatus = Enums["import_item_status"];
 export type ItemMode = Enums["import_item_mode"];
 
+/** What an import did, or is going to do, with a club. */
+export type ImportUse = { mode: string; status: string; import: { status: string } | null };
+/** Made by an import that isn't finished, and not published or handed to a teacher yet. */
+export const isOpenImportDraft = (uses: ImportUse[]) =>
+  uses.some((u) => u.mode === "NEW" && u.status !== "PUBLISHED" && u.status !== "HANDED_OVER" && u.import?.status !== "DONE");
+
 /**
  * "editor": can edit this page already. "waiting": was given access before, and has it once they
- * sign in. The other two are new: "account" gets access right away, "first-sign-in" at that moment.
+ * sign in. The next two are new: "account" gets access right away, "first-sign-in" at that moment.
+ * "off": an administrator turned their access to the school off, so they can't get a club.
  */
-export type TeacherAccess = "editor" | "waiting" | "account" | "first-sign-in";
+export type TeacherAccess = "editor" | "waiting" | "account" | "first-sign-in" | "off";
 export type TeacherView = ImportTeacher & {
   access: TeacherAccess;
   /** Has one of the school's own staff addresses, so they can be ticked. */
@@ -90,7 +97,7 @@ export const canPublish = (club: Groupable) => ["ready", "existing"].includes(gr
 
 /** True when a teacher can edit the page once it is published or handed over. */
 export function hasEditor(club: Pick<ClubView, "teachers">): boolean {
-  return club.teachers.some((t) => hasAccess(t) || (t.include && Boolean(t.email)));
+  return club.teachers.some((t) => hasAccess(t) || (t.include && Boolean(t.email) && t.access !== "off"));
 }
 
 /** How many teachers get access when these clubs are published: right away, or when they first sign in. */

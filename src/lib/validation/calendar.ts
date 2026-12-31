@@ -29,6 +29,8 @@ export const personalEventSchema = z
     repeats: z.preprocess((v) => v === "yes", z.boolean()),
     weekdays: weekdays(7),
     until: optionalDay,
+    /** Days that were taken out before, as far as the form knows. */
+    skipped: z.preprocess(asList, z.array(z.string().refine(isCalendarDay)).max(1000)),
     location: z.preprocess(oneLine, z.string().max(120, "Keep this under 120 characters.")),
   })
   .superRefine((e, ctx) => {
@@ -48,6 +50,7 @@ export const personalEventSchema = z
     end_time: e.end_time!,
     weekdays: e.repeats ? e.weekdays : [],
     end_date: e.repeats ? e.until : null,
+    skipped_dates: e.repeats ? e.skipped : [],
     location: e.location || null,
   }));
 

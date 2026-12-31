@@ -11,10 +11,13 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isId } from "@/lib/validation/fields";
 import { removePictureFiles } from "./files";
 
-export type PictureResult = { ok: true } | { ok: false; message: string };
+type Refused = { ok: false; message: string };
+export type PictureResult = { ok: true } | Refused;
+/** `oldIsLeft`: the new picture is saved, but the files of the one before couldn't be deleted. */
+export type SavedPictureResult = { ok: true; oldIsLeft: boolean } | Refused;
 
-const NO_ACCESS: PictureResult = { ok: false, message: "You don't have permission to change this activity." };
-const NOT_SAVED: PictureResult = { ok: false, message: "The picture couldn't be saved. Please try again." };
+const NO_ACCESS: Refused = { ok: false, message: "You don't have permission to change this activity." };
+const NOT_SAVED: Refused = { ok: false, message: "The picture couldn't be saved. Please try again." };
 
 async function readPicture(answers: FormData, size: PictureSize): Promise<Uint8Array | null> {
   const file = answers.get(size);
@@ -24,7 +27,7 @@ async function readPicture(answers: FormData, size: PictureSize): Promise<Uint8A
 }
 
 /** Adds the club's picture, or puts it in place of the one it has. */
-export async function savePictureAction(schoolSlug: string, activityId: string, answers: FormData): Promise<PictureResult> {
+export async function savePictureAction(schoolSlug: string, activityId: string, answers: FormData): Promise<SavedPictureResult> {
   const ctx = await requireArea(schoolSlug, "staff");
   if (!isId(activityId) || !(answers instanceof FormData)) return NO_ACCESS;
   if (!(await canEditActivity(ctx.school.id, ctx.role, ctx.user.id, activityId))) return NO_ACCESS;
@@ -39,17 +42,18 @@ export async function savePictureAction(schoolSlug: string, activityId: string, 
     files.upload(pictureFile(picture, "large"), large, { contentType: "image/jpeg" }),
     files.upload(pictureFile(picture, "small"), small, { contentType: "image/jpeg" }),
   ]);
-  const { data: old } = await supabase.from("activity_pictures").select("file_key").eq("activity_id", activityId).maybeSingle();
-  const { error } = uploads.some((u) => u.error)
-    ? { error: null }
-    : await supabase.from("activity_pictures").upsert({ activity_id: activityId, school_id: ctx.school.id, file_key: picture.key });
-  if (error || uploads.some((u) => u.error)) {
+  const { data: old, error: unknown } = await supabase.from("activity_pictures").select("file_key").eq("activity_id", activityId).maybeSingle();
+  const ready = !unknown && uploads.every((u) => !u.error);
+  const { error } = ready
+    ? await supabase.from("activity_pictures").upsert({ activity_id: activityId, school_id: ctx.school.id, file_key: picture.key })
+    : { error: null };
+  if (!ready || error) {
     await removePictureFiles(supabase, activityId, [picture.key]);
     return error ? { ok: false, message: describeDatabaseError(error) } : NOT_SAVED;
   }
-  if (old) await removePictureFiles(supabase, activityId, [old.file_key]);
+  const oldIsGone = !old || (await removePictureFiles(supabase, activityId, [old.file_key]));
   revalidatePath(`/s/${schoolSlug}`, "layout");
-  return { ok: true };
+  return { ok: true, oldIsLeft: !oldIsGone };
 }
 
 /** Takes the picture off the site, and deletes its files for good. */

@@ -52,6 +52,15 @@ test("staff manages multiple weekly schedule rows, saved automatically", async (
   await edit.getByRole("button", { name: "Done" }).press("Enter");
   await expect(meetings.getByText("Saturdays · 9:00 AM–1:05 PM")).toBeVisible();
   await expect(row.getByRole("button", { name: /Edit/ })).toBeFocused();
+
+  // Opened again right after Done, the form starts with the new answers.
+  await row.getByRole("button", { name: /Edit/ }).click();
+  await pickTime(edit, "End time", "1:10 PM");
+  await edit.getByRole("button", { name: "Done" }).click();
+  await row.getByRole("button", { name: /Edit/ }).click();
+  await expect(edit.getByRole("group", { name: "End time" }).getByLabel("Minute")).toHaveValue("10");
+  await edit.getByRole("button", { name: "Done" }).click();
+  await expect(meetings.getByText("Saturdays · 9:00 AM–1:10 PM")).toBeVisible();
 });
 
 test("staff adds, edits and removes events, saved automatically", async ({ page }) => {
@@ -80,7 +89,16 @@ test("staff adds, edits and removes events, saved automatically", async ({ page 
   await edit.getByRole("group", { name: "Status" }).getByLabel("Tentative").check();
   await expect(edit.getByTestId("row-save-status")).toHaveText("Saved");
   await edit.getByRole("button", { name: "Done" }).click();
-  await expect(upcoming.getByRole("listitem").filter({ hasText: EVENT })).toContainText("Tentative");
+  await expect(row).toContainText("Tentative");
+
+  // Opened again right after Done, the form starts with the new answers.
+  await row.getByRole("button", { name: /Edit/ }).click();
+  await edit.getByLabel("Location").fill("Metea Valley HS");
+  await edit.getByRole("button", { name: "Done" }).click();
+  await row.getByRole("button", { name: /Edit/ }).click();
+  await expect(edit.getByLabel("Location")).toHaveValue("Metea Valley HS");
+  await edit.getByRole("button", { name: "Done" }).click();
+  await expect(row).toContainText("Metea Valley HS · Required · Tentative");
 });
 
 test("students see the schedule, events, and when they can join", async ({ page }) => {

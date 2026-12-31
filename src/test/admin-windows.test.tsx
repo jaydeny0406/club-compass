@@ -3,10 +3,13 @@ import userEvent from "@testing-library/user-event";
 
 const actions = vi.hoisted(() => ({ createInvitationAction: vi.fn(), markInvitedAction: vi.fn(), setAccessAction: vi.fn(), changeRoleAction: vi.fn(), fixEmailAction: vi.fn(), removeWaitingAction: vi.fn() }));
 vi.mock("@/features/admin/people-actions", () => actions);
+const school = vi.hoisted(() => ({ saveSettingsAction: vi.fn(), changeSchoolYearAction: vi.fn(), startSchoolYearAction: vi.fn() }));
+vi.mock("@/features/admin/school-actions", () => school);
 
 import { InviteButton, RemindButton, type Sender } from "@/features/admin/message-buttons";
 import { MessageDialog } from "@/features/admin/message-dialog";
 import { StaffList, WaitingList } from "@/features/admin/people-lists";
+import { SettingsForm } from "@/features/admin/school-year-editor";
 
 const sender: Sender = { schoolSlug: "north", school: "North High", timeZone: "America/Chicago", name: "Ada Admin" };
 const letter = { subject: "Your club page", body: "Hello,\n\nPlease look." };
@@ -105,6 +108,23 @@ describe("inviting and reminding", () => {
     render(<RemindButton sender={sender} year="2027-2028" emails={["a@school.test", "b@school.test"]} />);
     await user.click(screen.getByRole("button", { name: "Write to all teachers" }));
     expect(screen.getByRole("dialog", { name: "Remind the teachers of these clubs" })).toHaveTextContent("Bcca@school.test, b@school.testNobody sees the others’ addresses.");
+  });
+});
+
+describe("the settings of the school", () => {
+  it("forget a mistake once it is fixed", async () => {
+    const user = userEvent.setup();
+    school.saveSettingsAction.mockResolvedValueOnce({ ok: false, errors: { name: "Enter a name." } }).mockResolvedValueOnce({ ok: true, message: "Saved." });
+    render(<SettingsForm schoolSlug="north" settings={{ name: "North High", timezone: "America/Chicago", staffDomains: ["school.test"], studentDomains: ["stu.school.test"], staffAdd: true, review: true }} />);
+    const name = screen.getByLabelText("Name of the school");
+    await user.clear(name);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Enter a name.")).toBeInTheDocument();
+    expect(name).toHaveFocus();
+    await user.type(name, "North High");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(screen.queryByText("Enter a name.")).not.toBeInTheDocument();
   });
 });
 

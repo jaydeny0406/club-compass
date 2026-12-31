@@ -18,7 +18,7 @@ select results_eq(
   $$ select p.proname::text collate "default" from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')
      order by 1 $$,
-  $$ values ('assign_activity_editor'::text), ('change_event_day'::text), ('change_school_year'::text), ('check_staff_invitation'::text),
+  $$ values ('assign_activity_editor'::text), ('change_event_day'::text), ('change_school_year'::text), ('check_delete_activity'::text), ('check_staff_invitation'::text),
      ('claim_import_items'::text), ('claim_school_memberships'::text),
      ('create_activity_draft'::text), ('create_staff_invitation'::text), ('delete_activity'::text), ('finish_import_items'::text),
      ('fix_teacher_email'::text), ('remove_directory_import'::text), ('retire_activity_type'::text), ('retire_category'::text), ('send_interest'::text),

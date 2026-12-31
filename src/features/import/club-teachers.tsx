@@ -13,13 +13,14 @@ const ACCESS: Record<TeacherView["access"], string> = {
   waiting: "already set up, gets access when they first sign in",
   account: "gets access when you publish",
   "first-sign-in": "gets access when they first sign in",
+  off: "their access is turned off. Turn it back on under People, or untick them here",
 };
 
 const nameOf = (t: TeacherView) => t.name || t.email || "Teacher";
 
 /** One line for the card: "Ms. Patel, Mr. Lee". */
 export function describeEditors(teachers: TeacherView[]): string | null {
-  const names = teachers.filter((t) => t.include && t.email).map(nameOf);
+  const names = teachers.filter((t) => t.include && t.email && t.access !== "off").map(nameOf);
   return names.length > 0 ? names.join(", ") : null;
 }
 

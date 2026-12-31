@@ -211,9 +211,19 @@ function clubEventItem(club: CalendarClub, e: ClubEvent, date: string): Calendar
 // ------------------------------------------------------------------------------------------------
 // Someone's own events
 // ------------------------------------------------------------------------------------------------
-/** The first of these weekdays on or after a day. */
-export const firstDayFrom = (date: string, weekdays: number[]): string =>
-  Array.from({ length: 7 }, (_, i) => addDays(date, i)).find((d) => weekdays.includes(weekdayOf(d))) ?? date;
+/** The first of these weekdays on or after a day, without the days that were taken out. */
+export function firstDayFrom(date: string, weekdays: number[], skipped: string[] = []): string {
+  // Each of those moves it by a week at most.
+  for (let i = 0; i < 7 * (skipped.length + 1); i++) {
+    const day = addDays(date, i);
+    if (weekdays.includes(weekdayOf(day)) && !skipped.includes(day)) return day;
+  }
+  return date;
+}
+
+/** The days that stay out when an event is saved again. Someone who picks one of them as its first day wants it on that day. */
+export const stillSkipped = (skipped: string[], firstDay: string, before: string): string[] =>
+  firstDay === before ? skipped : skipped.filter((day) => day !== firstDay);
 
 export function isOnDay(e: Pick<OwnEvent, "date" | "weekdays" | "until" | "skipped">, date: string): boolean {
   if (e.weekdays.length === 0) return e.date === date;

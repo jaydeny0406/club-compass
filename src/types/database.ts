@@ -688,6 +688,9 @@ isOneToOne: false
 "change_school_year":
 { Args: { "p_first_day": string,"p_last_day": string,"p_school_id": string }; Returns: string
                            },
+"check_delete_activity":
+{ Args: { "p_activity_id": string }; Returns: string
+                           },
 "check_staff_invitation":
 { Args: { "p_school_id": string,"p_token": string }; Returns: string
                            },

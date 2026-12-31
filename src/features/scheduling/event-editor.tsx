@@ -1,12 +1,9 @@
 "use client";
-import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { CONNECTION_ERROR } from "@/lib/activities/errors";
+import { useRef, useState } from "react";
 import clsx from "clsx";
 import { ChoiceGroup, SelectField, TextField, formDataToObject } from "@/components/forms/fields";
 import { TimeField } from "@/components/forms/time-field";
 import { saveStatusText, useAutosave } from "@/components/forms/use-autosave";
-import { useFocusAfter } from "@/components/forms/use-focus-after";
 import { ActionNotice } from "@/components/ui/action-notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { addDays, utcToZoned } from "@/lib/dates/zoned";
@@ -21,56 +18,22 @@ import {
 } from "@/lib/activities/schedule";
 import { eventSchema, issuesToErrors } from "@/lib/validation/schedule";
 import { deleteEventAction, saveEventAction } from "./actions";
+import { addButtonId, editButtonId, headingId, useOpenRow, type SendRow } from "./use-open-row";
 
 type Props = { schoolSlug: string; activityId: string; events: ActivityEvent[]; timeZone: string; today: string };
 
-const ADD_BUTTON = "add-event";
-const editButtonId = (row: string) => `edit-event-${row}`;
-const headingId = (row: string) => `event-form-${row}`;
-
 export function EventEditor({ schoolSlug, activityId, events, timeZone, today }: Props) {
-  const router = useRouter();
-  const [editing, setEditing] = useState<string | "new" | null>(null);
-  // Id given to the "new" event once it auto-saves, so it isn't also listed while still open.
-  const [newRowId, setNewRowId] = useState<string | null>(null);
-  const [flash, setFlash] = useState<{ ok: boolean; message: string } | null>(null);
-  const [pending, startTransition] = useTransition();
-  const focusAfter = useFocusAfter();
-
-  const shown = editing === "new" ? events.filter((e) => e.id !== newRowId) : events;
+  const { editing, hidden, flash, removing, open, close, send, remove, isOld, showLost } = useOpenRow("event");
+  const shown = events.filter((e) => e.id !== hidden);
   const upcoming = upcomingEvents(shown, timeZone, today);
   const past = shown.filter((e) => !upcoming.includes(e));
-
-  function remove(id: string) {
-    if (!window.confirm("Remove this event?")) return;
-    startTransition(async () => {
-      const res = await deleteEventAction(schoolSlug, activityId, id).catch(() => ({ ok: false as const, message: CONNECTION_ERROR }));
-      setFlash(res);
-      if (!res.ok) return;
-      focusAfter(ADD_BUTTON);
-      router.refresh();
-    });
-  }
-
-  function open(row: string) {
-    setFlash(null);
-    setEditing(row);
-    focusAfter(headingId(row));
-  }
-
-  const done = () => {
-    focusAfter(editing === "new" || editing === null ? ADD_BUTTON : editButtonId(editing));
-    setEditing(null);
-    setNewRowId(null);
-    router.refresh();
-  };
 
   const renderList = (list: ActivityEvent[], label: string) => (
     <ul className="space-y-3" aria-label={label}>
       {list.map((e) => (
         <li key={e.id} className={`${cardClass} p-4`}>
           {editing === e.id ? (
-            <EventForm key={e.id} {...{ schoolSlug, activityId, timeZone, today }} event={e} onDone={done} />
+            <EventForm key={e.id} {...{ schoolSlug, activityId, timeZone, today, send }} event={e} onDone={close} onLost={showLost} />
           ) : (
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-0.5">
@@ -91,10 +54,15 @@ export function EventEditor({ schoolSlug, activityId, events, timeZone, today }:
                 </p>
               </div>
               <div className="flex gap-2">
-                <button type="button" id={editButtonId(e.id)} className={buttonClass("secondary", "sm")} onClick={() => open(e.id)}>
-                  Edit <span className="sr-only">{e.title}</span>
+                <button type="button" id={editButtonId("event", e.id)} disabled={isOld(e.id)} className={buttonClass("secondary", "sm")} onClick={() => open(e.id)}>
+                  {isOld(e.id) ? "Saving…" : "Edit"} <span className="sr-only">{e.title}</span>
                 </button>
-                <button type="button" disabled={pending} className={buttonClass("danger", "sm")} onClick={() => remove(e.id)}>
+                <button
+                  type="button"
+                  disabled={removing}
+                  className={buttonClass("danger", "sm")}
+                  onClick={() => remove("Remove this event?", () => deleteEventAction(schoolSlug, activityId, e.id))}
+                >
                   Remove <span className="sr-only">{e.title}</span>
                 </button>
               </div>
@@ -118,10 +86,10 @@ export function EventEditor({ schoolSlug, activityId, events, timeZone, today }:
 
       {editing === "new" ? (
         <div className={`${cardClass} p-4`}>
-          <EventForm {...{ schoolSlug, activityId, timeZone, today }} event={null} onSaved={setNewRowId} onDone={done} />
+          <EventForm {...{ schoolSlug, activityId, timeZone, today, send }} event={null} onDone={close} onLost={showLost} />
         </div>
       ) : (
-        <button type="button" id={ADD_BUTTON} className={buttonClass("secondary")} onClick={() => open("new")}>
+        <button type="button" id={addButtonId("event")} className={buttonClass("secondary")} onClick={() => open("new")}>
           + Add an event
         </button>
       )}
@@ -142,16 +110,18 @@ function EventForm({
   timeZone,
   today,
   event,
-  onSaved,
+  send,
   onDone,
+  onLost,
 }: {
   schoolSlug: string;
   activityId: string;
   timeZone: string;
   today: string;
   event: ActivityEvent | null;
-  onSaved?: (id: string) => void;
+  send: SendRow;
   onDone: () => void;
+  onLost: (text: string) => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [allDay, setAllDay] = useState(event?.all_day ?? false);
@@ -175,11 +145,9 @@ function EventForm({
       const result = eventSchema(timeZone).safeParse(values);
       return result.success ? {} : issuesToErrors(result.error.issues);
     },
-    async save(id, values) {
-      const res = await saveEventAction(schoolSlug, activityId, id, values);
-      if (res.ok && res.id) onSaved?.(res.id);
-      return res;
-    },
+    save: (id, values) => send(id, () => saveEventAction(schoolSlug, activityId, id, values)),
+    remove: (id) => send(id, () => deleteEventAction(schoolSlug, activityId, id)),
+    onLost,
   });
   const statusText = saveStatusText(status);
 
@@ -187,9 +155,7 @@ function EventForm({
     if (await finish()) onDone();
   }
   async function discardNew() {
-    const saved = await discard();
-    if (saved) await deleteEventAction(schoolSlug, activityId, saved).catch(() => null);
-    onDone();
+    if (await discard()) onDone();
   }
 
   // Required answers come first; everything after them is optional or already filled in.
@@ -206,7 +172,7 @@ function EventForm({
       aria-label={event ? "Edit event" : "Add an event"}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id={headingId(event?.id ?? "new")} tabIndex={-1} className="scroll-mt-4 font-semibold outline-none">
+        <h3 id={headingId("event", event?.id ?? "new")} tabIndex={-1} className="scroll-mt-4 font-semibold outline-none">
           {event ? "Edit event" : "Add an event"}
         </h3>
         <p role="status" aria-live="polite" className={clsx("text-sm font-medium", statusText.tone)} data-testid="row-save-status">
@@ -241,11 +207,11 @@ function EventForm({
         <button type="submit" className={buttonClass("primary")}>
           Done
         </button>
-        {!id ? (
-          <button type="button" className={buttonClass("ghost")} onClick={() => void discardNew()}>
-            Discard
+        {event ? null : (
+          <button type="button" className={buttonClass(id ? "danger" : "ghost")} onClick={() => void discardNew()}>
+            {id ? "Remove" : "Discard"}
           </button>
-        ) : null}
+        )}
       </div>
     </form>
   );

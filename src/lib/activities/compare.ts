@@ -9,6 +9,7 @@ import { sortedCategories, type ActivityRecord } from "./records";
 import { describeMeeting, eventTypeLabel, formatEventWhen, upcomingEvents } from "./schedule";
 import { formatWeeklyHours } from "./weekly-hours";
 import { formatPlainDate } from "@/lib/dates/zoned";
+import { isId } from "@/lib/validation/fields";
 
 /** A cell is one or more short lines of text. */
 export type CompareCell = string[];
@@ -69,5 +70,5 @@ export function buildCompareRows(records: ActivityRecord[], timeZone: string, to
 /** Parses "?ids=a,b,c" into 2-4 unique ids (extra or invalid ids are ignored). */
 export function parseCompareIds(raw: string | string[] | undefined): string[] {
   const values = (Array.isArray(raw) ? raw : raw ? [raw] : []).flatMap((v) => v.split(","));
-  return [...new Set(values.map((v) => v.trim()).filter((v) => /^[0-9a-f-]{36}$/i.test(v)))].slice(0, 4);
+  return [...new Set(values.map((v) => v.trim()).filter(isId))].slice(0, 4);
 }

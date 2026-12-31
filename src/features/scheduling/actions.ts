@@ -4,6 +4,7 @@ import { requireArea } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { describeDatabaseError } from "@/lib/activities/errors";
 import { lacksEndTime } from "@/lib/activities/schedule";
+import { isId } from "@/lib/validation/fields";
 import { eventSchema, issuesToErrors, meetingSchema, meetingWithoutEndSchema } from "@/lib/validation/schedule";
 import { loadEditableRecord } from "@/features/activities/queries";
 
@@ -19,7 +20,7 @@ function revalidate(schoolSlug: string, activitySlug: string) {
   revalidatePath(`/s/${schoolSlug}/activities/${activitySlug}`);
 }
 
-const isUuid = (v: string | null) => v === null || /^[0-9a-f-]{36}$/i.test(v);
+const isUuid = (v: string | null) => v === null || isId(v);
 
 export async function saveMeetingAction(
   schoolSlug: string,

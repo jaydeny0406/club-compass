@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { ActivityRecord } from "@/lib/activities/records";
 import { ALL_FIELDS } from "@/lib/activities/questionnaire";
-import { canPublish, countNewEditors, groupOf, hasEditor, type ClubView, type TeacherView } from "@/lib/import/club-view";
+import { canPublish, countNewEditors, groupOf, hasEditor, isOpenImportDraft, type ClubView, type TeacherView } from "@/lib/import/club-view";
 import { ANSWER_GROUPS, answersRequired, compareWithSite, relevantNotices } from "@/lib/import/compare-site";
 import { joinExisting, leaveExisting, placeClub, type SiteActivity } from "@/lib/import/place-club";
 import { addTeacher, changeTeacher, updateEditorNotice, withSponsorEmail, type TeacherList } from "@/lib/import/teachers";
@@ -177,6 +177,20 @@ describe("groups on the check screen", () => {
   it("counts each teacher once, however many clubs they run", () => {
     const teachers = [person(), person({ email: "new@naperville203.org", access: "first-sign-in" }), person({ email: "here@naperville203.org", access: "editor" }), person({ email: "no@naperville203.org", include: false })];
     expect(countNewEditors([{ teachers }, { teachers }])).toEqual({ now: 1, later: 1 });
+  });
+  it("only hides a new club from the list of all clubs while its import isn't finished", () => {
+    const use = (status: string, over: object = {}) => isOpenImportDraft([{ mode: "NEW", status, import: { status: "CHECKING" }, ...over }]);
+    expect(["READY", "SKIPPED", "FAILED"].map((status) => use(status))).toEqual([true, true, true]);
+    expect(["PUBLISHED", "HANDED_OVER"].map((status) => use(status))).toEqual([false, false]);
+    expect(use("SKIPPED", { import: { status: "DONE" } })).toBe(false);
+    expect(use("READY", { mode: "FILL" })).toBe(false);
+    expect(isOpenImportDraft([])).toBe(false);
+  });
+  it("leaves out a teacher whose access is turned off", () => {
+    const teachers = [person({ access: "off" })];
+    expect(countNewEditors([{ teachers }])).toEqual({ now: 0, later: 0 });
+    expect(hasEditor({ teachers })).toBe(false);
+    expect(hasEditor({ teachers: [...teachers, person()] })).toBe(true);
   });
   it("knows if a teacher can finish the page", () => {
     expect(hasEditor({ teachers: [person()] })).toBe(true);

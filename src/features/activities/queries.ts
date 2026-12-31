@@ -5,6 +5,8 @@ import type { ActivityRecord, CategoryRef, ProfileRow } from "@/lib/activities/r
 import { lacksEndTime, type ActivityEvent, type Meeting } from "@/lib/activities/schedule";
 import type { ProfileStatus } from "@/lib/activities/catalog";
 import { uncheckedSource, type Unchecked } from "@/lib/activities/page-check";
+import { isOpenImportDraft, type ImportUse } from "@/lib/import/club-view";
+import { isId } from "@/lib/validation/fields";
 
 export type Taxonomy = {
   activityTypes: { id: string; name: string; code: string }[];
@@ -95,7 +97,7 @@ function toRecord(row: ActivityRow, year: NonNullable<Awaited<ReturnType<typeof 
 
 /** Current-year record by id. Returns null when RLS hides it or it does not exist. */
 export const loadActivityRecord = cache(async (schoolId: string, activityId: string): Promise<ActivityRecord | null> => {
-  if (!/^[0-9a-f-]{36}$/i.test(activityId)) return null;
+  if (!isId(activityId)) return null;
   const year = await loadCurrentYear(schoolId);
   if (!year) return null;
   const supabase = await createSupabaseServerClient();
@@ -168,9 +170,9 @@ export const listPublishedActivities = cache(async (schoolId: string): Promise<A
   return (data as unknown as ActivityRow[]).map((r) => toRecord(r, year)).filter((r): r is ActivityRecord => r !== null);
 });
 
-/** Made by an import, and not published or handed to a teacher yet. */
-export const isOpenImportDraft = (items: { mode: string; status: string }[]) =>
-  items.some((i) => i.mode === "NEW" && i.status !== "PUBLISHED" && i.status !== "HANDED_OVER");
+export type AccountAtSchool = { school_memberships: { school_id: string; is_active: boolean }[] };
+/** False for someone whose access an administrator turned off. */
+export const hasSchoolAccess = (user: AccountAtSchool | null, schoolId: string) => user?.school_memberships.find((m) => m.school_id === schoolId)?.is_active !== false;
 
 /** A teacher who gets access at their first sign-in, and when an administrator last wrote to them. */
 export type WaitingEditor = { email: string; invitedAt: string | null };
@@ -214,7 +216,7 @@ async function listSummaries(schoolId: string, onlyUserId: string | null): Promi
        activity_pictures(file_key),
        activity_profiles(status, updated_at, last_verified_at, imported_at, carried_over_at, academic_year_id, recurring_meetings(start_time, end_time)),
        activity_staff_invites(email, invited_at),
-       directory_import_items(mode, status),
+       directory_import_items(mode, status, import:directory_imports(status)),
        interested:activity_interests(count),
        to_add:activity_interests(count),
        ${staffEmbed}(user_id, title, user:user_profiles!activity_staff_user_id_fkey(display_name, email, school_memberships(school_id, is_active)))`,
@@ -249,16 +251,15 @@ async function listSummaries(schoolId: string, onlyUserId: string | null): Promi
       recurring_meetings: { start_time: string | null; end_time: string | null }[];
     }[];
     activity_staff_invites: { email: string; invited_at: string | null }[];
-    directory_import_items: { mode: string; status: string }[];
+    directory_import_items: ImportUse[];
     interested: { count: number }[];
     to_add: { count: number }[];
     activity_staff: {
       user_id: string;
       title: string | null;
-      user: { display_name: string | null; email: string; school_memberships: { school_id: string; is_active: boolean }[] } | null;
+      user: ({ display_name: string | null; email: string } & AccountAtSchool) | null;
     }[];
   };
-  const hasAccess = (s: SummaryRow["activity_staff"][number]) => s.user?.school_memberships.find((m) => m.school_id === schoolId)?.is_active !== false;
 
   return ((data ?? []) as unknown as SummaryRow[]).map((row) => {
     const profile = row.activity_profiles[0];
@@ -274,7 +275,7 @@ async function listSummaries(schoolId: string, onlyUserId: string | null): Promi
       lastVerifiedAt: profile?.last_verified_at ?? null,
       primaryCategory: primary ? { name: primary.name, colorKey: primary.color_key } : null,
       hasPicture: row.activity_pictures.length > 0,
-      maintainers: row.activity_staff.filter(hasAccess).map((s) => ({ name: s.user?.display_name ?? s.user?.email ?? "Staff member", email: s.user?.email ?? "" })),
+      maintainers: row.activity_staff.filter((s) => hasSchoolAccess(s.user, schoolId)).map((s) => ({ name: s.user?.display_name ?? s.user?.email ?? "Staff member", email: s.user?.email ?? "" })),
       waitingEditors: row.activity_staff_invites.map((i) => ({ email: i.email, invitedAt: i.invited_at })),
       unchecked: uncheckedSource(profile),
       lacksEndTime: (profile?.recurring_meetings ?? []).some(lacksEndTime),
@@ -320,12 +321,12 @@ export async function loadEditors(schoolId: string, activityId: string): Promise
   };
 }
 
-/** Whether students have ever seen this club. If not, an administrator can delete it. */
-export async function wasEverPublished(schoolId: string, activityId: string): Promise<boolean> {
+/** Whether an administrator can delete this club. Only one that students have never seen. */
+export async function canDeleteClub(activityId: string): Promise<boolean> {
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.from("activity_profiles").select("status, published_at").eq("school_id", schoolId).eq("activity_id", activityId);
+  const { data: reason, error } = await supabase.rpc("check_delete_activity", { p_activity_id: activityId });
   if (error) throw new Error(error.message);
-  return data.some((p) => p.published_at !== null || p.status === "PUBLISHED");
+  return reason === null;
 }
 
 /** The ids of the clubs a teacher or administrator runs. */

@@ -7,7 +7,7 @@ import { formatWeeklyHours, weeklyHours } from "@/lib/activities/weekly-hours";
 import { todayInZone } from "@/lib/dates/zoned";
 import { loadEditor, resolveStep } from "@/features/activities/editor-data";
 import { EditorsPanel } from "@/features/activities/editors-panel";
-import { loadEditors, wasEverPublished } from "@/features/activities/queries";
+import { canDeleteClub, loadEditors } from "@/features/activities/queries";
 import { ReviewStep } from "@/features/activities/review-step";
 import { StepForm } from "@/features/activities/step-form";
 import { PageCheck } from "@/features/activities/page-check";
@@ -47,7 +47,7 @@ export default async function EditActivityPage({ params, searchParams }: Props) 
   const importHref = openImport ? `/s/${schoolSlug}/admin/import/${openImport.importId}#club-${openImport.itemId}` : null;
 
   const step = await openStep(searchParams);
-  const canDelete = isAdmin && step.kind === "review" && !importHref && !(await wasEverPublished(ctx.school.id, activityId));
+  const canDelete = isAdmin && step.kind === "review" && !importHref && (await canDeleteClub(activityId));
   const base = `/s/${schoolSlug}/staff/activities/${activityId}`;
   const editHref = `${base}/edit`;
   const neighbor = (offset: 1 | -1) => (getStep(step.number + offset) ? stepHref(editHref, step.number + offset) : null);

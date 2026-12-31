@@ -28,7 +28,7 @@ const button = (name: string) => screen.getByRole("button", { name });
 beforeEach(() => {
   vi.resetAllMocks();
   prepare.makePictures.mockResolvedValue({ large: new Blob(["large"]), small: new Blob(["small"]) });
-  actions.savePictureAction.mockResolvedValue({ ok: true });
+  actions.savePictureAction.mockResolvedValue({ ok: true, oldIsLeft: false });
   actions.removePictureAction.mockResolvedValue({ ok: true });
 });
 
@@ -118,6 +118,18 @@ describe("PictureEditor", () => {
     await user.click(window.getByRole("button", { name: "Use this picture" }));
     expect(await window.findByText("You don't have permission to change this activity.")).toBeInTheDocument();
     expect(screen.queryByText("Your picture is saved.")).not.toBeInTheDocument();
+  });
+
+  it("says when the picture before couldn't be deleted", async () => {
+    prepare.openPhoto.mockResolvedValue(photo("blob:tall"));
+    actions.savePictureAction.mockResolvedValue({ ok: true, oldIsLeft: true });
+    const { user } = show(PICTURE);
+    await choose(user, "team.jpg");
+    const window = within(await dialog());
+    await user.click(window.getByRole("checkbox"));
+    await user.click(window.getByRole("button", { name: "Use this picture" }));
+    expect(await screen.findByText(/^Your picture is saved, but the old one couldn’t be deleted\. To delete it too, remove the picture/)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("asks before it removes a picture", async () => {

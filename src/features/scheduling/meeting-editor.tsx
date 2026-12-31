@@ -1,12 +1,9 @@
 "use client";
-import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
 import clsx from "clsx";
-import { CONNECTION_ERROR } from "@/lib/activities/errors";
 import { ChoiceGroup, SelectField, TextField, formDataToObject } from "@/components/forms/fields";
 import { TimeField } from "@/components/forms/time-field";
 import { saveStatusText, useAutosave } from "@/components/forms/use-autosave";
-import { useFocusAfter } from "@/components/forms/use-focus-after";
 import { ActionNotice } from "@/components/ui/action-notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { SEASON_OPTIONS } from "@/lib/activities/catalog";
@@ -23,6 +20,7 @@ import {
 } from "@/lib/activities/schedule";
 import { issuesToErrors, meetingSchema, meetingWithoutEndSchema } from "@/lib/validation/schedule";
 import { deleteMeetingAction, saveMeetingAction } from "./actions";
+import { addButtonId, editButtonId, headingId, useOpenRow, type SendRow } from "./use-open-row";
 
 type Props = {
   schoolSlug: string;
@@ -32,44 +30,9 @@ type Props = {
   yearEnd: string;
 };
 
-const ADD_BUTTON = "add-meeting";
-const editButtonId = (row: string) => `edit-meeting-${row}`;
-const headingId = (row: string) => `meeting-form-${row}`;
-
 export function MeetingEditor({ schoolSlug, activityId, meetings, yearStart, yearEnd }: Props) {
-  const router = useRouter();
-  const [editing, setEditing] = useState<string | "new" | null>(meetings.length === 0 ? "new" : null);
-  // Id given to the "new" row once it auto-saves, so it isn't also listed while still open.
-  const [newRowId, setNewRowId] = useState<string | null>(null);
-  const [flash, setFlash] = useState<{ ok: boolean; message: string } | null>(null);
-  const [pending, startTransition] = useTransition();
-  const focusAfter = useFocusAfter();
-
-  function remove(id: string) {
-    if (!window.confirm("Remove this meeting time?")) return;
-    startTransition(async () => {
-      const res = await deleteMeetingAction(schoolSlug, activityId, id).catch(() => ({ ok: false as const, message: CONNECTION_ERROR }));
-      setFlash(res);
-      if (!res.ok) return;
-      focusAfter(ADD_BUTTON);
-      router.refresh();
-    });
-  }
-
-  function open(row: string) {
-    setFlash(null);
-    setEditing(row);
-    focusAfter(headingId(row));
-  }
-
-  function close() {
-    focusAfter(editing === "new" || editing === null ? ADD_BUTTON : editButtonId(editing));
-    setEditing(null);
-    setNewRowId(null);
-    router.refresh();
-  }
-
-  const listed = editing === "new" ? meetings.filter((m) => m.id !== newRowId) : meetings;
+  const { editing, hidden, flash, removing, open, close, send, remove, isOld, showLost } = useOpenRow("meeting", meetings.length === 0 ? "new" : null);
+  const listed = meetings.filter((m) => m.id !== hidden);
 
   return (
     <div className="space-y-4">
@@ -83,7 +46,7 @@ export function MeetingEditor({ schoolSlug, activityId, meetings, yearStart, yea
           return (
             <li key={m.id} className={`${cardClass} p-4`}>
               {editing === m.id ? (
-                <MeetingForm key={m.id} {...{ schoolSlug, activityId, yearStart, yearEnd }} meeting={m} onDone={close} />
+                <MeetingForm key={m.id} {...{ schoolSlug, activityId, yearStart, yearEnd, send }} meeting={m} onDone={close} onLost={showLost} />
               ) : (
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-0.5">
@@ -101,10 +64,15 @@ export function MeetingEditor({ schoolSlug, activityId, meetings, yearStart, yea
                     ) : null}
                   </div>
                   <div className="flex gap-2">
-                    <button type="button" id={editButtonId(m.id)} className={buttonClass("secondary", "sm")} onClick={() => open(m.id)}>
-                      Edit <span className="sr-only">{d.title}</span>
+                    <button type="button" id={editButtonId("meeting", m.id)} disabled={isOld(m.id)} className={buttonClass("secondary", "sm")} onClick={() => open(m.id)}>
+                      {isOld(m.id) ? "Saving…" : "Edit"} <span className="sr-only">{d.title}</span>
                     </button>
-                    <button type="button" disabled={pending} className={buttonClass("danger", "sm")} onClick={() => remove(m.id)}>
+                    <button
+                      type="button"
+                      disabled={removing}
+                      className={buttonClass("danger", "sm")}
+                      onClick={() => remove("Remove this meeting time?", () => deleteMeetingAction(schoolSlug, activityId, m.id))}
+                    >
                       Remove <span className="sr-only">{d.title}</span>
                     </button>
                   </div>
@@ -117,10 +85,10 @@ export function MeetingEditor({ schoolSlug, activityId, meetings, yearStart, yea
 
       {editing === "new" ? (
         <div className={`${cardClass} p-4`}>
-          <MeetingForm {...{ schoolSlug, activityId, yearStart, yearEnd }} meeting={null} onSaved={setNewRowId} onDone={close} />
+          <MeetingForm {...{ schoolSlug, activityId, yearStart, yearEnd, send }} meeting={null} onDone={close} onLost={showLost} />
         </div>
       ) : (
-        <button type="button" id={ADD_BUTTON} className={buttonClass("secondary")} onClick={() => open("new")}>
+        <button type="button" id={addButtonId("meeting")} className={buttonClass("secondary")} onClick={() => open("new")}>
           + Add a meeting time
         </button>
       )}
@@ -134,16 +102,18 @@ function MeetingForm({
   meeting,
   yearStart,
   yearEnd,
-  onSaved,
+  send,
   onDone,
+  onLost,
 }: {
   schoolSlug: string;
   activityId: string;
   meeting: Meeting | null;
   yearStart: string;
   yearEnd: string;
-  onSaved?: (id: string) => void;
+  send: SendRow;
   onDone: () => void;
+  onLost: (text: string) => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [recurrence, setRecurrence] = useState<RecurrenceType>(meeting?.recurrence_type ?? "WEEKLY");
@@ -167,11 +137,9 @@ function MeetingForm({
       const result = (endTimeOptional ? meetingWithoutEndSchema : meetingSchema).safeParse(values);
       return result.success ? {} : issuesToErrors(result.error.issues);
     },
-    async save(id, values) {
-      const res = await saveMeetingAction(schoolSlug, activityId, id, values);
-      if (res.ok && res.id) onSaved?.(res.id);
-      return res;
-    },
+    save: (id, values) => send(id, () => saveMeetingAction(schoolSlug, activityId, id, values)),
+    remove: (id) => send(id, () => deleteMeetingAction(schoolSlug, activityId, id)),
+    onLost,
   });
   const statusText = saveStatusText(status);
 
@@ -179,9 +147,7 @@ function MeetingForm({
     if (await finish()) onDone();
   }
   async function discardNew() {
-    const saved = await discard();
-    if (saved) await deleteMeetingAction(schoolSlug, activityId, saved).catch(() => null);
-    onDone();
+    if (await discard()) onDone();
   }
 
   const notesField = (
@@ -215,7 +181,7 @@ function MeetingForm({
       aria-label={meeting ? "Edit meeting time" : "Add a meeting time"}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id={headingId(meeting?.id ?? "new")} tabIndex={-1} className="scroll-mt-4 font-semibold outline-none">
+        <h3 id={headingId("meeting", meeting?.id ?? "new")} tabIndex={-1} className="scroll-mt-4 font-semibold outline-none">
           {meeting ? "Edit meeting time" : "Add a meeting time"}
         </h3>
         <p role="status" aria-live="polite" className={clsx("text-sm font-medium", statusText.tone)} data-testid="row-save-status">
@@ -288,11 +254,11 @@ function MeetingForm({
         <button type="submit" className={buttonClass("primary")}>
           Done
         </button>
-        {!id ? (
-          <button type="button" className={buttonClass("ghost")} onClick={() => void discardNew()}>
-            Discard
+        {meeting ? null : (
+          <button type="button" className={buttonClass(id ? "danger" : "ghost")} onClick={() => void discardNew()}>
+            {id ? "Remove" : "Discard"}
           </button>
-        ) : null}
+        )}
       </div>
     </form>
   );

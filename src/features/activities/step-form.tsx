@@ -36,6 +36,20 @@ function withBlankPeopleRows(step: StepDef, values: FormValues): FormValues {
   return out;
 }
 
+type Answers = Record<string, string>;
+
+/** Every answer of a step as text, to see which ones are different. */
+function answersOf(step: StepDef, values: FormValues): Answers {
+  return Object.fromEntries(
+    step.fields.map(({ name, kind }) => {
+      const answer = values[name] ?? "";
+      // The form has ticked boxes in another order than the database.
+      return [name, JSON.stringify(kind === "checkboxes" && Array.isArray(answer) ? [...answer].sort() : answer)];
+    }),
+  );
+}
+const newAnswers = (now: Answers, before: Answers) => Object.keys(now).filter((name) => now[name] !== before[name]);
+
 export function StepForm({
   schoolSlug,
   activityId,
@@ -66,7 +80,18 @@ export function StepForm({
     resolver: zodResolver(schema as never) as never,
     mode: "onChange",
   });
-  const { register, watch, getValues, getFieldState, trigger, setError, formState, control } = form;
+  const { register, watch, getValues, getFieldState, trigger, setError, formState, control, reset } = form;
+  /** What is stored, as far as this page knows. */
+  const stored = useRef(answersOf(step, startingValues));
+  // Someone who comes back to a step right away can get a page from before their last answers were saved.
+  // Those answers come with the next page, and they show as long as nothing new was typed.
+  const touched = useRef(false);
+  useEffect(() => {
+    const answers = answersOf(step, startingValues);
+    if (touched.current || newAnswers(answers, stored.current).length === 0) return;
+    stored.current = answers;
+    reset(startingValues, { keepErrors: true, keepFieldsRef: true });
+  }, [reset, startingValues, step]);
   const [save, setSave] = useState<SaveState>({ kind: "idle" });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef<Promise<boolean> | null>(null);
@@ -95,17 +120,22 @@ export function StepForm({
         setSave({ kind: "blocked", message: "Fix the highlighted answers to save." });
         return false;
       }
+      // Only these are saved. The others can be newer in the database by now: another teacher, or another tab.
+      const answers = answersOf(step, current);
+      const changed = newAnswers(answers, stored.current);
+      if (!dirtySinceSave.current && changed.length === 0) return true;
       setSave({ kind: "saving" });
       dirtySinceSave.current = false;
       let result: Awaited<ReturnType<typeof saveActivityStepAction>>;
       try {
-        result = await saveActivityStepAction(schoolSlug, activityId, step.number, current);
+        result = await saveActivityStepAction(schoolSlug, activityId, step.number, current, changed);
       } catch {
         dirtySinceSave.current = true;
         setSave({ kind: "error", message: `${CONNECTION_ERROR} Your answers are still here.` });
         return false;
       }
       if (result.ok) {
+        stored.current = answers;
         setSave({ kind: "saved", at: result.savedAt });
         router.refresh();
         return true;
@@ -125,6 +155,7 @@ export function StepForm({
   }, [activityId, getValues, isPublished, router, schoolSlug, setError, step, trigger]);
 
   const scheduleSave = useCallback(() => {
+    touched.current = true;
     dirtySinceSave.current = true;
     setSave((s) => (s.kind === "saving" ? s : { kind: "idle" }));
     if (timer.current) clearTimeout(timer.current);

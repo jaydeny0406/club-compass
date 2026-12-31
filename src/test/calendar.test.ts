@@ -75,6 +75,8 @@ describe("the student's own events", () => {
   it("find the first day of a series", () => {
     expect(firstDayFrom("2027-01-18", [2, 5])).toBe("2027-01-19");
     expect(firstDayFrom("2027-01-18", [1])).toBe("2027-01-18");
+    // However many days were taken out.
+    expect(firstDayFrom("2027-01-18", [1, 3], ["2027-01-18", "2027-01-20", "2027-01-25"])).toBe("2027-01-27");
   });
 });
 

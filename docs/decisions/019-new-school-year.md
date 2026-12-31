@@ -1,7 +1,7 @@
 # 019 Starting a new school year
 
-Requested by the product owner on 2026-12-31. Migration: `20261231210000_new_school_year.sql`. Pictures:
-[`docs/design/admin`](../design/admin).
+Requested by the product owner on 2026-12-31. Migrations: `20261231210000_new_school_year.sql` and
+`20261231233000_safer_admin_tools.sql`. Pictures: [`docs/design/admin`](../design/admin).
 
 **What was decided**
 * Last year's page stays visible, with a note such as "Not checked yet for 2027-2028". Explore is never
@@ -27,7 +27,8 @@ the new school year". Everything happens in one step: either all of it, or nothi
 | Student leaders, and the last day to join | are emptied |
 
 **The note goes away** as soon as a teacher or an administrator presses "Everything is up to date", or
-sends or publishes the page. Until then:
+sends or publishes the page. It also goes away when an import replaces the days and times with the ones from
+the school's new document; the teacher is still asked to check the page then. As long as the note is there:
 * Students see it on the club's page, and "Last year's info" on the cards in Explore, on Saved Activities
   and in Compare.
 * Calendars show the club's meetings with a dashed line, as a "maybe".
@@ -36,8 +37,9 @@ sends or publishes the page. Until then:
   one click.
 
 **What gets deleted, and what doesn't**
-* Deleted: all "I'm interested" entries of the school, and events in personal calendars that are over.
+* Deleted: all "I'm interested" entries of the school, and events in students' calendars that are over.
 * Kept: saved clubs, and events that go on every week without a last day, such as a job.
+* Kept: the calendars of teachers and administrators. Nobody told them that anything would be deleted.
 * Kept: last year's club pages, including the names of last year's student leaders. Nobody sees them on
   the site. They stay in the database as history.
 * The accounts of students who graduated stay too. An administrator can turn off their access, or delete

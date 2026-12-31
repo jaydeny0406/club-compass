@@ -20,8 +20,14 @@ Sunday to Saturday. There is no day or month view.
 is every change after that, about one second later. A line at the bottom of the window always says how it
 stands: "Saved", or what is still missing. "Done" only closes the window. A new event can be taken back
 with "Cancel", or with "Delete" once it is saved. Meetings and events in the club form work the same way,
-with the same code (`src/components/forms/use-autosave.ts`). The school's hours and days off keep their
-Save button, because they change every calendar in the school.
+with the same code (`src/components/forms/use-autosave.ts`); their buttons are "Discard" and "Remove". The
+school's hours and days off keep their Save button, because they change every calendar in the school.
+
+**Nobody gets to see old answers.** An event that was just changed and is opened again shows "Saving…"
+instead of "Change" until the calendar has the new version. When that one is on another day, the window
+closes. In the club form, "Done" closes a meeting or an event together with the new list, and one that
+someone left for another one says "Saving…" until then. Otherwise a form could open with the old answers, and
+the next change would save them again.
 
 **Kinds:** Club, Sport, Recreation, Work, Volunteering, Family and Other, each with its own color. None
 of them is red, because red is for overlaps.
@@ -40,7 +46,9 @@ of them is red, because red is for overlaps.
 
 **Events that repeat** do so every week, on one or more weekdays, with an optional last day. Changing or
 deleting one asks: only this day, or all days. "Only this day" takes that day out of the series. When it
-was changed, it becomes an event of its own.
+was changed, it becomes an event of its own. A day that was taken out stays out, also when someone presses
+"No, just once" and changes their mind before they close the window. It comes back when they pick exactly
+that day as the first one.
 
 **Clubs that meet every other week** show in the right weeks once the teacher has entered the date of
 the first meeting. The form starts out with the first day of the school year, so that date, or none,
@@ -69,8 +77,10 @@ its calendar.
 * A new event starts out as the kind "Other", so that a title and the times are enough to save it.
 * Changing "only this day" of an event makes that day an event of its own with the first change that is
   saved. Opening the form without changing anything changes nothing.
-* When the window is closed right after a change, the change is still saved. If that doesn't work, the
-  calendar says so. Closing the whole tab before it is saved asks first.
+* When the window is closed right after a change, the change is still saved. If that doesn't work, or an
+  answer is missing, the calendar says so. Closing the whole tab before it is saved asks first.
+* After saving, the calendar goes to the day of the event. Someone who has gone on to another week in the
+  meantime stays there.
 * A teacher's own clubs have a "Change" button, which opens the right step of the club form.
 * An event ends on the day it starts, at 12:00 AM at the latest.
 * The whole year is loaded at once, so going to another week needs no loading. The week is in the

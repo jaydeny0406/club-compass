@@ -1,8 +1,8 @@
 # 018 Tools for administrators
 
-Requested by the product owner on 2026-12-31. Migration: `20261231200000_admin_tools.sql`. Pictures:
-[`docs/design/admin`](../design/admin). Starting a new school year is in
-[decision 019](019-new-school-year.md).
+Requested by the product owner on 2026-12-31. Migrations: `20261231200000_admin_tools.sql` and
+`20261231233000_safer_admin_tools.sql`. Pictures: [`docs/design/admin`](../design/admin). Starting a new
+school year is in [decision 019](019-new-school-year.md).
 
 **What was decided**
 * The admin page starts with a to-do list. Each line has a number and one button that leads to exactly
@@ -45,13 +45,15 @@ and whether their access is on. It doesn't show what they saved, and nothing fro
 * "Invited Dec 31" means that the email was opened or copied that day. The site can't know whether it was
   sent.
 * A typo in an address can be fixed in one place. That also corrects it on the club's page, because
-  students write to it.
+  students write to it, and in an import that isn't finished, which would bring the old one back.
 * "Invite all" writes one email to everybody, with all addresses in BCC. It has the normal link to the
   school's site, because a private link is for one person.
 
 **Categories and formats** can be added, renamed, moved up and down, and taken away. A category that is
 still used asks where its clubs should go first. Nothing is deleted for good: "Bring back" is one click.
-The color of a category can be changed too. No two categories have the same name.
+The color of a category can be changed too. No two categories have the same name. A category that is gone
+can't get a new club, not even from a form that was still open in another tab. While an import isn't
+finished, the categories and formats of its clubs can't be taken away.
 
 **History** says who did what: added, changed, sent, published, hidden or deleted a club, added or removed
 a teacher, changed a role or someone's access, or started a school year. Only administrators can read it,
@@ -67,10 +69,16 @@ and nobody can change it.
 * **People can't be added by hand.** Everyone joins by signing in with a school account, and the role
   comes from the address (decision 006).
 * **Turning access off** keeps the account, the clubs and the history. A warning names the clubs that
-  would have no other teacher.
-* **The account of someone who left can be deleted** in Supabase (see the guide for administrators). What
-  they wrote on club pages stays, and the history says "Someone".
+  would have no other teacher. Until it is back on, this teacher can't be given a club, also not by an
+  import. The site says why. It doesn't list them as somebody who hasn't signed in yet, because an
+  invitation wouldn't help.
+* **The account of someone who left can be deleted** in Supabase (the steps are in
+  [going online](../guides/going-online.md)). What they wrote on club pages stays, and the history says
+  "Someone".
 * **Settings:** the school's name, whether teachers can add clubs, and whether an administrator checks a
   page before students see it. Which email addresses can sign in, and the time zone, are set once when the
   school is set up, because a mistake there could lock everybody out.
-* **An import that isn't finished** has to be finished first, before one of its new clubs can be deleted.
+* **A new club of an import that isn't finished** is skipped there, not deleted. One that its teacher has
+  already got from the import can be deleted.
+* **Deleting a club deletes its picture first,** because nobody has the right to do that once the club is
+  gone. So the database is asked before that whether the club can go (`check_delete_activity`).

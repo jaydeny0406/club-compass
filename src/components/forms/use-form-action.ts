@@ -24,8 +24,8 @@ export function useFormAction<Done extends { ok: true }>(send: (answers: FormDat
     const answers = new FormData(event.currentTarget);
     startTransition(async () => {
       const result = await send(answers).catch((): Refused => ({ ok: false, message: CONNECTION_ERROR }));
+      setProblem(result.ok ? null : result);
       if (result.ok) onDone(result);
-      else setProblem(result);
     });
   }
 

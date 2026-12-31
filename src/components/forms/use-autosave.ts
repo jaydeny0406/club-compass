@@ -6,9 +6,13 @@ export type SaveStatus =
   | { kind: "saving" }
   | { kind: "saved" }
   | { kind: "incomplete"; message: string }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string }
+  | { kind: "deleting" }
+  /** It is saved already, and couldn't be deleted again. */
+  | { kind: "kept"; message: string };
 
 type Errors = Record<string, string>;
+type Refused = { ok: false; message?: string; errors?: Errors };
 
 type Options<Values> = {
   /** The row to change, or null for a new one. */
@@ -17,12 +21,15 @@ type Options<Values> = {
   read: () => Values | null;
   /** What is missing or wrong, if the browser can tell. Otherwise the server's answer says so. */
   validate?: (values: Values) => Errors;
-  save: (id: string | null, values: Values) => Promise<{ ok: true; id?: string } | { ok: false; message?: string; errors?: Errors }>;
-  /** The last change couldn't be saved, and the form is closed by now. */
-  onLost?: (message: string) => void;
+  save: (id: string | null, values: Values) => Promise<{ ok: true; id?: string } | Refused>;
+  /** Deletes a new row that is saved by now, for someone who doesn't want it after all. */
+  remove: (id: string) => Promise<{ ok: true } | Refused>;
+  /** Something didn't work, and the form is closed by now. The page around it has to say so. */
+  onLost: (text: string) => void;
 };
 
 const PAUSE_MS = 1000;
+const noConnection = (): Refused => ({ ok: false, message: CONNECTION_ERROR });
 
 /**
  * Saves one row by itself: after a pause in typing, and when its form is closed. The first save makes
@@ -33,12 +40,14 @@ export function useAutosave<Values>(options: Options<Values>) {
   const [id, setId] = useState(options.initialId);
   const [status, setStatus] = useState<SaveStatus>({ kind: "idle" });
   const [errors, setErrors] = useState<Errors>({});
-  const current = useRef({ options, id: options.initialId, errors: {} as Errors, values: null as Values | null });
+  const current = useRef({ options, id: options.initialId, errors: {} as Errors, problem: "", values: null as Values | null });
   /** Something changed that isn't saved yet. */
   const changed = useRef(false);
   const closed = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const running = useRef<Promise<boolean>>(undefined);
+  /** Someone is throwing the new row away. Stays there once it is gone. */
+  const discarding = useRef<Promise<boolean>>(undefined);
 
   // After every change, once the page shows it. The form may be gone when its answers are needed.
   useEffect(() => {
@@ -49,22 +58,25 @@ export function useAutosave<Values>(options: Options<Values>) {
   /** Saves now, one save after the other. Resolves with whether everything is saved. */
   const flush = useCallback(async (): Promise<boolean> => {
     clearTimeout(timer.current);
+    if (discarding.current && (await discarding.current)) return true;
     while (running.current) await running.current;
     const row = current.current;
     if (!changed.current && row.id) return true;
     const values = row.options.read() ?? row.values;
     if (values === null) return false;
 
+    const refuse = (kind: "incomplete" | "error", problem: string) => {
+      row.problem = problem;
+      setStatus({ kind, message: problem });
+      return false;
+    };
     running.current = (async () => {
       row.errors = row.options.validate?.(values) ?? {};
-      const problem = Object.values(row.errors)[0];
-      if (problem) {
-        setStatus({ kind: "incomplete", message: problem });
-        return false;
-      }
+      const missing = Object.values(row.errors)[0];
+      if (missing) return refuse("incomplete", missing);
       setStatus({ kind: "saving" });
       changed.current = false;
-      const result = await row.options.save(row.id, values).catch(() => ({ ok: false as const, message: CONNECTION_ERROR, errors: undefined }));
+      const result = await row.options.save(row.id, values).catch(noConnection);
       if (result.ok) {
         row.id = result.id ?? row.id;
         setId(row.id);
@@ -74,10 +86,7 @@ export function useAutosave<Values>(options: Options<Values>) {
       }
       changed.current = true;
       row.errors = result.errors ?? {};
-      if (result.message) setStatus({ kind: "error", message: result.message });
-      else setStatus({ kind: "incomplete", message: Object.values(row.errors)[0] ?? CONNECTION_ERROR });
-      if (closed.current && result.message) row.options.onLost?.(result.message);
-      return false;
+      return result.message ? refuse("error", result.message) : refuse("incomplete", Object.values(row.errors)[0] ?? CONNECTION_ERROR);
     })();
     try {
       return await running.current;
@@ -99,12 +108,17 @@ export function useAutosave<Values>(options: Options<Values>) {
     const warn = (event: BeforeUnloadEvent) => {
       if (changed.current) event.preventDefault();
     };
+    /** What isn't saved yet is saved now. If everything was sent already, the last answer counts. */
+    const close = async () => {
+      closed.current = true;
+      clearTimeout(timer.current);
+      const saved = changed.current ? await flush() : ((await running.current) ?? true);
+      if (!saved) current.current.options.onLost(`Your last change wasn’t saved. ${current.current.problem}`);
+    };
     window.addEventListener("beforeunload", warn);
     return () => {
       window.removeEventListener("beforeunload", warn);
-      closed.current = true;
-      clearTimeout(timer.current);
-      if (changed.current) void flush();
+      void close();
     };
   }, [flush]);
 
@@ -115,12 +129,23 @@ export function useAutosave<Values>(options: Options<Values>) {
     return saved;
   }, [flush]);
 
-  /** Forgets what isn't saved yet. Resolves with the row that has to be deleted, if there is one by now. */
-  const discard = useCallback(async () => {
-    clearTimeout(timer.current);
-    while (running.current) await running.current;
-    changed.current = false;
-    return current.current.id;
+  /** Someone doesn't want the new row after all. Deletes it if it is saved by now. Resolves with whether it is gone. */
+  const discard = useCallback(() => {
+    discarding.current ??= (async () => {
+      clearTimeout(timer.current);
+      while (running.current) await running.current;
+      const { id, options } = current.current;
+      if (!id) return true;
+      setStatus({ kind: "deleting" });
+      const result = await options.remove(id).catch(noConnection);
+      if (result.ok) return true;
+      const message = result.message ?? CONNECTION_ERROR;
+      setStatus({ kind: "kept", message });
+      if (closed.current) options.onLost(`It couldn’t be deleted. ${message}`);
+      discarding.current = undefined;
+      return false;
+    })();
+    return discarding.current;
   }, []);
 
   return { id, status, errors, schedule, finish, discard, hasChanges: () => changed.current };
@@ -136,6 +161,10 @@ export function saveStatusText(status: SaveStatus): { text: string; tone: string
       return { text: `Not saved yet: ${status.message}`, tone: "text-warning" };
     case "error":
       return { text: `Couldn't save. ${status.message}`, tone: "text-danger" };
+    case "deleting":
+      return { text: "Deleting…", tone: "text-ink-muted" };
+    case "kept":
+      return { text: `Couldn't delete it. ${status.message}`, tone: "text-danger" };
     default:
       return { text: "Changes save automatically.", tone: "text-ink-muted" };
   }

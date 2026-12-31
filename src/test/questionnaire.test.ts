@@ -168,6 +168,18 @@ describe("draft validation", () => {
     const split = splitForDatabase(step(1), identity.data);
     expect(split.activity).toMatchObject({ name: "Chess", activity_type_id: TYPE_ID });
     expect(split.categories).toEqual({ primary: CAT_A, additional: [CAT_B] });
+    // The main category and the other ones are saved together.
+    expect(splitForDatabase(step(1), identity.data, ["additional_category_ids"])).toEqual({ activity: {}, profile: {}, categories: { primary: CAT_A, additional: [CAT_B] } });
+    expect(splitForDatabase(step(1), identity.data, ["name"])).toEqual({ activity: { name: "Chess" }, profile: {}, categories: null });
+  });
+
+  it("only takes the answers that are new, and those that depend on them", () => {
+    const parsed = parseStep(slug("joining"), { join_type: "OPEN", join_type_other: "stale answer", approx_participants: "12" }, dynamic);
+    if (!parsed.ok) throw new Error("expected ok");
+    const profile = (...changed: string[]) => splitForDatabase(slug("joining"), parsed.data, changed).profile;
+    expect(profile("approx_participants")).toEqual({ approx_participants: 12 });
+    expect(profile("join_type")).toEqual({ join_type: "OPEN", join_type_other: null });
+    expect(profile()).toEqual({});
   });
 });
 

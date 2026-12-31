@@ -80,8 +80,8 @@ What the checks found, all fixed:
   after every change. The window always says whether everything is saved.
 * **A calendar for every account.** Teachers and administrators have one too, just as private. The clubs
   a teacher runs are on it by themselves, with a "Change" button that opens the club form.
-* Meetings and events in the club form use the same code for saving now. "Discard" there also takes
-  back what was saved a moment before.
+* Meetings and events in the club form use the same code for saving now. Their "Discard" button becomes
+  "Remove" once a new one is saved.
 
 Update an existing site with `npx supabase migration up`. It changes no answers.
 

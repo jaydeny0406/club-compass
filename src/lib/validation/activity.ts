@@ -191,13 +191,23 @@ export function parseStep(step: StepDef, raw: Record<string, unknown>, dynamic: 
   return { ok: false, errors };
 }
 
-/** Splits parsed step values into the rows they update. */
-export function splitForDatabase(step: StepDef, data: Record<string, ParsedValue>) {
+/**
+ * Splits parsed step values into the rows they update. With `changed`, only the answers with these names:
+ * the others can be newer in the database than in a form that has been open for a while.
+ */
+export function splitForDatabase(step: StepDef, data: Record<string, ParsedValue>, changed?: string[]) {
+  const isNew = ({ name }: FieldDef) => !changed || changed.includes(name);
+  const fields = step.fields.filter(
+    (field) =>
+      isNew(field) ||
+      // The main category and the other ones are saved together, and an answer that depends on another one goes with it.
+      step.fields.some((f) => isNew(f) && (f.name === field.showWhen?.field || (f.target === "categories" && field.target === "categories"))),
+  );
   const activity: Record<string, ParsedValue> = {};
   const profile: Record<string, ParsedValue> = {};
   let categories: { primary: string | null; additional: string[] } | null = null;
 
-  for (const field of step.fields) {
+  for (const field of fields) {
     const value = data[field.name] ?? null;
     if (field.target === "activity") activity[field.name] = value;
     else if (field.target === "profile") profile[field.name] = field.kind === "people" ? (value ?? []) : value;
@@ -208,7 +218,7 @@ export function splitForDatabase(step: StepDef, data: Record<string, ParsedValue
     }
   }
   // Hidden dependent fields are cleared so stale answers don't linger.
-  for (const field of step.fields) {
+  for (const field of fields) {
     if (field.showWhen && field.target === "profile") {
       const controller = data[field.showWhen.field];
       if (typeof controller !== "string" || !field.showWhen.in.includes(controller)) profile[field.name] = null;

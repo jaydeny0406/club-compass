@@ -24,7 +24,8 @@ private bucket, and `/pictures/…` hands them out with the rights of the person
   it was taken.
 * The server checks this again: it takes only real JPEG files of the right size, and removes such
   details itself (`src/lib/pictures/jpeg.ts`).
-* Changing or removing a picture deletes the old files for good.
+* Changing or removing a picture deletes the old files for good. If that doesn't work, the teacher is told,
+  and what to do about it.
 
 ## Choices made while building it
 

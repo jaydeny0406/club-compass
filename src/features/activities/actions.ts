@@ -65,6 +65,8 @@ export async function saveActivityStepAction(
   activityId: string,
   stepNumber: number,
   values: Record<string, unknown>,
+  /** Which answers are new. The others aren't saved, because someone else may have changed them meanwhile. */
+  changed?: string[],
 ): Promise<ActionResult> {
   const ctx = await requireArea(schoolSlug, "staff");
   if (typeof values !== "object" || values === null) return { ok: false, message: "Nothing to save." };
@@ -81,7 +83,7 @@ export async function saveActivityStepAction(
   });
   if (!parsed.ok) return { ok: false, message: "Please fix the highlighted answers.", errors: parsed.errors };
 
-  const { activity, profile, categories } = splitForDatabase(step, parsed.data);
+  const { activity, profile, categories } = splitForDatabase(step, parsed.data, Array.isArray(changed) ? changed : undefined);
   const supabase = await createSupabaseServerClient();
 
   if (Object.keys(activity).length > 0) {

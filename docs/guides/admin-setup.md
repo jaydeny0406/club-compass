@@ -64,7 +64,7 @@ best time is shortly before the teachers come back.
 | Comes along | Is deleted for good |
 | --- | --- |
 | Every club page with its description, meetings, teachers and picture | The names, grades and student IDs from "I'm interested" |
-| What students saved | Events in the calendars that are over |
+| What students saved | Events in students' calendars that are over |
 
 Events with a date, such as competitions, and the names of student leaders don't come along either.
 

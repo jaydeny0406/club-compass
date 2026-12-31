@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { formDataToObject } from "@/components/forms/fields";
 import { describeDatabaseError } from "@/lib/activities/errors";
 import { requireMembership } from "@/lib/auth/session";
-import type { OwnEvent } from "@/lib/calendar/items";
+import { firstDayFrom, stillSkipped, type OwnEvent } from "@/lib/calendar/items";
 import { isCalendarDay } from "@/lib/calendar/week";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { calendarSettingsSchema, personalEventSchema, type PersonalEventInput } from "@/lib/validation/calendar";
@@ -16,7 +16,7 @@ import type { CalendarSettings } from "./queries";
 type Refused = { ok: false; message?: string; errors?: Record<string, string> };
 export type CalendarResult = { ok: true } | Refused;
 /** With the days of the saved event, so the calendar can go to its week. */
-export type SaveEventResult = { ok: true; id: string; days: Pick<OwnEvent, "date" | "weekdays" | "until"> } | Refused;
+export type SaveEventResult = { ok: true; id: string; days: Pick<OwnEvent, "date" | "weekdays" | "until" | "skipped"> } | Refused;
 
 const GONE: Refused = { ok: false, message: "That event isn’t on your calendar anymore. Refresh the page and try again." };
 
@@ -26,24 +26,38 @@ function finish<T extends { ok: true }>(schoolSlug: string, error: { message: st
   return result;
 }
 
-const saved = (id: string, event: PersonalEventInput) => ({ ok: true as const, id, days: { date: event.start_date, weekdays: event.weekdays, until: event.end_date } });
+const saved = (id: string, event: PersonalEventInput) => ({
+  ok: true as const,
+  id,
+  days: { date: event.start_date, weekdays: event.weekdays, until: event.end_date, skipped: event.skipped_dates },
+});
 
 /** Adds an event, or changes one: for an event that repeats, all of its days. */
 export async function saveEventAction(schoolSlug: string, eventId: string | null, formData: FormData): Promise<SaveEventResult> {
   const ctx = await requireMembership(schoolSlug);
   if ((eventId !== null && !isId(eventId)) || !(formData instanceof FormData)) return GONE;
-  const parsed = personalEventSchema.safeParse(formDataToObject(formData, ["weekdays"]));
+  const parsed = personalEventSchema.safeParse(formDataToObject(formData, ["weekdays", "skipped"]));
   if (!parsed.success) return { ok: false, errors: issuesToErrors(parsed.error.issues) };
   const event = parsed.data;
-  const table = (await createSupabaseServerClient()).from("personal_events");
+  const supabase = await createSupabaseServerClient();
+
+  if (eventId && event.weekdays.length > 0) {
+    const { data: before, error } = await supabase
+      .from("personal_events").select("start_date, weekdays, skipped_dates").eq("school_id", ctx.school.id).eq("id", eventId).maybeSingle();
+    if (error) return { ok: false, message: describeDatabaseError(error) };
+    if (!before) return GONE;
+    // Days that were taken out stay out. "No, just once" forgets them, but the form still knows them until it is closed.
+    const skipped = before.weekdays.length > 0 ? before.skipped_dates : event.skipped_dates;
+    event.skipped_dates = stillSkipped(skipped, event.start_date, before.start_date);
+    // Without any day left, it would never show up again, and nobody could delete it.
+    if (event.end_date && firstDayFrom(event.start_date, event.weekdays, event.skipped_dates) > event.end_date) {
+      return { ok: false, errors: { until: "You took out every day until then." } };
+    }
+  }
+
   const { data, error } = eventId
-    ? await table
-        // Days that were taken out stay out, unless it doesn't repeat anymore.
-        .update(event.weekdays.length > 0 ? event : { ...event, skipped_dates: [] })
-        .eq("school_id", ctx.school.id)
-        .eq("id", eventId)
-        .select("id")
-    : await table.insert({ ...event, school_id: ctx.school.id, user_id: ctx.user.id }).select("id");
+    ? await supabase.from("personal_events").update(event).eq("school_id", ctx.school.id).eq("id", eventId).select("id")
+    : await supabase.from("personal_events").insert({ ...event, school_id: ctx.school.id, user_id: ctx.user.id }).select("id");
   if (data?.length === 0) return GONE;
   return finish(schoolSlug, error, saved(data?.[0]?.id ?? "", event));
 }

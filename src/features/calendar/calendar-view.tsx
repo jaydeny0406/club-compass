@@ -7,14 +7,14 @@ import { Icon } from "@/components/ui/icon";
 import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { CONNECTION_ERROR } from "@/lib/activities/errors";
-import { buildWeek, firstDayFrom, isOnDay, missingFromCalendar, type CalendarData, type CalendarItem } from "@/lib/calendar/items";
+import { buildWeek, firstDayFrom, isOnDay, missingFromCalendar, type CalendarData, type CalendarItem, type OwnEvent } from "@/lib/calendar/items";
 import { EVENT_KINDS, kindColors } from "@/lib/calendar/kinds";
 import { findOverlaps, groupOverlaps, type OverlapGroup } from "@/lib/calendar/overlaps";
 import { formatWeek, weekDays, weekFromAddress, weekStart } from "@/lib/calendar/week";
 import { keepTogether, overlapHeading, overlapSentence } from "@/lib/calendar/words";
 import { timeOf } from "@/lib/dates/time-step";
 import { addDays, todayInZone } from "@/lib/dates/zoned";
-import { saveCalendarSettingsAction } from "./actions";
+import { saveCalendarSettingsAction, type SaveEventResult } from "./actions";
 import { CalendarDialog, type DialogPage } from "./calendar-dialog";
 import type { SavedDays } from "./event-form";
 import type { CalendarSettings } from "./queries";
@@ -49,6 +49,13 @@ export function CalendarView({ schoolSlug, isStudent, timeZone, today: todayAtLo
   // Ticking something shows at once, and goes back if it can't be saved.
   const [settings, showSettings] = useOptimistic(savedSettings);
   const [, startTransition] = useTransition();
+  /** Until the calendar shows what was just saved. The new page comes a moment after the answer. */
+  const [sending, startSending] = useTransition();
+  /** The events from before that, when someone went to another week meanwhile. Then Next shows them again until it has loaded the page once more. */
+  const [oldEvents, setOldEvents] = useState<OwnEvent[] | null>(null);
+  const saving = sending || oldEvents === data.events;
+  /** What was saved last, and in which week that was, until the calendar has gone to its day. */
+  const saved = useRef<{ week: string; days: SavedDays } | null>(null);
   const [ready, setReady] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- marks the buttons interactive after hydration
   useEffect(() => setReady(true), []);
@@ -61,6 +68,7 @@ export function CalendarView({ schoolSlug, isStudent, timeZone, today: todayAtLo
 
   /** The week is in the address, so it stays after a reload. Back leaves the calendar at once. */
   function goTo(day: string) {
+    if (sending) setOldEvents(data.events);
     const week = weekStart(day);
     window.history.replaceState(null, "", week === weekStart(today) ? window.location.pathname : `?week=${week}`);
   }
@@ -90,18 +98,31 @@ export function CalendarView({ schoolSlug, isStudent, timeZone, today: todayAtLo
     change({ ...settings, hiddenClubs: data.clubs.map((c) => c.id).filter((c) => (c === id) !== settings.hiddenClubs.includes(c)) });
 
   function open(item: CalendarItem) {
-    const { source } = item;
-    setPage({ name: "DETAILS", item, event: source.type === "OWN" ? data.events.find((e) => e.id === source.id)! : null });
+    setProblem(null);
+    setPage({ name: "DETAILS", item });
   }
   function add(date: string, minute?: number) {
     setProblem(null);
     const [start, end] = minute === undefined ? ["", ""] : [timeOf(minute), timeOf(Math.min(minute + 60, DAY))];
     setPage({ name: "FORM", start: { event: null, onlyDay: null, date, start, end } });
   }
-  function showSaved(saved: SavedDays) {
-    const first = saved.weekdays.length > 0 ? firstDayFrom(saved.date, saved.weekdays) : saved.date;
-    goToDay(weekDays(sunday).find((day) => isOnDay({ ...saved, skipped: [] }, day)) ?? first, "nearest");
+  async function save(send: () => Promise<SaveEventResult>): Promise<SaveEventResult> {
+    // Not with an async function: then the arrows to other weeks would wait for the answer too.
+    const sent = new Promise<SaveEventResult>((resolve) => startSending(() => resolve(send())));
+    const result = await sent.catch(() => ({ ok: false as const, message: CONNECTION_ERROR }));
+    if (result.ok) saved.current = { week: sunday, days: result.days };
+    // No new page is coming.
+    else setOldEvents(null);
+    return result;
   }
+  useEffect(() => {
+    // Not before the new page is there. With another address, Next would throw it away and load it again.
+    if (saving || !saved.current) return;
+    const { week, days } = saved.current;
+    saved.current = null;
+    // Someone who went to another week in the meantime stays there.
+    if (week === sunday) goToDay(weekDays(sunday).find((day) => isOnDay(days, day)) ?? firstDayFrom(days.date, days.weekdays, days.skipped), "nearest");
+  });
 
   return (
     <div className="space-y-4">
@@ -203,10 +224,13 @@ export function CalendarView({ schoolSlug, isStudent, timeZone, today: todayAtLo
           schoolSlug={schoolSlug}
           page={page}
           onPage={setPage}
+          items={days.flatMap((d) => d.items)}
           overlaps={overlaps.flat()}
+          events={data.events}
+          saving={saving}
           onClose={() => setPage(null)}
-          onSaved={showSaved}
-          onLost={(message) => setProblem(`Your last change wasn’t saved. ${message}`)}
+          onSave={save}
+          onLost={setProblem}
         />
       ) : null}
     </div>

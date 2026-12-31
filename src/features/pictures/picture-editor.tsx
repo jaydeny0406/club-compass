@@ -9,14 +9,16 @@ import { buttonClass } from "@/components/ui/styles";
 import { CONNECTION_ERROR } from "@/lib/activities/errors";
 import type { ClubPicture as Picture } from "@/lib/pictures/address";
 import { isBigEnough, moveDirection, PICTURE_SIZES } from "@/lib/pictures/crop";
-import { removePictureAction, savePictureAction, type PictureResult } from "./actions";
+import { removePictureAction, savePictureAction } from "./actions";
 import { closePhoto, makePictures, openPhoto, type Photo } from "./prepare";
 
-type Message = { tone: "success" | "danger"; text: string };
+type Message = { tone: "success" | "warning" | "danger"; text: string };
 
 const NOT_A_PICTURE = "This file can’t be opened here. Choose a JPG or PNG picture.";
 const TOO_SMALL = `This picture is too small. Choose one that is at least ${PICTURE_SIZES.small.width} pixels wide.`;
-const noConnection = (): PictureResult => ({ ok: false, message: CONNECTION_ERROR });
+const SAVED: Message = { tone: "success", text: "Your picture is saved." };
+const OLD_IS_LEFT: Message = { tone: "warning", text: "Your picture is saved, but the old one couldn’t be deleted. To delete it too, remove the picture and add it again." };
+const noConnection = () => ({ ok: false as const, message: CONNECTION_ERROR });
 
 /** The club's one picture: add it, change it, or take it away. */
 export function PictureEditor({ schoolSlug, activityId, activityName, picture }: { schoolSlug: string; activityId: string; activityName: string; picture: Picture | null }) {
@@ -56,7 +58,7 @@ export function PictureEditor({ schoolSlug, activityId, activityName, picture }:
       answers.set("small", pictures.small);
       const result = await savePictureAction(schoolSlug, activityId, answers).catch(noConnection);
       if (!result.ok) return fail(result.message);
-      setMessage({ tone: "success", text: "Your picture is saved." });
+      setMessage(result.oldIsLeft ? OLD_IS_LEFT : SAVED);
       dialog.current?.close();
     });
   }

@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { isPictureFile, PICTURE_BUCKET } from "@/lib/pictures/address";
+import { createFailFast } from "@/lib/supabase/fail-fast";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isId } from "@/lib/validation/fields";
 
@@ -13,8 +14,10 @@ const NOT_HERE = () => new Response(null, { status: 404, headers: { "Cache-Contr
 export async function GET(_request: NextRequest, { params }: RouteContext<"/pictures/[activityId]/[file]">) {
   const { activityId, file } = await params;
   if (!isId(activityId) || !isPictureFile(file)) return NOT_HERE();
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.storage.from(PICTURE_BUCKET).download(`${activityId}/${file}`);
-  if (error) return NOT_HERE();
-  return new Response(data, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400, immutable" } });
+  // src/proxy.ts doesn't look at pictures, so a sign-in that has run out is renewed here, as carefully as there.
+  const failFast = createFailFast();
+  const supabase = await createSupabaseServerClient({ fetch: failFast.fetch });
+  const picture = await failFast.orElse(supabase.storage.from(PICTURE_BUCKET).download(`${activityId}/${file}`), null);
+  if (!picture?.data) return NOT_HERE();
+  return new Response(picture.data, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400, immutable" } });
 }

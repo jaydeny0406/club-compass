@@ -2,7 +2,7 @@ import "server-only";
 // Loads what the import pages and actions need. RLS limits all of it to the school's admins.
 import { cache } from "react";
 import { extraAnswers } from "@/features/activities/editor-data";
-import { isOpenImportDraft, loadActivityRecords, loadCurrentYear, loadTaxonomy } from "@/features/activities/queries";
+import { hasSchoolAccess, loadActivityRecords, loadCurrentYear, loadTaxonomy, type AccountAtSchool } from "@/features/activities/queries";
 import { computeCompleteness } from "@/lib/activities/completeness";
 import type { ProfileStatus } from "@/lib/activities/catalog";
 import { primaryCategory, toFormValues, type ActivityRecord } from "@/lib/activities/records";
@@ -10,7 +10,7 @@ import { summarizeMeetings } from "@/lib/activities/schedule";
 import type { SchoolContext } from "@/lib/auth/session";
 import { todayInZone } from "@/lib/dates/zoned";
 import { storable } from "@/lib/import/clean-text";
-import type { ClubView, TeacherAccess, TeacherView } from "@/lib/import/club-view";
+import { isOpenImportDraft, type ClubView, type ImportUse, type TeacherAccess, type TeacherView } from "@/lib/import/club-view";
 import { isStaffAddress } from "@/lib/import/check-people";
 import { answersRequired, compareWithSite, relevantNotices } from "@/lib/import/compare-site";
 import type { SiteActivity } from "@/lib/import/place-club";
@@ -59,9 +59,9 @@ export async function loadSiteActivities(schoolId: string): Promise<SiteActivity
     .select(
       `id, name,
        activity_profiles!inner(status),
-       activity_staff(user:user_profiles!activity_staff_user_id_fkey(email)),
+       activity_staff(user:user_profiles!activity_staff_user_id_fkey(email, school_memberships(school_id, is_active))),
        activity_staff_invites(email),
-       directory_import_items(mode, status)`,
+       directory_import_items(mode, status, import:directory_imports(status))`,
     )
     .eq("school_id", schoolId)
     .eq("is_retired", false)
@@ -73,9 +73,9 @@ export async function loadSiteActivities(schoolId: string): Promise<SiteActivity
     id: string;
     name: string;
     activity_profiles: { status: ProfileStatus }[];
-    activity_staff: { user: { email: string } | null }[];
+    activity_staff: { user: ({ email: string } & AccountAtSchool) | null }[];
     activity_staff_invites: { email: string }[];
-    directory_import_items: { mode: string; status: string }[];
+    directory_import_items: ImportUse[];
   };
   return (data as unknown as Row[])
     .filter((row) => !isOpenImportDraft(row.directory_import_items))
@@ -83,7 +83,8 @@ export async function loadSiteActivities(schoolId: string): Promise<SiteActivity
       id: row.id,
       name: row.name,
       status: row.activity_profiles[0]?.status ?? "DRAFT",
-      editorEmails: [...row.activity_staff.map((s) => s.user?.email), ...row.activity_staff_invites.map((i) => i.email)]
+      // Someone whose access is turned off can't edit it, so the teacher in the document may be the new one.
+      editorEmails: [...row.activity_staff.filter((s) => hasSchoolAccess(s.user, schoolId)).map((s) => s.user?.email), ...row.activity_staff_invites.map((i) => i.email)]
         .filter((email): email is string => Boolean(email))
         .map((email) => email.toLowerCase()),
     }));
@@ -133,15 +134,12 @@ export async function findOpenImport(schoolId: string, activityId: string): Prom
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("directory_import_items")
-    .select("id, import_id")
+    .select("id, import_id, mode, status, import:directory_imports(status)")
     .eq("school_id", schoolId)
-    .eq("activity_id", activityId)
-    .eq("mode", "NEW")
-    .in("status", ["READY", "SKIPPED"])
-    .limit(1)
-    .maybeSingle();
+    .eq("activity_id", activityId);
   if (error) throw new Error(error.message);
-  return data ? { importId: data.import_id, itemId: data.id } : null;
+  const item = data.find((i) => isOpenImportDraft([i]));
+  return item ? { importId: item.import_id, itemId: item.id } : null;
 }
 
 /** The newest import that still has something to do, for the admin pages. */
@@ -211,8 +209,11 @@ export async function loadImport(schoolId: string, importId: string): Promise<Im
     usage: toUsage(row.usage),
     clubs: items.map((item) => {
       const record = item.activity_id ? (records.get(item.activity_id) ?? null) : null;
-      const access = (email: string | null): TeacherAccess =>
-        (email && item.activity_id && editors.get(`${item.activity_id} ${email}`)) || (email && accounts.has(email) ? "account" : "first-sign-in");
+      const access = (email: string | null): TeacherAccess => {
+        const account = email ? accounts.get(email) : undefined;
+        if (account === "off") return "off";
+        return (email && item.activity_id && editors.get(`${item.activity_id} ${email}`)) || account || "first-sign-in";
+      };
       const teachers = (item.teachers as ImportTeacher[]).map((t) => ({
         ...t,
         access: access(t.email),
@@ -276,16 +277,15 @@ async function loadEditors(schoolId: string): Promise<Map<string, "editor" | "wa
   ]);
 }
 
-/** Which of these teachers have signed in before. The others get access when they first do. */
-async function loadAccounts(schoolId: string, emails: string[]): Promise<Set<string>> {
-  if (emails.length === 0) return new Set();
+/** Teachers who have signed in before, and whether their access is on. The others get it when they first sign in. */
+async function loadAccounts(schoolId: string, emails: string[]): Promise<Map<string, "account" | "off">> {
+  if (emails.length === 0) return new Map();
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("school_memberships")
-    .select("user:user_profiles!school_memberships_user_id_fkey!inner(email)")
+    .select("is_active, user:user_profiles!school_memberships_user_id_fkey!inner(email)")
     .eq("school_id", schoolId)
-    .eq("is_active", true)
     .in("role", ["STAFF", "ADMIN"]);
   if (error) throw new Error(error.message);
-  return new Set(data.map((m) => m.user.email.toLowerCase()));
+  return new Map(data.map((m) => [m.user.email.toLowerCase(), m.is_active ? "account" : "off"] as const));
 }

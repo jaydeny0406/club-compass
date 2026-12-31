@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toCalendarClub, type CalendarData, type OwnEvent } from "@/lib/calendar/items";
 import { TIME_ZONE, YEAR, meeting, sparseClub } from "./club-record";
+import { press, showPage } from "./new-page";
 
 const save = vi.fn();
 const changeDay = vi.fn();
@@ -45,9 +46,12 @@ const DENTIST: OwnEvent = { ...WORK, id: "e2", title: "Dentist", kind: "OTHER", 
 const KITES = toCalendarClub({ ...sparseClub(), meetings: [meeting({ weekdays: [3], start_time: "16:30:00", end_time: "17:30:00" })] }, TIME_ZONE);
 const SCHOOL = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: "07:45", end: "15:10" }));
 
-function show(over: Partial<CalendarData> = {}, settings: { showSchool: boolean; hiddenClubs: string[] } = { showSchool: true, hiddenClubs: [] }, isStudent = true) {
+function calendar(over: Partial<CalendarData> = {}, settings: { showSchool: boolean; hiddenClubs: string[] } = { showSchool: true, hiddenClubs: [] }, isStudent = true) {
   const data = { year: YEAR, events: [WORK, DENTIST], clubs: [KITES], schoolHours: SCHOOL, daysOff: [], ...over };
-  render(<CalendarView schoolSlug="nnhs" isStudent={isStudent} timeZone={TIME_ZONE} today="2027-01-19" data={data} settings={settings} />);
+  return <CalendarView schoolSlug="nnhs" isStudent={isStudent} timeZone={TIME_ZONE} today="2027-01-19" data={data} settings={settings} />;
+}
+function show(...what: Parameters<typeof calendar>) {
+  render(calendar(...what));
   return userEvent.setup();
 }
 // Every day is there twice: in the grid for wide screens, and in the list for phones.
@@ -56,7 +60,7 @@ const eventOn = (name: string, title: RegExp) => within(day(name)).getByRole("bu
 const dialog = (name: string | RegExp) => within(screen.getByRole("dialog", { name }));
 const closed = () => waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 const answers = (data: FormData): Record<string, unknown> => ({ ...Object.fromEntries(data), weekdays: data.getAll("weekdays").map(Number).sort() });
-const ONCE = { ok: true, id: "new", days: { date: "2027-01-20", weekdays: [], until: null } };
+const ONCE = { ok: true, id: "new", days: { date: "2027-01-20", weekdays: [], until: null, skipped: [] } };
 /** Events save by themselves a second after the last change. */
 const PAUSE = { timeout: 3000 };
 
@@ -142,7 +146,7 @@ describe("what is shown", () => {
 
 describe("adding an event", () => {
   it("takes work on Monday, Wednesday and Friday from 5 to 7, and saves it by itself", async () => {
-    save.mockResolvedValue({ ok: true, id: "new", days: { date: "2027-01-19", weekdays: [1, 3, 5], until: null } });
+    save.mockResolvedValue({ ok: true, id: "new", days: { date: "2027-01-19", weekdays: [1, 3, 5], until: null, skipped: [] } });
     const user = show({ events: [], clubs: [] });
     await user.click(screen.getByRole("button", { name: "Add event" }));
     const form = dialog("Add event");
@@ -199,6 +203,20 @@ describe("adding an event", () => {
     expect(remove.mock.calls).toEqual([["nnhs", "new", null]]);
     expect(save).toHaveBeenCalledTimes(1);
   });
+  it("stays open when it can't be deleted again", async () => {
+    save.mockResolvedValue(ONCE);
+    remove.mockRejectedValueOnce(new Error("offline"));
+    const user = show();
+    await user.click(screen.getByRole("button", { name: "Add event" }));
+    const form = dialog("Add event");
+    await user.type(form.getByLabelText("Title"), "Piano");
+    await user.click(await form.findByRole("button", { name: "Delete" }, PAUSE));
+    expect(await form.findByText(/^Couldn't delete it\. We couldn't reach the server\./)).toBeInTheDocument();
+    await user.click(form.getByRole("button", { name: "Delete" }));
+    await closed();
+    expect(remove).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
   it("also saves the last change when the window is closed right after it", async () => {
     save.mockResolvedValue(ONCE);
     const user = show();
@@ -217,6 +235,30 @@ describe("adding an event", () => {
     await user.click(dialog("Add event").getByRole("button", { name: "Close" }));
     await closed();
     expect(await screen.findByRole("alert")).toHaveTextContent("Your last change wasn’t saved. We couldn't reach the server.");
+    // The next try starts without it.
+    await user.click(eventOn("Saturday", /^Dentist/));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+  it("also says it when something was still missing", async () => {
+    save.mockResolvedValue({ ok: false, errors: { start_time: "Choose when it starts." } });
+    const user = show();
+    await user.click(screen.getByRole("button", { name: "Add event" }));
+    await user.type(dialog("Add event").getByLabelText("Title"), "Piano");
+    await user.click(dialog("Add event").getByRole("button", { name: "Close" }));
+    await closed();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your last change wasn’t saved. Choose when it starts.");
+  });
+  it("leaves the address alone when someone went to another page in the meantime", async () => {
+    let answer!: (result: unknown) => void;
+    save.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const user = show();
+    await user.click(screen.getByRole("button", { name: "Add event" }));
+    await user.type(dialog("Add event").getByLabelText("Title"), "Piano");
+    cleanup();
+    replaceState.call(window.history, null, "", "/s/nnhs/explore?q=robotics");
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    await act(async () => answer({ ok: true, id: "new", days: { date: "2027-02-10", weekdays: [], until: null, skipped: [] } }));
+    expect(window.location.search).toBe("?q=robotics");
   });
   it("starts with the day and time of an empty spot, and moves the end with the start", async () => {
     const user = show();
@@ -255,13 +297,36 @@ describe("adding an event", () => {
     expect(within(start).getByLabelText("Hour")).toHaveFocus();
   });
   it("goes to the week of the new event", async () => {
-    save.mockResolvedValue({ ok: true, id: "new", days: { date: "2027-02-02", weekdays: [1], until: null } });
+    save.mockResolvedValue({ ok: true, id: "new", days: { date: "2027-02-02", weekdays: [1], until: null, skipped: [] } });
     const user = show();
     await user.click(screen.getByRole("button", { name: "Add event" }));
     await user.click(screen.getByRole("button", { name: "Done" }));
     await closed();
     // The first Monday after February 2.
     expect(window.location.search).toBe("?week=2027-02-07");
+  });
+  it("goes there together with the new page, but not for someone who went on to another week", async () => {
+    const { reload, arrive } = showPage([WORK], (events) => calendar({ events }));
+    const party: OwnEvent = { ...DENTIST, id: "new", title: "Party", date: "2027-02-10" };
+    save.mockImplementation(async () => {
+      reload();
+      return { ok: true, id: "new", days: { date: "2027-02-10", weekdays: [], until: null, skipped: [] } };
+    });
+    const addParty = async () => {
+      await press(screen.getByRole("button", { name: "Add event" }));
+      await press(screen.getByRole("button", { name: "Done" }));
+      await closed();
+    };
+    await addParty();
+    await press(screen.getByRole("button", { name: "Week before" }));
+    await arrive([WORK, party]);
+    expect(window.location.search).toBe("?week=2027-01-10");
+
+    await addParty();
+    expect(window.location.search).toBe("?week=2027-01-10");
+    await arrive([WORK, party]);
+    expect(window.location.search).toBe("?week=2027-02-07");
+    expect(eventOn("Wednesday, Feb 10", /^Party/)).toBeInTheDocument();
   });
 });
 
@@ -330,7 +395,7 @@ describe("an event", () => {
     expect(save).not.toHaveBeenCalled();
   });
   it("that repeats can be changed on all days", async () => {
-    save.mockResolvedValue({ ok: true, id: "e1", days: { date: "2027-01-04", weekdays: [1, 3], until: null } });
+    save.mockResolvedValue({ ok: true, id: "e1", days: { date: "2027-01-04", weekdays: [1, 3], until: null, skipped: [] } });
     const user = show();
     await user.click(eventOn("Wednesday", /^Work/));
     await user.click(screen.getByRole("button", { name: "Change" }));
@@ -342,6 +407,128 @@ describe("an event", () => {
     await closed();
     const [school, id, data] = save.mock.calls[0] as [string, string, FormData];
     expect([school, id, answers(data)]).toMatchObject(["nnhs", "e1", { repeats: "yes", weekdays: [1, 3], date: "2027-01-04" }]);
+  });
+  // "Done" closes the window after the answer, and the X before it.
+  it.each(["Done", "Close"])("that was just changed is never opened with its old answers (%s)", async (button) => {
+    const { reload, arrive } = showPage([WORK, DENTIST], (events) => calendar({ events }));
+    save.mockImplementation(async () => {
+      reload();
+      return { ok: true, id: "e2", days: { date: "2027-01-23", weekdays: [], until: null, skipped: [] } };
+    });
+    const user = userEvent.setup();
+    await user.click(eventOn("Saturday", /^Dentist/));
+    await user.click(screen.getByRole("button", { name: "Change" }));
+    await user.type(dialog("Change event").getByLabelText("Title"), " for Mia");
+    await press(screen.getByRole("button", { name: button }));
+    await closed();
+    await press(eventOn("Saturday", /^Dentist, /));
+    expect(dialog("Dentist").getByRole("button", { name: "Saving…" })).toBeDisabled();
+    expect(dialog("Dentist").getByRole("button", { name: "Delete" })).toBeDisabled();
+    await arrive([WORK, { ...DENTIST, title: "Dentist for Mia" }]);
+    await user.click(dialog("Dentist for Mia").getByRole("button", { name: "Change" }));
+    expect(dialog("Change event").getByLabelText("Title")).toHaveValue("Dentist for Mia");
+    expect(save).toHaveBeenCalledOnce();
+  });
+  it("isn't opened with its old answers in another week either", async () => {
+    const { reload, arrive, stopWaiting } = showPage([WORK], (events) => calendar({ events }));
+    let answer: { resolve: (result: object) => void; reject: (reason: Error) => void };
+    save.mockImplementation(() => {
+      reload();
+      return new Promise((resolve, reject) => (answer = { resolve, reject }));
+    });
+    const user = userEvent.setup();
+    async function changeAndGoOn() {
+      await user.click(eventOn("Monday", /^Work/));
+      await user.click(screen.getByRole("button", { name: "Change" }));
+      await user.click(dialog("Change “Work”").getByRole("button", { name: /^All days/ }));
+      await user.type(dialog("Change event").getByLabelText("Title"), " late");
+      await press(screen.getByRole("button", { name: "Close" }));
+      await closed();
+      await press(screen.getByRole("button", { name: "Week after" }));
+      await stopWaiting();
+      await press(eventOn("Monday", /^Work/));
+      expect(dialog("Work").getByRole("button", { name: "Saving…" })).toBeDisabled();
+    }
+    await changeAndGoOn();
+    // Nothing new is coming when it couldn't be saved.
+    await act(async () => answer.reject(new Error("offline")));
+    expect(dialog("Work").getByRole("button", { name: "Change" })).toBeEnabled();
+    expect(screen.getByRole("alert", { hidden: true })).toHaveTextContent("Your last change wasn’t saved.");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+
+    await changeAndGoOn();
+    await act(async () => answer.resolve({ ok: true, id: "e1", days: WORK }));
+    expect(dialog("Work").getByRole("button", { name: "Saving…" })).toBeDisabled();
+    reload();
+    await arrive([{ ...WORK, title: "Work late" }]);
+    await user.click(dialog("Work late").getByRole("button", { name: "Change" }));
+    await user.click(dialog("Change “Work late”").getByRole("button", { name: /^All days/ }));
+    expect(dialog("Change event").getByLabelText("Title")).toHaveValue("Work late");
+  });
+  it("closes when its last change put it on another day", async () => {
+    const { reload, arrive } = showPage([WORK, DENTIST], (events) => calendar({ events }));
+    const answer = (id: string, date: string) => async () => {
+      reload();
+      return { ok: true, id, days: { date, weekdays: [], until: null, skipped: [] } };
+    };
+    const user = userEvent.setup();
+    save.mockImplementation(answer("e2", "2027-01-22"));
+    await user.click(eventOn("Saturday", /^Dentist/));
+    await user.click(screen.getByRole("button", { name: "Change" }));
+    fireEvent.change(dialog("Change event").getByLabelText("Day"), { target: { value: "2027-01-22" } });
+    await press(screen.getByRole("button", { name: "Close" }));
+    await closed();
+    await press(eventOn("Saturday", /^Dentist/));
+    expect(dialog("Dentist").getByRole("button", { name: "Saving…" })).toBeDisabled();
+    const friday = { ...DENTIST, date: "2027-01-22" };
+    await arrive([WORK, friday]);
+    await closed();
+    expect(eventOn("Friday", /^Dentist/)).toBeInTheDocument();
+
+    // The same for a day that was taken out of an event that repeats, and is one of its own now.
+    changeDay.mockImplementation(answer("e3", "2027-01-20"));
+    await user.click(eventOn("Wednesday", /^Work/));
+    await user.click(screen.getByRole("button", { name: "Change" }));
+    await user.click(dialog("Change “Work”").getByRole("button", { name: "Only Wednesday, Jan 20" }));
+    await user.type(dialog("Change only Wednesday, Jan 20").getByLabelText("Title"), " late");
+    await press(screen.getByRole("button", { name: "Close" }));
+    await closed();
+    await press(eventOn("Wednesday", /^Work/));
+    await arrive([{ ...WORK, skipped: ["2027-01-20"] }, { ...WORK, id: "e3", title: "Work late", date: "2027-01-20", weekdays: [] }, friday]);
+    await closed();
+    expect(eventOn("Wednesday", /^Work late/)).toBeInTheDocument();
+  });
+  it("can be changed again when its last change couldn't be saved", async () => {
+    save.mockRejectedValue(new Error("offline"));
+    const user = show();
+    await user.click(eventOn("Saturday", /^Dentist/));
+    await user.click(screen.getByRole("button", { name: "Change" }));
+    await user.type(dialog("Change event").getByLabelText("Title"), " for Mia");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your last change wasn’t saved.");
+    await user.click(eventOn("Saturday", /^Dentist/));
+    expect(dialog("Dentist").getByRole("button", { name: "Change" })).toBeEnabled();
+  });
+  it("that repeats remembers the days that were taken out, as long as its window is open", async () => {
+    save.mockResolvedValue({ ok: true, id: "e1", days: { date: "2027-01-04", weekdays: [1, 3, 5], until: null, skipped: [] } });
+    const user = show({ events: [{ ...WORK, skipped: ["2027-01-20", "2027-01-22"] }] });
+    await user.click(eventOn("Monday", /^Work/));
+    await user.click(screen.getByRole("button", { name: "Change" }));
+    await user.click(dialog("Change “Work”").getByRole("button", { name: /^All days/ }));
+    const form = dialog("Change event");
+    const sent = () => (save.mock.lastCall as [string, string, FormData])[2].getAll("skipped");
+    await user.click(form.getByRole("radio", { name: "No, just once" }));
+    expect(await form.findByText("Saved", {}, PAUSE)).toBeInTheDocument();
+    expect(sent()).toEqual([]);
+    await user.click(form.getByRole("radio", { name: "Yes, every week" }));
+    expect(await form.findByText("Saved", {}, PAUSE)).toBeInTheDocument();
+    expect(sent()).toEqual(["2027-01-20", "2027-01-22"]);
+    // Someone who picks one of them as the first day wants the event on it.
+    fireEvent.change(form.getByLabelText("Day"), { target: { value: "2027-01-20" } });
+    expect(form.getByText("Every Monday, Wednesday and Friday, starting Jan 20")).toBeInTheDocument();
+    await user.click(form.getByRole("button", { name: "Done" }));
+    await closed();
+    expect(sent()).toEqual(["2027-01-22"]);
   });
   it("that repeats can be deleted on one day or on all of them", async () => {
     const user = show();

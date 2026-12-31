@@ -6,7 +6,7 @@ import { TimeField } from "@/components/forms/time-field";
 import { saveStatusText, useAutosave } from "@/components/forms/use-autosave";
 import { focusFirstProblem } from "@/components/forms/use-form-action";
 import { buttonClass } from "@/components/ui/styles";
-import { firstDayFrom, type OwnEvent } from "@/lib/calendar/items";
+import { firstDayFrom, stillSkipped, type OwnEvent } from "@/lib/calendar/items";
 import { EVENT_KINDS, kindColors } from "@/lib/calendar/kinds";
 import { formatDay, isCalendarDay, weekdayOf } from "@/lib/calendar/week";
 import { repeatText } from "@/lib/calendar/words";
@@ -25,14 +25,15 @@ export type EventStart = {
   end: string;
 };
 export type SavedDays = Extract<SaveEventResult, { ok: true }>["days"];
+/** Every save goes through the calendar, also the one that happens when the window closes. So it knows when its events are old. */
+export type SaveEvent = (send: () => Promise<SaveEventResult>) => Promise<SaveEventResult>;
 
 type Props = {
   schoolSlug: string;
   start: EventStart;
-  /** After every save, also the one that happens when the window closes. */
-  onSaved: (days: SavedDays) => void;
-  /** The window is closed, and its last change couldn't be saved. */
-  onLost: (message: string) => void;
+  onSave: SaveEvent;
+  /** Something didn't work, and the window is closed by now. */
+  onLost: (text: string) => void;
   onClose: () => void;
 };
 
@@ -45,18 +46,15 @@ const SUNDAY_FIRST = [7, 1, 2, 3, 4, 5, 6];
 const DAY = 24 * 60;
 
 /** There is no Save button: an event is saved as soon as it has a title, a day and its times. */
-export function EventForm({ schoolSlug, start, onSaved, onLost, onClose }: Props) {
+export function EventForm({ schoolSlug, start, onSave, onLost, onClose }: Props) {
   const { event, onlyDay } = start;
   const form = useRef<HTMLFormElement>(null);
   const { id, status, errors, schedule, finish, discard, hasChanges } = useAutosave({
     // The first change to "only this day" makes it an event of its own.
     initialId: onlyDay ? null : (event?.id ?? null),
     read: () => form.current && new FormData(form.current),
-    async save(id, answers) {
-      const result = event && onlyDay && !id ? await changeEventDayAction(schoolSlug, event.id, onlyDay, answers) : await saveEventAction(schoolSlug, id, answers);
-      if (result.ok) onSaved(result.days);
-      return result;
-    },
+    save: (id, answers) => onSave(() => (event && onlyDay && !id ? changeEventDayAction(schoolSlug, event.id, onlyDay, answers) : saveEventAction(schoolSlug, id, answers))),
+    remove: (id) => deleteEventAction(schoolSlug, id, null),
     onLost,
   });
   const statusText = saveStatusText(status);
@@ -67,9 +65,7 @@ export function EventForm({ schoolSlug, start, onSaved, onLost, onClose }: Props
     if ((event && !hasChanges()) || (await finish())) onClose();
   }
   async function removeNew() {
-    const saved = await discard();
-    if (saved) await deleteEventAction(schoolSlug, saved, null).catch(() => null);
-    onClose();
+    if (await discard()) onClose();
   }
 
   // Until someone picks an end, it moves along with the start: one hour at first.
@@ -90,6 +86,8 @@ export function EventForm({ schoolSlug, start, onSaved, onLost, onClose }: Props
     if (weekdays.length === 1 && weekdays[0] === weekdayOf(date)) setWeekdays([weekdayOf(day)]);
     setDate(day);
   }
+  // Nobody sees them here, but someone who presses "No, just once" and changes their mind wants them back.
+  const skipped = event ? stillSkipped(event.skipped, date, event.date) : [];
 
   const time = { idPrefix: "event", clearable: false };
   return (
@@ -124,11 +122,14 @@ export function EventForm({ schoolSlug, start, onSaved, onLost, onClose }: Props
                   <WeekdayField idPrefix="event" name="weekdays" label="On these days" days={SUNDAY_FIRST} selected={weekdays} onChange={setWeekdays} error={errors.weekdays} />
                   {weekdays.length > 0 ? (
                     <p aria-live="polite" className="text-sm text-ink-muted">
-                      {repeatText({ weekdays, until: null })}, starting {formatPlainDate(firstDayFrom(date, weekdays))}
+                      {repeatText({ weekdays, until: null })}, starting {formatPlainDate(firstDayFrom(date, weekdays, skipped))}
                     </p>
                   ) : null}
                 </div>
                 <TextField idPrefix="event" name="until" type="date" label="Until (optional)" className="sm:w-60" defaultValue={event?.until} error={errors.until} />
+                {skipped.map((day) => (
+                  <input key={day} type="hidden" name="skipped" value={day} />
+                ))}
               </div>
             ) : null}
           </div>

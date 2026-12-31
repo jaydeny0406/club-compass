@@ -93,6 +93,11 @@ test("an event saves by itself, without a button", async ({ page }) => {
   await form.getByLabel("Location (optional)").fill("Room 5");
   await form.getByRole("button", { name: "Close" }).click();
   await expect(form).toHaveCount(0);
+  // Opened again while it is still being saved, it starts with the new answers.
+  await eventOn(page, "Saturday, Jan 23", piano).click();
+  await page.getByRole("dialog", { name: piano }).getByRole("button", { name: "Change" }).click();
+  await expect(form.getByLabel("Location (optional)")).toHaveValue("Room 5");
+  await form.getByRole("button", { name: "Done" }).click();
   await expect(eventOn(page, "Saturday, Jan 23", piano)).toContainText("Room 5");
   await page.reload();
   await expect(eventOn(page, "Saturday, Jan 23", piano)).toContainText("Room 5");
@@ -130,6 +135,32 @@ test("an event that repeats can change on one day, or on all of them", async ({ 
   await expect(eventOn(page, "Friday, Jan 22", WORK)).toHaveCount(0);
   await expect(page).toHaveURL(/\?week=2027-01-17$/);
 
+  // Every answer is saved at once. "Just once" for a moment doesn't bring those two days back.
+  const all = page.getByRole("dialog", { name: "Change event" });
+  const changeAllDays = async () => {
+    await eventOn(page, "Monday, Jan 18", WORK).click();
+    await page.getByRole("dialog", { name: WORK }).getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: /^All days/ }).click();
+  };
+  await changeAllDays();
+  await all.getByText("No, just once").click();
+  await expect(all.getByRole("status")).toHaveText("Saved");
+  await all.getByText("Yes, every week").click();
+  await expect(all.getByRole("status")).not.toHaveText("Saved");
+  await expect(all.getByRole("status")).toHaveText("Saved");
+  await all.getByRole("button", { name: "Done" }).click();
+  await expect(eventOn(page, "Wednesday, Jan 20", WORK)).toHaveCount(1);
+  await expect(eventOn(page, "Wednesday, Jan 20", WORK)).toHaveAccessibleName(`${WORK}, 6:00–8:00 PM`);
+  await expect(eventOn(page, "Friday, Jan 22", WORK)).toHaveCount(0);
+
+  // Someone who picks one of them as the first day wants the event on it.
+  await changeAllDays();
+  await all.getByLabel("Day", { exact: true }).fill("2027-01-22");
+  await expect(all).toContainText("starting Jan 22");
+  await all.getByRole("button", { name: "Done" }).click();
+  await expect(eventOn(page, "Friday, Jan 22", WORK)).toHaveAccessibleName(/, 5:00–7:00 PM/);
+  await expect(eventOn(page, "Monday, Jan 18", WORK)).toHaveCount(0);
+
   await page.getByRole("button", { name: "Week after" }).click();
   for (const date of ["Monday, Jan 25", "Wednesday, Jan 27", "Friday, Jan 29"]) await expect(eventOn(page, date, WORK)).toHaveAccessibleName(/, 5:00–7:00 PM/);
   await eventOn(page, "Monday, Jan 25", WORK).click();
@@ -140,7 +171,7 @@ test("an event that repeats can change on one day, or on all of them", async ({ 
   // The changed Wednesday is an event of its own by now.
   await page.getByRole("button", { name: "Week before" }).click();
   await expect(eventOn(page, "Wednesday, Jan 20", WORK)).toBeVisible();
-  await expect(eventOn(page, "Monday, Jan 18", WORK)).toHaveCount(0);
+  await expect(eventOn(page, "Friday, Jan 22", WORK)).toHaveCount(0);
 });
 
 test("a new event in another week takes the calendar there", async ({ page }) => {

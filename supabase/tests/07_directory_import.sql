@@ -1,7 +1,7 @@
 -- Club directory import: optional sections, monthly meetings, editing access by email, and the
 -- import itself (decision 012). Everything here happens inside one transaction and is rolled back.
 begin;
-select plan(70);
+select plan(74);
 select tests.setup();
 
 create temporary table ids (k text primary key, v uuid) on commit drop;
@@ -338,6 +338,48 @@ select is(public.remove_directory_import((select v from ids where k = 'import'))
 select results_eq($$ select name from public.activities where name like 'Pgtap%' order by name $$,
   $$ values ('Pgtap Existing Club'), ('Pgtap Kite Club'), ('Pgtap Unfinished Club') $$,
   'and keeps published clubs and the one a teacher already has');
+
+-- ================================================================ this year's document on last year's pages
+select tests.act_as_server();
+update public.activity_profiles set carried_over_at = now() - interval '30 days', last_verified_at = null, imported_at = null
+where activity_id in (select id from public.activities where name like 'Pgtap%');
+select tests.act_as('10000000-0000-4000-8000-000000000005');
+with made as (
+  insert into public.directory_imports (school_id, file_name, file_kind, reader, source_text)
+  values ('00000000-0000-4000-a000-000000000001', 'clubs-3.pdf', 'PDF', 'PRACTICE', 'More lines') returning id)
+insert into ids select 'import3', id from made;
+insert into public.directory_import_items (import_id, school_id, position, name)
+select (select v from ids where k = 'import3'), '00000000-0000-4000-a000-000000000001', n, name
+from unnest(array['Pgtap Existing Club', 'Pgtap Kite Club', 'Pgtap Unfinished Club']) with ordinality as c (name, n);
+-- The first two replace what is on the page, but only the first one knows days and times. The third fills in blanks.
+update public.directory_import_items set
+  answers = pg_temp.answers(name, '{"summary": "This year.", "team_format": "TEAM", "schedule_notes": " "}',
+    case when position = 2 then '[]' else '[{"recurrence_type": "WEEKLY", "weekdays": [2], "start_time": "15:45"}]'::jsonb end),
+  teachers = case when position = 1 then '[{"name": "Sponsor", "title": null, "email": "pgtap.sponsor@naperville203.org", "include": true}]' else '[]'::jsonb end
+where import_id = (select v from ids where k = 'import3');
+select public.set_import_item_target(i.id, a.id, i.position < 3)
+from public.directory_import_items i join public.activities a on a.name = i.name where i.import_id = (select v from ids where k = 'import3');
+update public.school_memberships set is_active = false where user_id = '10000000-0000-4000-8000-000000000003';
+select results_eq(
+  $$ select i.position, f.ok, f.error_message from public.finish_import_items((select v from ids where k = 'import3'),
+       array(select id from public.directory_import_items where import_id = (select v from ids where k = 'import3')), true) f
+     join public.directory_import_items i on i.id = f.item_id order by 1 $$,
+  $$ values (1, false, 'The access of pgtap.sponsor@naperville203.org is turned off. Turn it back on first, on the People page.'), (2, true, null::text), (3, true, null) $$,
+  'a club of a teacher whose access is turned off says so instead of being published');
+select is_empty(
+  $$ select 1 from public.activity_staff_invites where email = 'pgtap.sponsor@naperville203.org'
+     union all select 1 from public.activity_profiles where activity_id = (select v from ids where k = 'existing') and imported_at is not null $$,
+  'nothing changes for that club, and the teacher is not listed as someone who has never signed in');
+update public.school_memberships set is_active = true where user_id = '10000000-0000-4000-8000-000000000003';
+select results_eq(
+  $$ select f.ok from public.finish_import_items((select v from ids where k = 'import3'),
+       array(select id from public.directory_import_items where import_id = (select v from ids where k = 'import3')), true) f $$,
+  $$ values (true) $$, 'with the access back on, it is published');
+select results_eq(
+  $$ select a.name, p.carried_over_at is null, p.imported_at is not null, p.last_verified_at
+     from public.activity_profiles p join public.activities a on a.id = p.activity_id where a.name like 'Pgtap%' order by 1 $$,
+  $$ values ('Pgtap Existing Club', true, true, null::timestamptz), ('Pgtap Kite Club', false, true, null), ('Pgtap Unfinished Club', false, true, now()) $$,
+  'only a page with new days and times is not last school year''s anymore');
 
 select * from finish();
 rollback;

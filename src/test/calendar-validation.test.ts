@@ -13,10 +13,12 @@ describe("an event on the calendar", () => {
 
   it("is tidied up", () => {
     expect(personalEventSchema.parse(work)).toEqual({
-      title: "Work at the café", kind: "WORK", start_date: "2027-01-18", start_time: "17:00", end_time: "19:00", weekdays: [1, 3, 5], end_date: null, location: null,
+      title: "Work at the café", kind: "WORK", start_date: "2027-01-18", start_time: "17:00", end_time: "19:00", weekdays: [1, 3, 5], end_date: null, skipped_dates: [], location: null,
     });
     // Leftovers from the repeat questions don't count for something that happens once.
-    expect(personalEventSchema.parse({ ...work, repeats: "no", until: "2027-02-01" })).toMatchObject({ weekdays: [], end_date: null });
+    const leftovers = { until: "2027-02-01", skipped: ["2027-01-20"] };
+    expect(personalEventSchema.parse({ ...work, ...leftovers })).toMatchObject({ end_date: "2027-02-01", skipped_dates: ["2027-01-20"] });
+    expect(personalEventSchema.parse({ ...work, ...leftovers, repeats: "no" })).toMatchObject({ weekdays: [], end_date: null, skipped_dates: [] });
   });
   it("shows everything that is missing at once", () => {
     expect(errorsOf(personalEventSchema, { repeats: "yes" })).toEqual({

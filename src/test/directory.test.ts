@@ -205,7 +205,7 @@ describe("compare", () => {
   });
   it("accepts 2-4 unique valid ids from the link", () => {
     const id = "00000000-0000-4000-c000-000000000001";
-    expect(parseCompareIds(`${id},${id},nope`)).toEqual([id]);
+    expect(parseCompareIds(`${id},${id},nope,${"-".repeat(36)}`)).toEqual([id]);
     const many = Array.from({ length: 6 }, (_, i) => `00000000-0000-4000-c000-00000000000${i}`);
     expect(parseCompareIds(many.join(","))).toHaveLength(4);
   });

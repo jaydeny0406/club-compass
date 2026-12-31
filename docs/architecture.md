@@ -142,6 +142,7 @@ activity entities.
   * a profile can only enter `SUBMITTED`/`APPROVED`/`PUBLISHED` when the publish-required fields
     are present;
   * `activity_staff.user_id` must hold an active STAFF or ADMIN membership in the same school;
+  * a club can't get a category or format that an administrator took away;
   * an admin cannot demote or deactivate their own membership, a student's role never changes, and two
     admins can't remove each other at the same moment. So a school always keeps one admin.
 * Nobody signed in can add or delete a membership. People join through `claim_school_memberships`, and
@@ -159,7 +160,8 @@ activity entities.
   school themselves: `create_staff_invitation`, `fix_teacher_email`, `delete_activity`,
   `retire_category`, `retire_activity_type`, `change_school_year` and `start_school_year`. School years
   can't be changed any other way. `check_staff_invitation` tells the signed-in person only whether a link
-  is theirs.
+  is theirs. `check_delete_activity` tells an administrator why a club can't be deleted, before the files of
+  its picture are.
 * `activity_log` is written by triggers, so no change can skip it. Changes to a page are one entry per
   person, club and 12 hours, because the form saves by itself.
 * Of a school, admins can only change the name and the two settings. The server key may insert a school,
@@ -320,7 +322,11 @@ docs/guides/              for the people who use and run the site: going online,
 * Client forms use React Hook Form with the zod resolver. Autosave: after 1.2 s without changes
   the form calls a server action (`saveActivityStep`) that re-validates with the same schema,
   checks permissions, and writes. The header shows "Saving…", "Saved 3:42 PM" or a retry error.
-  Leaving a step also saves.
+  Leaving a step also saves. Someone who comes back before that is done sees the new answers as
+  soon as they arrive, unless they have already typed something new.
+* Only the answers that are new are written, so a teacher and an administrator who have the same
+  step open don't undo each other's answers. "Continue" without a change writes nothing. A meeting
+  or an event is written as a whole: when two people change the same one, the last one counts.
 * Teacher-facing copy never shows database terms (no "enum", "null", "row"). Every structured
   question that might not apply offers "Varies" and/or "Not applicable".
 * Preview renders the exact same `ActivityProfileView` component students see.
@@ -358,7 +364,7 @@ docs/guides/              for the people who use and run the site: going online,
 | School A reads School B drafts or users | All policies scoped by `school_id` membership; composite FKs; cross-school pgTAP tests |
 | Self-promotion to STAFF/ADMIN | Only that school's admins can change a role, and never a student's; the claim RPC derives the role from the verified Google email domain and never grants ADMIN |
 | An invitation link gets into the wrong hands | It gives no rights. What someone can edit comes from the address they sign in with. The database keeps only a fingerprint of the link, for 30 days |
-| Student details pile up over the years | Starting a new school year deletes all "I'm interested" entries and old events in personal calendars |
+| Student details pile up over the years | Starting a new school year deletes all "I'm interested" entries and the old events in students' calendars |
 | Service-role key leaks to browser | Only `NEXT_PUBLIC_SUPABASE_URL` and publishable key reach the client; secret scan in `npm run check` |
 | Over-collection | No GPA or demographics. Profiles hold email + optional display name only. Grade and student ID number are asked for only when a student says "I'm interested" (decision 015); the school has to agree to that before real students use it |
 | Someone else reads the details a student sent to a club | Readable only by that student, the club's own teachers and the school's admins (RLS, pgTAP deny tests). Grade, student ID number and new/returning are erased when the student is no longer interested |
