@@ -153,6 +153,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"activity_log": {
+                  Row: {
+                    "about_user_id": string | null,"action": Database["public"]['Enums']["log_action"],"activity_id": string | null,"activity_name": string | null,"created_at": string,"detail": string | null,"id": number,"school_id": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "about_user_id"?: string | null,"action": Database["public"]['Enums']["log_action"],"activity_id"?: string | null,"activity_name"?: string | null,"created_at"?: string,"detail"?: string | null,"id"?: never,"school_id": string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "about_user_id"?: string | null,"action"?: Database["public"]['Enums']["log_action"],"activity_id"?: string | null,"activity_name"?: string | null,"created_at"?: string,"detail"?: string | null,"id"?: never,"school_id"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "activity_log_about_user_id_fkey"
+      columns: ["about_user_id"]
+isOneToOne: false
+      referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "activity_log_activity_id_fkey"
+      columns: ["activity_id"]
+isOneToOne: false
+      referencedRelation: "activities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "activity_log_school_id_fkey"
+      columns: ["school_id"]
+isOneToOne: false
+      referencedRelation: "schools"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "activity_log_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"activity_pictures": {
                   Row: {
                     "activity_id": string,"confirmed_at": string,"confirmed_by": string | null,"created_at": string,"file_key": string,"school_id": string,"updated_at": string
@@ -181,14 +219,14 @@ isOneToOne: false
                   ]
                 },"activity_profiles": {
                   Row: {
-                    "academic_year_id": string,"activity_id": string,"approx_participants": number | null,"created_at": string,"created_by": string | null,"id": string,"imported_at": string | null,"join_any_time": Database["public"]['Enums']["answer"] | null,"join_type": Database["public"]['Enums']["join_type"] | null,"join_type_other": string | null,"join_window_end": string | null,"join_window_note": string | null,"last_verified_at": string | null,"major_events_per_year": number | null,"natures": (Database["public"]['Enums']["activity_nature"])[],"published_at": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"schedule_notes": string | null,"school_id": string,"seasons": (Database["public"]['Enums']["season"])[],"service_hours": Database["public"]['Enums']["answer"] | null,"signup_url": string | null,"social_links": (string)[],"sponsors": NonNullable<Json>,"status": Database["public"]['Enums']["profile_status"],"student_leaders": NonNullable<Json>,"submitted_at": string | null,"summary": string | null,"team_format": Database["public"]['Enums']["team_format"] | null,"typical_session": string | null,"updated_at": string,"updated_by": string | null,"website_url": string | null
+                    "academic_year_id": string,"activity_id": string,"approx_participants": number | null,"carried_over_at": string | null,"created_at": string,"created_by": string | null,"id": string,"imported_at": string | null,"join_any_time": Database["public"]['Enums']["answer"] | null,"join_type": Database["public"]['Enums']["join_type"] | null,"join_type_other": string | null,"join_window_end": string | null,"join_window_note": string | null,"last_verified_at": string | null,"major_events_per_year": number | null,"natures": (Database["public"]['Enums']["activity_nature"])[],"published_at": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"schedule_notes": string | null,"school_id": string,"seasons": (Database["public"]['Enums']["season"])[],"service_hours": Database["public"]['Enums']["answer"] | null,"signup_url": string | null,"social_links": (string)[],"sponsors": NonNullable<Json>,"status": Database["public"]['Enums']["profile_status"],"student_leaders": NonNullable<Json>,"submitted_at": string | null,"summary": string | null,"team_format": Database["public"]['Enums']["team_format"] | null,"typical_session": string | null,"updated_at": string,"updated_by": string | null,"website_url": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "academic_year_id": string,"activity_id": string,"approx_participants"?: number | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"imported_at"?: string | null,"join_any_time"?: Database["public"]['Enums']["answer"] | null,"join_type"?: Database["public"]['Enums']["join_type"] | null,"join_type_other"?: string | null,"join_window_end"?: string | null,"join_window_note"?: string | null,"last_verified_at"?: string | null,"major_events_per_year"?: number | null,"natures"?: (Database["public"]['Enums']["activity_nature"])[],"published_at"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"schedule_notes"?: string | null,"school_id": string,"seasons"?: (Database["public"]['Enums']["season"])[],"service_hours"?: Database["public"]['Enums']["answer"] | null,"signup_url"?: string | null,"social_links"?: (string)[],"sponsors"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["profile_status"],"student_leaders"?: NonNullable<Json>,"submitted_at"?: string | null,"summary"?: string | null,"team_format"?: Database["public"]['Enums']["team_format"] | null,"typical_session"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"website_url"?: string | null
+                    "academic_year_id": string,"activity_id": string,"approx_participants"?: number | null,"carried_over_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"imported_at"?: string | null,"join_any_time"?: Database["public"]['Enums']["answer"] | null,"join_type"?: Database["public"]['Enums']["join_type"] | null,"join_type_other"?: string | null,"join_window_end"?: string | null,"join_window_note"?: string | null,"last_verified_at"?: string | null,"major_events_per_year"?: number | null,"natures"?: (Database["public"]['Enums']["activity_nature"])[],"published_at"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"schedule_notes"?: string | null,"school_id": string,"seasons"?: (Database["public"]['Enums']["season"])[],"service_hours"?: Database["public"]['Enums']["answer"] | null,"signup_url"?: string | null,"social_links"?: (string)[],"sponsors"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["profile_status"],"student_leaders"?: NonNullable<Json>,"submitted_at"?: string | null,"summary"?: string | null,"team_format"?: Database["public"]['Enums']["team_format"] | null,"typical_session"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"website_url"?: string | null
                   }
                   Update: {
-                    "academic_year_id"?: string,"activity_id"?: string,"approx_participants"?: number | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"imported_at"?: string | null,"join_any_time"?: Database["public"]['Enums']["answer"] | null,"join_type"?: Database["public"]['Enums']["join_type"] | null,"join_type_other"?: string | null,"join_window_end"?: string | null,"join_window_note"?: string | null,"last_verified_at"?: string | null,"major_events_per_year"?: number | null,"natures"?: (Database["public"]['Enums']["activity_nature"])[],"published_at"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"schedule_notes"?: string | null,"school_id"?: string,"seasons"?: (Database["public"]['Enums']["season"])[],"service_hours"?: Database["public"]['Enums']["answer"] | null,"signup_url"?: string | null,"social_links"?: (string)[],"sponsors"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["profile_status"],"student_leaders"?: NonNullable<Json>,"submitted_at"?: string | null,"summary"?: string | null,"team_format"?: Database["public"]['Enums']["team_format"] | null,"typical_session"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"website_url"?: string | null
+                    "academic_year_id"?: string,"activity_id"?: string,"approx_participants"?: number | null,"carried_over_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"imported_at"?: string | null,"join_any_time"?: Database["public"]['Enums']["answer"] | null,"join_type"?: Database["public"]['Enums']["join_type"] | null,"join_type_other"?: string | null,"join_window_end"?: string | null,"join_window_note"?: string | null,"last_verified_at"?: string | null,"major_events_per_year"?: number | null,"natures"?: (Database["public"]['Enums']["activity_nature"])[],"published_at"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"schedule_notes"?: string | null,"school_id"?: string,"seasons"?: (Database["public"]['Enums']["season"])[],"service_hours"?: Database["public"]['Enums']["answer"] | null,"signup_url"?: string | null,"social_links"?: (string)[],"sponsors"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["profile_status"],"student_leaders"?: NonNullable<Json>,"submitted_at"?: string | null,"summary"?: string | null,"team_format"?: Database["public"]['Enums']["team_format"] | null,"typical_session"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"website_url"?: string | null
                   }
                   Relationships: [
                     {
@@ -257,14 +295,14 @@ isOneToOne: false
                   ]
                 },"activity_staff_invites": {
                   Row: {
-                    "activity_id": string,"created_at": string,"created_by": string | null,"email": string,"school_id": string,"title": string | null
+                    "activity_id": string,"created_at": string,"created_by": string | null,"email": string,"invited_at": string | null,"school_id": string,"title": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "activity_id": string,"created_at"?: string,"created_by"?: string | null,"email": string,"school_id": string,"title"?: string | null
+                    "activity_id": string,"created_at"?: string,"created_by"?: string | null,"email": string,"invited_at"?: string | null,"school_id": string,"title"?: string | null
                   }
                   Update: {
-                    "activity_id"?: string,"created_at"?: string,"created_by"?: string | null,"email"?: string,"school_id"?: string,"title"?: string | null
+                    "activity_id"?: string,"created_at"?: string,"created_by"?: string | null,"email"?: string,"invited_at"?: string | null,"school_id"?: string,"title"?: string | null
                   }
                   Relationships: [
                     {
@@ -543,6 +581,32 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"staff_invitations": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"email": string,"expires_at": string,"id": string,"school_id": string,"token_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"email": string,"expires_at"?: string,"id"?: string,"school_id": string,"token_hash": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"email"?: string,"expires_at"?: string,"id"?: string,"school_id"?: string,"token_hash"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_invitations_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "staff_invitations_school_id_fkey"
+      columns: ["school_id"]
+isOneToOne: false
+      referencedRelation: "schools"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"student_plan_activities": {
                   Row: {
                     "activity_id": string,"added_at": string,"plan_id": string,"school_id": string,"user_id": string
@@ -621,6 +685,12 @@ isOneToOne: false
 "change_event_day":
 { Args: { "p_date": string,"p_day": string,"p_end_time": string,"p_event_id": string,"p_kind": Database["public"]['Enums']["personal_event_kind"],"p_location": string,"p_start_time": string,"p_title": string }; Returns: string
                            },
+"change_school_year":
+{ Args: { "p_first_day": string,"p_last_day": string,"p_school_id": string }; Returns: string
+                           },
+"check_staff_invitation":
+{ Args: { "p_school_id": string,"p_token": string }; Returns: string
+                           },
 "claim_import_items":
 { Args: { "p_import_id": string,"p_limit": number }; Returns: {
               "activity_id": string | null,
@@ -656,13 +726,28 @@ isOneToOne: false
 "create_activity_draft":
 { Args: { "p_activity_type_id": string,"p_name": string,"p_primary_category_id": string,"p_school_id": string }; Returns: string
                            },
+"create_staff_invitation":
+{ Args: { "p_email": string,"p_school_id": string,"p_token_hash": string }; Returns: string
+                           },
+"delete_activity":
+{ Args: { "p_activity_id": string }; Returns: undefined
+                           },
 "finish_import_items":
 { Args: { "p_import_id": string,"p_item_ids": (string)[],"p_publish": boolean }; Returns: {
               "error_code": string,"error_message": string,"item_id": string,"ok": boolean
             }[]
                            },
+"fix_teacher_email":
+{ Args: { "p_new_email": string,"p_old_email": string,"p_school_id": string }; Returns: string
+                           },
 "remove_directory_import":
 { Args: { "p_import_id": string }; Returns: number
+                           },
+"retire_activity_type":
+{ Args: { "p_move_to"?: string,"p_type_id": string }; Returns: number
+                           },
+"retire_category":
+{ Args: { "p_category_id": string,"p_move_to"?: string }; Returns: number
                            },
 "send_interest":
 { Args: { "p_activity_id": string,"p_grade": number,"p_is_new": boolean,"p_name": string,"p_student_number": string }; Returns: undefined
@@ -682,12 +767,15 @@ isOneToOne: false
 "skip_import_items":
 { Args: { "p_import_id": string,"p_item_ids": (string)[],"p_skip": boolean }; Returns: undefined
                            },
+"start_school_year":
+{ Args: { "p_first_day": string,"p_last_day": string,"p_school_id": string }; Returns: number
+                           },
 "withdraw_interest":
 { Args: { "p_activity_id": string }; Returns: undefined
                            }
           }
           Enums: {
-            "activity_nature": "COMPETITIVE"|"RECREATIONAL"|"SERVICE"|"CREATIVE"|"ACADEMIC","answer": "YES"|"NO"|"VARIES"|"NOT_APPLICABLE","app_role": "STUDENT"|"STAFF"|"ADMIN","attendance_requirement": "REQUIRED"|"OPTIONAL"|"VARIES","event_status": "CONFIRMED"|"TENTATIVE"|"CANCELLED","event_type": "GAME"|"MEET"|"COMPETITION"|"TOURNAMENT"|"PERFORMANCE"|"CONCERT"|"VOLUNTEER_EVENT"|"TRYOUT"|"AUDITION"|"APPLICATION_DEADLINE"|"SPECIAL_MEETING"|"CONFERENCE"|"OTHER","import_item_mode": "NEW"|"FILL"|"REPLACE","import_item_status": "WAITING"|"READING"|"READY"|"FAILED"|"SKIPPED"|"PUBLISHED"|"HANDED_OVER","import_status": "FINDING"|"READING"|"CHECKING"|"DONE","join_type": "OPEN"|"APPLICATION"|"TRYOUT"|"AUDITION"|"INVITATION"|"COURSE_BASED"|"OTHER","personal_event_kind": "CLUB"|"SPORT"|"RECREATION"|"WORK"|"VOLUNTEERING"|"FAMILY"|"OTHER","profile_status": "SETUP"|"STAFF_ASSIGNED"|"INVITED"|"DRAFT"|"SUBMITTED"|"NEEDS_REVISION"|"APPROVED"|"PUBLISHED"|"INACTIVE","recurrence_type": "WEEKLY"|"BIWEEKLY"|"MONTHLY"|"VARIES","schedule_precision": "EXACT"|"APPROXIMATE"|"TENTATIVE","season": "FALL"|"WINTER"|"SPRING"|"SUMMER"|"YEAR_ROUND","team_format": "INDIVIDUAL"|"TEAM"|"BOTH"
+            "activity_nature": "COMPETITIVE"|"RECREATIONAL"|"SERVICE"|"CREATIVE"|"ACADEMIC","answer": "YES"|"NO"|"VARIES"|"NOT_APPLICABLE","app_role": "STUDENT"|"STAFF"|"ADMIN","attendance_requirement": "REQUIRED"|"OPTIONAL"|"VARIES","event_status": "CONFIRMED"|"TENTATIVE"|"CANCELLED","event_type": "GAME"|"MEET"|"COMPETITION"|"TOURNAMENT"|"PERFORMANCE"|"CONCERT"|"VOLUNTEER_EVENT"|"TRYOUT"|"AUDITION"|"APPLICATION_DEADLINE"|"SPECIAL_MEETING"|"CONFERENCE"|"OTHER","import_item_mode": "NEW"|"FILL"|"REPLACE","import_item_status": "WAITING"|"READING"|"READY"|"FAILED"|"SKIPPED"|"PUBLISHED"|"HANDED_OVER","import_status": "FINDING"|"READING"|"CHECKING"|"DONE","join_type": "OPEN"|"APPLICATION"|"TRYOUT"|"AUDITION"|"INVITATION"|"COURSE_BASED"|"OTHER","log_action": "CLUB_ADDED"|"CLUB_EDITED"|"CLUB_DELETED"|"STATUS"|"CHECKED"|"PICTURE_ADDED"|"PICTURE_REMOVED"|"TEACHER_ADDED"|"TEACHER_REMOVED"|"ROLE"|"ACCESS_OFF"|"ACCESS_ON"|"SCHOOL_YEAR","personal_event_kind": "CLUB"|"SPORT"|"RECREATION"|"WORK"|"VOLUNTEERING"|"FAMILY"|"OTHER","profile_status": "SETUP"|"STAFF_ASSIGNED"|"INVITED"|"DRAFT"|"SUBMITTED"|"NEEDS_REVISION"|"APPROVED"|"PUBLISHED"|"INACTIVE","recurrence_type": "WEEKLY"|"BIWEEKLY"|"MONTHLY"|"VARIES","schedule_precision": "EXACT"|"APPROXIMATE"|"TENTATIVE","season": "FALL"|"WINTER"|"SPRING"|"SUMMER"|"YEAR_ROUND","team_format": "INDIVIDUAL"|"TEAM"|"BOTH"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -803,7 +891,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "activity_nature": ["COMPETITIVE", "RECREATIONAL", "SERVICE", "CREATIVE", "ACADEMIC"],"answer": ["YES", "NO", "VARIES", "NOT_APPLICABLE"],"app_role": ["STUDENT", "STAFF", "ADMIN"],"attendance_requirement": ["REQUIRED", "OPTIONAL", "VARIES"],"event_status": ["CONFIRMED", "TENTATIVE", "CANCELLED"],"event_type": ["GAME", "MEET", "COMPETITION", "TOURNAMENT", "PERFORMANCE", "CONCERT", "VOLUNTEER_EVENT", "TRYOUT", "AUDITION", "APPLICATION_DEADLINE", "SPECIAL_MEETING", "CONFERENCE", "OTHER"],"import_item_mode": ["NEW", "FILL", "REPLACE"],"import_item_status": ["WAITING", "READING", "READY", "FAILED", "SKIPPED", "PUBLISHED", "HANDED_OVER"],"import_status": ["FINDING", "READING", "CHECKING", "DONE"],"join_type": ["OPEN", "APPLICATION", "TRYOUT", "AUDITION", "INVITATION", "COURSE_BASED", "OTHER"],"personal_event_kind": ["CLUB", "SPORT", "RECREATION", "WORK", "VOLUNTEERING", "FAMILY", "OTHER"],"profile_status": ["SETUP", "STAFF_ASSIGNED", "INVITED", "DRAFT", "SUBMITTED", "NEEDS_REVISION", "APPROVED", "PUBLISHED", "INACTIVE"],"recurrence_type": ["WEEKLY", "BIWEEKLY", "MONTHLY", "VARIES"],"schedule_precision": ["EXACT", "APPROXIMATE", "TENTATIVE"],"season": ["FALL", "WINTER", "SPRING", "SUMMER", "YEAR_ROUND"],"team_format": ["INDIVIDUAL", "TEAM", "BOTH"]
+            "activity_nature": ["COMPETITIVE", "RECREATIONAL", "SERVICE", "CREATIVE", "ACADEMIC"],"answer": ["YES", "NO", "VARIES", "NOT_APPLICABLE"],"app_role": ["STUDENT", "STAFF", "ADMIN"],"attendance_requirement": ["REQUIRED", "OPTIONAL", "VARIES"],"event_status": ["CONFIRMED", "TENTATIVE", "CANCELLED"],"event_type": ["GAME", "MEET", "COMPETITION", "TOURNAMENT", "PERFORMANCE", "CONCERT", "VOLUNTEER_EVENT", "TRYOUT", "AUDITION", "APPLICATION_DEADLINE", "SPECIAL_MEETING", "CONFERENCE", "OTHER"],"import_item_mode": ["NEW", "FILL", "REPLACE"],"import_item_status": ["WAITING", "READING", "READY", "FAILED", "SKIPPED", "PUBLISHED", "HANDED_OVER"],"import_status": ["FINDING", "READING", "CHECKING", "DONE"],"join_type": ["OPEN", "APPLICATION", "TRYOUT", "AUDITION", "INVITATION", "COURSE_BASED", "OTHER"],"log_action": ["CLUB_ADDED", "CLUB_EDITED", "CLUB_DELETED", "STATUS", "CHECKED", "PICTURE_ADDED", "PICTURE_REMOVED", "TEACHER_ADDED", "TEACHER_REMOVED", "ROLE", "ACCESS_OFF", "ACCESS_ON", "SCHOOL_YEAR"],"personal_event_kind": ["CLUB", "SPORT", "RECREATION", "WORK", "VOLUNTEERING", "FAMILY", "OTHER"],"profile_status": ["SETUP", "STAFF_ASSIGNED", "INVITED", "DRAFT", "SUBMITTED", "NEEDS_REVISION", "APPROVED", "PUBLISHED", "INACTIVE"],"recurrence_type": ["WEEKLY", "BIWEEKLY", "MONTHLY", "VARIES"],"schedule_precision": ["EXACT", "APPROXIMATE", "TENTATIVE"],"season": ["FALL", "WINTER", "SPRING", "SUMMER", "YEAR_ROUND"],"team_format": ["INDIVIDUAL", "TEAM", "BOTH"]
           }
         }
 } as const

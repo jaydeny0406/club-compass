@@ -24,11 +24,12 @@ export const dayOffText = (day: CalendarDay): string | null => day.off && (weekd
 
 /** One or two words next to a time that isn't certain. */
 export function doubtMark(item: CalendarItem): string | null {
-  if (item.doubts.includes("WEEK")) return "maybe";
+  if (item.doubts.includes("WEEK") || item.doubts.includes("LAST_YEAR")) return "maybe";
   return item.doubts.includes("TENTATIVE") ? "not confirmed" : null;
 }
 
 export const DOUBT_TEXT: Record<Doubt, string> = {
+  LAST_YEAR: "This is last school year’s time. Nobody has checked the club’s page for the new school year yet, so ask the club.",
   WEEK: "Maybe not this week: it meets every other week, and the club’s page doesn’t say which weeks. Check with the club.",
   APPROXIMATE: "These times are approximate.",
   TENTATIVE: "This isn’t confirmed yet.",

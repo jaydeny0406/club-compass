@@ -1,6 +1,6 @@
 import Link from "next/link";
 import clsx from "clsx";
-import { Pill } from "./badges";
+import { LastYearPill, Pill } from "./badges";
 import { ClubPicture } from "./club-picture";
 import { JoinPill } from "./join-answer";
 import { categoryHeaderClass } from "@/lib/activities/catalog";
@@ -56,6 +56,7 @@ export function ActivityCard({
             <span className="sr-only">Format: </span>
             {activity.typeName}
           </Pill>
+          <LastYearPill profile={profile} />
         </div>
         <p className="line-clamp-3 text-sm">{profile.summary}</p>
         <dl className="mt-auto space-y-1 text-sm">

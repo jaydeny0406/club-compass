@@ -61,6 +61,15 @@ test("staff can use the questionnaire on a phone", async ({ page }) => {
   }
 });
 
+test("administrators can use their tools on a phone", async ({ page }) => {
+  await signIn(page, ACCOUNTS.admin);
+  for (const tool of ["", "/activities", "/people", "/people?show=waiting", "/people?show=students", "/categories", "/school-year", "/school-hours", "/history", "/import"]) {
+    await page.goto(`/s/nnhs/admin${tool}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expectNoHorizontalScroll(page);
+  }
+});
+
 test("students can filter and compare on a phone", async ({ page }) => {
   await signIn(page, ACCOUNTS.student);
   await page.goto("/s/nnhs/explore");

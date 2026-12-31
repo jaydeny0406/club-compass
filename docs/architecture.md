@@ -24,21 +24,20 @@ activity_profiles 1──* recurring_meetings
 activity_profiles 1──* activity_events
 activities 1──0..1 activity_pictures  (the files are in the private bucket club-pictures, decision 017)
 activities 1──* activity_staff_invites  (editing access waiting for a teacher's first sign-in)
+schools 1──* staff_invitations          (private links for those teachers, decision 018)
+schools 1──* activity_log *──0..1 activities   (who changed what, decision 018)
 schools 1──* directory_imports 1──* directory_import_items *──0..1 activities  (decision 012)
 activities 1──* activity_interests *──1 user_profiles   (one per student and academic year, decision 015)
 user_profiles 1──* student_plans *──* activities        (through student_plan_activities: the saved list)
 user_profiles 1──* personal_events                      (everyone's own calendar, decision 016)
 user_profiles 1──* calendar_settings                    (one per school: what is switched off)
 schools 1──* school_hours, school_days_off              (they fill in the calendars, decision 016)
-
-Reserved for later milestones (not created yet):
-schools 1──* invitations              (M7)
 ```
 
 Why the profile is versioned by academic year: activity identity (name, type, categories, slug)
 is stable across years, but the questionnaire answers, schedule and events change every year.
-Keeping one `activity_profiles` row per `(activity, academic_year)` lets the admin prepare next
-year's version (M7 rollover) without touching what students see this year, and keeps history.
+With one `activity_profiles` row per `(activity, academic_year)`, a new school year starts with a copy
+of every page, and last year's page stays the way it was (decision 019).
 Students always read the profile for the school's **current** academic year with status
 `PUBLISHED`.
 
@@ -63,10 +62,12 @@ tables have `updated_at` (maintained by trigger).
 | activity_categories | activity_id*, category_id*, school_id*, is_primary* |
 | activity_staff | activity_id*, user_id*, school_id*, title (e.g. "Head coach"), created_by |
 | activity_pictures | activity_id*, school_id*, file_key* (new for every picture, part of the file names), confirmed_by and confirmed_at* (who ticked that everyone may be shown) |
-| activity_staff_invites | activity_id*, email* (school staff domain only), school_id*, title, created_by. Turns into an `activity_staff` row when that verified address first joins the school |
+| activity_staff_invites | activity_id*, email* (school staff domain only), school_id*, title, created_by, invited_at (an administrator opened or copied the invitation). Turns into an `activity_staff` row when that verified address first joins the school |
+| staff_invitations | id*, school_id*, email*, token_hash* (SHA-256 of the link's secret part), expires_at* (30 days), created_by. No one can read it; two functions use it |
+| activity_log | id*, school_id*, activity_id (null once the club is deleted), activity_name, action*, detail, user_id (who did it), about_user_id (whom it was about) |
 | directory_imports | id*, school_id*, file_name*, file_kind*, status* (`FINDING` → `READING` → `CHECKING` → `DONE`), reader* (`AI`/`PRACTICE`), ai_allowed_at (required for `AI`), source_text (erased when done), left_out*, usage* |
 | directory_import_items | id*, import_id*, school_id*, position*, name*, line_ranges*, status*, mode* (`NEW`/`FILL`/`REPLACE`), activity_id, answers (erased when done), teachers*, notices*, problem, attempts* |
-| activity_profiles | id*, school_id*, activity_id*, academic_year_id*, status*; questionnaire fields (all optional at the database level while drafting; see section 8); submitted_at, published_at, last_verified_at, review_note, reviewed_by, updated_by |
+| activity_profiles | id*, school_id*, activity_id*, academic_year_id*, status*; questionnaire fields (all optional at the database level while drafting; see section 8); submitted_at, published_at, last_verified_at, carried_over_at (copied from last year), imported_at, review_note, reviewed_by, updated_by |
 | recurring_meetings | id*, school_id*, activity_id*, profile_id*, title, recurrence_type*, weekdays* (ISO 1-7), month_weeks* (monthly meetings: 1-4, -1 = last), start_time, end_time, start_date, end_date, season, location, attendance_requirement*, schedule_precision*, notes, sort_order* |
 | activity_events | id*, school_id*, activity_id*, profile_id*, title*, event_type*, starts_at* (timestamptz), ends_at, all_day*, location, attendance_requirement*, event_status*, description, external_url, travel_note, show_on_calendar* |
 | activity_interests | id*, school_id*, activity_id*, academic_year_id*, user_id*, student_name*, student_email* (copied from the account), grade, is_new, student_number (all three required until the student is no longer interested, then erased), interested_at*, added_at (a teacher put them on the club's email list), withdrawn_at |
@@ -99,7 +100,12 @@ supplies a role.
 | Return for revision, approve, deactivate | ✗ | ✗ | ✓ |
 | Choose who edits an activity (by school email) | ✗ | ✗ | ✓ |
 | Import the school's club document | ✗ | ✗ | ✓ |
-| Manage memberships, categories, types, years, settings | ✗ | ✗ | ✓ |
+| Turn staff into admins and back, turn access off and on | ✗ | ✗ | ✓, but not their own admin access, and never a student's role |
+| Invite teachers, fix their email address | ✗ | ✗ | ✓ |
+| Change categories, formats, the school year's dates and settings; start a new school year | ✗ | ✗ | ✓ |
+| Delete a club | ✗ | ✗ | only if it was never published |
+| Read the history of changes | ✗ | ✗ | ✓ (own school); nobody can write it |
+| Change who can sign in (email domains) or the time zone | ✗ | ✗ | ✗ (only when the school is set up) |
 | Read own memberships / own user profile | ✓ | ✓ | ✓ |
 | Read other users' profiles | ✗ | ✗ | members of own school |
 | Anything in another school | ✗ | ✗ | ✗ |
@@ -134,7 +140,10 @@ activity entities.
   * a profile can only enter `SUBMITTED`/`APPROVED`/`PUBLISHED` when the publish-required fields
     are present;
   * `activity_staff.user_id` must hold an active STAFF or ADMIN membership in the same school;
-  * an admin cannot demote or deactivate their own membership (prevents lockout).
+  * an admin cannot demote or deactivate their own membership, a student's role never changes, and two
+    admins can't remove each other at the same moment. So a school always keeps one admin.
+* Nobody signed in can add or delete a membership. People join through `claim_school_memberships`, and
+  admins only change `role` and `is_active`.
 * Multi-row creates that must be atomic (activity + primary category + current-year profile +
   creator assignment) go through one `SECURITY DEFINER` RPC, `create_activity_draft`, which
   re-checks permissions itself. Membership claiming after Google sign-in goes through `claim_school_memberships`, which
@@ -144,6 +153,15 @@ activity entities.
   Imports are changed by `claim_import_items`, `set_import_item_target`, `finish_import_items`,
   `skip_import_items` and `remove_directory_import`, which check for an admin of that school
   themselves. Which activity an import writes to can't be changed any other way.
+* Administrators' tools that change several rows at once are functions that check for an admin of that
+  school themselves: `create_staff_invitation`, `fix_teacher_email`, `delete_activity`,
+  `retire_category`, `retire_activity_type`, `change_school_year` and `start_school_year`. School years
+  can't be changed any other way. `check_staff_invitation` tells the signed-in person only whether a link
+  is theirs.
+* `activity_log` is written by triggers, so no change can skip it. Changes to a page are one entry per
+  person, club and 12 hours, because the form saves by itself.
+* Of a school, admins can only change the name and the two settings. The server key may insert a school,
+  and has the right to run the three checks that this needs, nothing else in `private`.
 * Students write to `activity_interests` only through `send_interest` and `withdraw_interest`, which take
   the email from the account and check the role and that the activity is published. Teachers can only
   change `added_at`.
@@ -173,17 +191,20 @@ Allowed transitions:
 | PUBLISHED | DRAFT (unpublish), INACTIVE | admin |
 | any | INACTIVE | admin |
 | INACTIVE | DRAFT | admin |
-| SETUP → STAFF_ASSIGNED → INVITED | automatic as admin assigns/invites (M7) |
+| SETUP, STAFF_ASSIGNED, INVITED | nothing changes them by itself. Whether a club has a teacher, and whether they were invited, comes from `activity_staff` and `activity_staff_invites` |
 
 Editing the answers of a `PUBLISHED` profile does **not** change its status: staff are the source
 of truth, so corrections go live immediately (see decision 004). `published_at` records the
 first publish, `updated_at`/`updated_by` record every change, and `last_verified_at` is set when
-staff press "Mark as verified" or submit/publish.
+staff press "Everything is up to date" or submit/publish.
 
-Rollover (M7): admin creates the next `academic_years` row, then "Copy to next academic year"
-clones a profile and its meetings (not dated events) into the new year as `DRAFT`. When the admin
-flips `is_current`, students start seeing the new year's published profiles. Nothing is deleted.
-A profile is **stale** when it has not been verified since the current year's `start_date`.
+**A new school year** (decision 019) is one function, `start_school_year`, and only works after the last
+day of the current year. It copies every profile and its regular meetings into the new year with the same
+status, so students keep seeing the club. Dated events, student leaders and the last day to join don't
+come along. It also deletes the school's "I'm interested" entries and the events in personal calendars
+that are over. The copies have `carried_over_at` and no `last_verified_at`, which means "not checked yet":
+students see a note on the page, on cards and in Compare, and calendars show the meetings as a "maybe".
+`src/lib/activities/page-check.ts` has that rule, also for pages filled in by an import.
 
 ## 6. Route map and role-based layouts
 
@@ -199,6 +220,7 @@ A profile is **stale** when it has not been verified since the current year's `s
   /explore                          STUDENT+ (M4 builds the full directory)
   /activities/[activitySlug]        STUDENT+  published profile view
   /account                          STUDENT+
+  /invite/[token]                   where a teacher's private link leads after signing in (decision 018)
   /saved, /compare                  Saved Activities (was /my-plan, which redirects), Compare
   /calendar?week=2027-01-17         STUDENT+  your own private week calendar (decision 016)
   /staff                            layout: STAFF or ADMIN
@@ -209,12 +231,15 @@ A profile is **stale** when it has not been verified since the current year's `s
     /activities/[activityId]/events     → redirects to edit?step=4
     /activities/[activityId]/preview
     /activities/[activityId]/interested   students who said "I'm interested" (decision 015)
-  /admin                            layout: ADMIN
-    /activities                     all activities, statuses, review actions
+  /admin                            layout: ADMIN. To-do list, numbers, and the tools (decision 018)
+    /activities?show=…&q=…          all clubs in groups, search, status, teachers, invite and remind
     /import                         upload the school's club document; earlier imports
     /import/[importId]              reading progress, then "Check the clubs", then what was added
     /school-hours                   when there is school, and the days off (decision 016)
-    /staff, /invitations, /categories, /settings   reserved (M7)
+    /people?show=waiting|students   teachers and admins, teachers not signed in yet, students
+    /categories                     categories and formats
+    /school-year                    first and last day, start the next year, settings
+    /history?club=…                 who changed what
 ```
 
 `src/proxy.ts` refreshes the Supabase session cookie on every request and does an optimistic
@@ -240,7 +265,7 @@ src/
     pictures/             a club's one picture: the window to choose it, and saving it (decision 017)
     calendar/             everyone's week calendar: grid, list, event form (decision 016)
     school-hours/         the administrator's page for school hours and days off
-    admin/                admin list filters (M7 adds assignment and invitations)
+    admin/                the administrator's tools: to-do list, people, invitations, categories, school year
     import/               club document import: AI reader, practice reader, check screen (decision 012)
   lib/                    framework-free logic (unit tested)
     supabase/             server/browser clients, proxy session helper
@@ -249,7 +274,8 @@ src/
     validation/           zod schemas (questionnaire steps, meetings, events, calendar)
     dates/                school-timezone conversion
     activities/           questionnaire definition, completeness, lifecycle actions, join status,
-                          schedule wording, formatting, friendly error messages
+                          schedule wording, formatting, friendly error messages, whether a page was checked
+    admin/                the emails the site writes, private links, names of school years, the history's wording
     calendar/             what is on in a week, what overlaps, where it goes in the grid, the wording
     pictures/             which part of a photo shows, addresses, and the check of the files
     import/               reads files in the browser, takes out private details, checks the AI's
@@ -321,7 +347,9 @@ docs/                     this package, decisions, milestone reports
 | Someone else reads my calendar or saved list | Owner-only RLS on those tables (`user_id = auth.uid()`), no staff/admin policies, pgTAP deny tests |
 | Staff or admin browses schedules | No policy grants it; admin UI never queries those tables. Any future support tool must be a separate, audited, consent-based design |
 | School A reads School B drafts or users | All policies scoped by `school_id` membership; composite FKs; cross-school pgTAP tests |
-| Self-promotion to STAFF/ADMIN | Memberships writable only by that school's admins; the claim RPC derives the role from the verified Google email domain and never grants ADMIN |
+| Self-promotion to STAFF/ADMIN | Only that school's admins can change a role, and never a student's; the claim RPC derives the role from the verified Google email domain and never grants ADMIN |
+| An invitation link gets into the wrong hands | It gives no rights. What someone can edit comes from the address they sign in with. The database keeps only a fingerprint of the link, for 30 days |
+| Student details pile up over the years | Starting a new school year deletes all "I'm interested" entries and old events in personal calendars |
 | Service-role key leaks to browser | Only `NEXT_PUBLIC_SUPABASE_URL` and publishable key reach the client; secret scan in `npm run check` |
 | Over-collection | No GPA or demographics. Profiles hold email + optional display name only. Grade and student ID number are asked for only when a student says "I'm interested" (decision 015); the school has to agree to that before real students use it |
 | Someone else reads the details a student sent to a club | Readable only by that student, the club's own teachers and the school's admins (RLS, pgTAP deny tests). Grade, student ID number and new/returning are erased when the student is no longer interested |
@@ -362,7 +390,7 @@ docs/                     this package, decisions, milestone reports
 | 4 | Student Explore directory | search, filters, sorting, category colors, detail pages | done (m4) |
 | 5 | Save, Saved Activities, Compare | saved list persists; 2-4 side by side; never ranks | done (m5) |
 | 6 | Personal calendar & conflicts | own events, saved clubs and school in one week; exact overlaps that never block; private | done (m6) |
-| 7 | Admin portal & resilience | assignment, invitations, rollover, stale data | |
+| 7 | Admin portal & resilience | assignment, invitations, rollover, stale data | done (m7) |
 | 8 | Mobile / a11y / performance QA | | |
 | 9 | Demo data & deployment | | |
 | 10 | Optional "Find activities that fit me" | | |

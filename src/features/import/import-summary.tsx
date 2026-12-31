@@ -97,7 +97,7 @@ export function ImportSummary({ detail, schoolSlug }: { detail: ImportDetail; sc
           See what students see
         </Link>
         <Link href={`/s/${schoolSlug}/admin/activities`} className={buttonClass("secondary")}>
-          All activities
+          All clubs
         </Link>
       </div>
       <FinishedClubs clubs={clubs} schoolSlug={schoolSlug} />

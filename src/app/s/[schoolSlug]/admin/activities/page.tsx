@@ -1,42 +1,71 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireArea } from "@/lib/auth/session";
-import { listSchoolActivities } from "@/features/activities/queries";
-import { ADMIN_FILTERS, adminFilterHref, findAdminFilter } from "@/features/admin/activity-filters";
-import { findUnfinishedImport } from "@/features/import/queries";
-import { formatDate } from "@/lib/activities/format";
 import { CategoryChip, StatusBadge } from "@/components/activity/badges";
+import { SearchForm } from "@/components/forms/search-form";
 import { Notice } from "@/components/ui/notice";
+import { Cell, Row, RowTitle, StackTable } from "@/components/ui/stack-table";
 import { buttonClass, cardClass } from "@/components/ui/styles";
+import { listSchoolActivities, loadCurrentYear, type ActivitySummary } from "@/features/activities/queries";
+import { ADMIN_FILTERS, adminFilterHref, findAdminFilter } from "@/features/admin/activity-filters";
+import { RemindButton, type Sender } from "@/features/admin/message-buttons";
+import { loadMyName } from "@/features/admin/queries";
+import { ToolHeader } from "@/features/admin/tool-header";
+import { findUnfinishedImport } from "@/features/import/queries";
+import { containsWords } from "@/lib/activities/directory";
+import { formatDate } from "@/lib/activities/format";
+import { requireArea } from "@/lib/auth/session";
+import { oneLine } from "@/lib/validation/fields";
 
-export const metadata: Metadata = { title: "All activities" };
+export const metadata: Metadata = { title: "All clubs" };
 
-export default async function AdminActivitiesPage({ params, searchParams }: PageProps<"/s/[schoolSlug]/admin/activities">) {
+const teacherEmails = (clubs: ActivitySummary[]) => [...new Set(clubs.flatMap((c) => [...c.maintainers, ...c.waitingEditors].map((t) => t.email)).filter(Boolean))];
+
+export default async function AllClubsPage({ params, searchParams }: PageProps<"/s/[schoolSlug]/admin/activities">) {
   const { schoolSlug } = await params;
-  const { show } = await searchParams;
-  const ctx = await requireArea(schoolSlug, "admin");
-  const [everything, unfinished] = await Promise.all([listSchoolActivities(ctx.school.id), findUnfinishedImport(ctx.school.id)]);
+  const { show, q, deleted } = await searchParams;
+  const { school, user } = await requireArea(schoolSlug, "admin");
+  const [everything, unfinished, year, myName] = await Promise.all([
+    listSchoolActivities(school.id),
+    findUnfinishedImport(school.id),
+    loadCurrentYear(school.id),
+    loadMyName(user),
+  ]);
   // Clubs of an unfinished import are drafts that only the import screen shows.
-  const all = everything.filter((a) => !a.inOpenImport);
-  const inImport = everything.length - all.length;
+  const clubs = everything.filter((c) => !c.inOpenImport);
+  const inImport = everything.length - clubs.length;
   const filter = findAdminFilter(show);
-  const rows = all.filter(filter.matches);
+  const search = oneLine(q).slice(0, 100);
+  const found = clubs.filter((c) => containsWords([c.name, ...c.maintainers.flatMap((t) => [t.name, t.email]), ...c.waitingEditors.map((t) => t.email)], search));
+  const rows = found.filter(filter.matches);
+  const filters = ADMIN_FILTERS.map((f) => ({ ...f, count: found.filter(f.matches).length })).filter(
+    (f) => f.key === "all" || f.key === filter.key || (f.count > 0 && !f.linkOnly),
+  );
+
   const base = `/s/${schoolSlug}`;
+  const list = `${base}/admin/activities`;
+  const withSearch = (key: string) => {
+    const href = adminFilterHref(schoolSlug, key);
+    return search ? `${href}${href.includes("?") ? "&" : "?"}q=${encodeURIComponent(search)}` : href;
+  };
+  const sender: Sender = { schoolSlug, school: school.name, timeZone: school.timezone, name: myName };
+  const reminding = filter.key === "unchecked" && year !== null;
+  const toRemind = reminding ? teacherEmails(rows) : [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold tracking-tight">All activities</h1>
-        <div className="flex flex-wrap gap-2">
-          <Link href={`${base}/admin/import`} className={buttonClass("secondary")}>
-            Import from a document
-          </Link>
-          <Link href={`${base}/staff/activities/new`} className={buttonClass("primary")}>
-            Add an activity
-          </Link>
-        </div>
-      </div>
+    <div className="space-y-5">
+      <ToolHeader schoolSlug={schoolSlug} title="All clubs">
+        <Link href={`${base}/admin/history`} className={buttonClass("ghost")}>
+          History
+        </Link>
+        <Link href={`${base}/admin/import`} className={buttonClass("secondary")}>
+          Import clubs
+        </Link>
+        <Link href={`${base}/staff/activities/new`} className={buttonClass("primary")}>
+          Add a club
+        </Link>
+      </ToolHeader>
 
+      {deleted ? <Notice tone="success">The club is deleted.</Notice> : null}
       {unfinished && inImport > 0 ? (
         <Notice tone="info">
           {inImport} {inImport === 1 ? "club is" : "clubs are"} waiting in an import and not in this list yet.{" "}
@@ -46,83 +75,105 @@ export default async function AdminActivitiesPage({ params, searchParams }: Page
         </Notice>
       ) : null}
 
+      <SearchForm action={list} label="Search by club or teacher" value={search} keep={filter.key === "all" ? {} : { show: filter.key }} />
       <nav aria-label="Filter by status" className="flex flex-wrap gap-2">
-        {ADMIN_FILTERS.map((f) => (
-          <Link
-            key={f.key}
-            href={adminFilterHref(schoolSlug, f.key)}
-            aria-current={f.key === filter.key ? "page" : undefined}
-            className={buttonClass(f.key === filter.key ? "primary" : "secondary", "sm")}
-          >
-            {f.label} ({all.filter(f.matches).length})
+        {filters.map((f) => (
+          <Link key={f.key} href={withSearch(f.key)} aria-current={f.key === filter.key ? "page" : undefined} className={buttonClass(f.key === filter.key ? "primary" : "secondary", "sm")}>
+            {f.label} ({f.count})
           </Link>
         ))}
       </nav>
 
-      <div className={`${cardClass} relative overflow-x-auto`}>
-        <table className="w-full min-w-[48rem] text-left text-sm">
-          <caption className="sr-only">Activities and their profile status</caption>
-          <thead className="border-b border-line bg-canvas text-ink-muted">
-            <tr>
-              <th scope="col" className="px-4 py-3 font-semibold">Activity</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Category</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Maintained by</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Status</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Last updated</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Last verified</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-ink-muted">
-                  No activities match this filter.
-                </td>
-              </tr>
-            ) : (
-              rows.map((a) => (
-                <tr key={a.id}>
-                  <td className="px-4 py-3">
-                    <span className="font-semibold">{a.name}</span>
-                    <span className="block text-ink-muted">{a.typeName}</span>
-                  </td>
-                  <td className="px-4 py-3">{a.primaryCategory ? <CategoryChip name={a.primaryCategory.name} colorKey={a.primaryCategory.colorKey} /> : "—"}</td>
-                  <td className="px-4 py-3">
-                    {a.maintainers.join(", ")}
-                    {a.waitingEditors.map((email) => (
-                      <span key={email} className="block">
-                        <span className="break-all">{email}</span> <span className="text-ink-muted">(hasn’t signed in yet)</span>
-                      </span>
-                    ))}
-                    {a.maintainers.length + a.waitingEditors.length === 0 ? <span className="font-semibold text-warning">No one assigned</span> : null}
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge status={a.status} />
-                    {a.interested > 0 ? (
-                      <Link href={`${base}/staff/activities/${a.id}/interested`} className="mt-1.5 block font-semibold whitespace-nowrap text-brand underline underline-offset-2">
-                        {a.interested} interested<span className="sr-only"> in {a.name}</span>
+      {reminding && rows.length > 0 ? (
+        <div className={`${cardClass} flex flex-wrap items-center justify-between gap-3 px-5 py-4`}>
+          <p className="max-w-2xl text-ink-muted">Students still see these pages, but nobody has confirmed them for {year.label}. Ask the teachers to look at them.</p>
+          {toRemind.length > 0 ? <RemindButton sender={sender} year={year.label} emails={toRemind} /> : null}
+        </div>
+      ) : null}
+
+      {rows.length === 0 ? (
+        <p className={`${cardClass} px-5 py-6 text-center text-ink-muted`}>
+          {search ? `Nothing found for “${search}”. ` : clubs.length === 0 ? "No clubs yet. Add one, or import your school’s list." : "No clubs in this group."}
+          {search ? (
+            <Link href={adminFilterHref(schoolSlug, filter.key)} className="font-semibold text-brand underline">
+              Clear the search
+            </Link>
+          ) : null}
+        </p>
+      ) : (
+        <StackTable caption="Clubs, their teachers and their status" columns={["Club", "Teachers", "Status", "Last updated", "Checked", "Actions"]}>
+          {rows.map((c) => {
+            const edit = `${base}/staff/activities/${c.id}/edit?step=1`;
+            const emails = teacherEmails([c]);
+            return (
+              <Row key={c.id}>
+                <RowTitle>
+                  <span className="block text-base font-semibold">{c.name}</span>
+                  <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
+                    {c.typeName}
+                    {c.primaryCategory ? <CategoryChip name={c.primaryCategory.name} colorKey={c.primaryCategory.colorKey} /> : null}
+                  </span>
+                </RowTitle>
+                <Cell label="Teachers">
+                  <Teachers club={c} timeZone={school.timezone} />
+                </Cell>
+                <Cell label="Status">
+                  <StatusBadge status={c.status} />
+                  {c.interested > 0 ? (
+                    <Link href={`${base}/staff/activities/${c.id}/interested`} className="mt-1.5 block font-semibold whitespace-nowrap text-brand underline underline-offset-2">
+                      {c.interested} interested<span className="sr-only"> in {c.name}</span>
+                    </Link>
+                  ) : null}
+                </Cell>
+                <Cell label="Last updated">
+                  <span className="whitespace-nowrap">{formatDate(c.updatedAt, school.timezone)}</span>
+                </Cell>
+                <Cell label="Checked">
+                  <span className="whitespace-nowrap">{c.lastVerifiedAt && !c.unchecked ? formatDate(c.lastVerifiedAt, school.timezone) : "Not yet"}</span>
+                </Cell>
+                <Cell>
+                  <div className="flex flex-wrap gap-2 md:flex-nowrap">
+                    {c.maintainers.length + c.waitingEditors.length === 0 && filter.key === "unassigned" ? (
+                      <Link href={edit} className={buttonClass("primary", "sm")}>
+                        Add a teacher <span className="sr-only">to {c.name}</span>
                       </Link>
-                    ) : null}
-                  </td>
-                  <td className="px-4 py-3">{formatDate(a.updatedAt, ctx.school.timezone)}</td>
-                  <td className="px-4 py-3">{a.lastVerifiedAt ? formatDate(a.lastVerifiedAt, ctx.school.timezone) : "Never"}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex gap-2">
-                      <Link href={`${base}/staff/activities/${a.id}/preview`} className={buttonClass(a.status === "SUBMITTED" ? "primary" : "secondary", "sm")}>
-                        {a.status === "SUBMITTED" ? "Review" : "View"} <span className="sr-only">{a.name}</span>
+                    ) : (
+                      <Link href={`${base}/staff/activities/${c.id}/preview`} className={buttonClass(c.status === "SUBMITTED" ? "primary" : "secondary", "sm")}>
+                        {c.status === "SUBMITTED" ? "Review" : "View"} <span className="sr-only">{c.name}</span>
                       </Link>
-                      <Link href={`${base}/staff/activities/${a.id}/edit?step=1`} className={buttonClass("ghost", "sm")}>
-                        Edit <span className="sr-only">{a.name}</span>
-                      </Link>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+                    )}
+                    {reminding && emails.length > 0 ? <RemindButton sender={sender} year={year.label} emails={emails} club={{ id: c.id, name: c.name }} /> : null}
+                    <Link href={edit} className={buttonClass("ghost", "sm")}>
+                      Edit <span className="sr-only">{c.name}</span>
+                    </Link>
+                  </div>
+                </Cell>
+              </Row>
+            );
+          })}
+        </StackTable>
+      )}
     </div>
+  );
+}
+
+function Teachers({ club, timeZone }: { club: ActivitySummary; timeZone: string }) {
+  if (club.maintainers.length + club.waitingEditors.length === 0) {
+    return club.status === "INACTIVE" ? <span className="text-ink-muted">None</span> : <span className="font-semibold text-warning">No teacher yet</span>;
+  }
+  return (
+    <ul className="space-y-1">
+      {club.maintainers.map((t) => (
+        <li key={t.email} className="break-words">
+          {t.name}
+        </li>
+      ))}
+      {club.waitingEditors.map((t) => (
+        <li key={t.email}>
+          <span className="break-all">{t.email}</span>
+          <span className="block text-sm text-ink-muted">{t.invitedAt ? `Invited ${formatDate(t.invitedAt, timeZone)}` : "Not invited yet"}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

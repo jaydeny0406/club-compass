@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Notice } from "@/components/ui/notice";
+import { ToolHeader } from "@/features/admin/tool-header";
 import { checkAiConnection } from "@/features/import/ai-reader";
 import { ImportForm } from "@/features/import/import-form";
 import { ImportList } from "@/features/import/import-list";
@@ -18,16 +18,11 @@ export default async function ImportClubsPage({ params }: PageProps<"/s/[schoolS
 
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
-        <Link href={`/s/${schoolSlug}/admin`} className="text-sm font-semibold text-brand">
-          ← Admin
-        </Link>
-        <h1 className="text-3xl font-bold tracking-tight">Import clubs from a document</h1>
-        <p className="max-w-prose text-ink-muted">
-          Upload the document or spreadsheet your school already has about its clubs. Each club gets a page with everything the document says, so teachers only have to keep it up to
-          date. You check the clubs before students see them.
-        </p>
-      </div>
+      <ToolHeader
+        schoolSlug={schoolSlug}
+        title="Import clubs from a document"
+        intro="Upload the document or spreadsheet your school already has about its clubs. Each club gets a page with everything the document says, so teachers only have to keep it up to date. You check the clubs before students see them."
+      />
       <Suspense>
         <AiStatus />
       </Suspense>

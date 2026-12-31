@@ -12,6 +12,7 @@ type DialogRef = RefObject<HTMLDialogElement | null>;
 export function Dialog({
   ref,
   labelledBy,
+  startAtTop,
   step,
   onClose,
   closeOutside,
@@ -22,6 +23,8 @@ export function Dialog({
   ref: DialogRef;
   /** The id of its heading. */
   labelledBy: string;
+  /** For a window to read first: the focus starts at the heading. Its first button could be out of sight on a phone. */
+  startAtTop?: boolean;
   /** For a window with several pages: the focus goes to the page that just appeared. */
   step?: string;
   onClose: () => void;
@@ -37,12 +40,15 @@ export function Dialog({
   const clicked = useRef(false);
   useEffect(() => {
     const dialog = ref.current!;
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      dialog.showModal();
+      if (startAtTop) dialog.querySelector("h2")?.focus();
+    }
     if (shownStep.current === step) return;
     shownStep.current = step;
     clicked.current = false;
     (dialog.querySelector<HTMLElement>("input:not([type=hidden])") ?? dialog.querySelector("h2"))?.focus();
-  }, [ref, step]);
+  }, [ref, startAtTop, step]);
 
   /** The first click of a double click opened this. The second one mustn't close it, or press what is there now. */
   function skipSecondClick(e: MouseEvent) {

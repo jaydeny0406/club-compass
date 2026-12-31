@@ -43,5 +43,5 @@ enforces this.
 
 **Before real students use this.** It is the first place where Club Compass stores grades and student ID
 numbers, which the original plan left out on purpose. The school (Mr. Williams or District 203) should
-agree to it first. When the yearly rollover is built (Milestone 7), entries of past years should be
-deleted.
+agree to it first. Starting a new school year deletes all entries of the year before
+([decision 019](019-new-school-year.md)).

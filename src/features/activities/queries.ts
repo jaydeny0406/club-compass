@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ActivityRecord, CategoryRef, ProfileRow } from "@/lib/activities/records";
 import { lacksEndTime, type ActivityEvent, type Meeting } from "@/lib/activities/schedule";
 import type { ProfileStatus } from "@/lib/activities/catalog";
+import { uncheckedSource, type Unchecked } from "@/lib/activities/page-check";
 
 export type Taxonomy = {
   activityTypes: { id: string; name: string; code: string }[];
@@ -171,6 +172,9 @@ export const listPublishedActivities = cache(async (schoolId: string): Promise<A
 export const isOpenImportDraft = (items: { mode: string; status: string }[]) =>
   items.some((i) => i.mode === "NEW" && i.status !== "PUBLISHED" && i.status !== "HANDED_OVER");
 
+/** A teacher who gets access at their first sign-in, and when an administrator last wrote to them. */
+export type WaitingEditor = { email: string; invitedAt: string | null };
+
 export type ActivitySummary = {
   id: string;
   slug: string;
@@ -181,11 +185,12 @@ export type ActivitySummary = {
   lastVerifiedAt: string | null;
   primaryCategory: { name: string; colorKey: string } | null;
   hasPicture: boolean;
-  maintainers: string[];
-  /** Teachers who get access at their first sign-in (admins only; empty for everyone else). */
-  waitingEditors: string[];
-  /** Filled in from the school's directory, and nobody has confirmed it since. */
-  needsCheck: boolean;
+  /** Teachers whose access is turned off aren't in here. */
+  maintainers: { name: string; email: string }[];
+  /** Admins only; empty for everyone else. */
+  waitingEditors: WaitingEditor[];
+  /** Copied from last school year or from the school's document, and nobody has confirmed it since. */
+  unchecked: Unchecked | null;
   /** A meeting that only has a start time, because the document didn't say when it ends. */
   lacksEndTime: boolean;
   /** A hidden draft of an import that isn't finished yet (admins only). */
@@ -194,12 +199,6 @@ export type ActivitySummary = {
   interested: number;
   toAdd: number;
 };
-
-/** True until someone confirms a page that was filled in from the school's directory. */
-export function needsImportCheck(profile: { imported_at: string | null; last_verified_at: string | null } | undefined): boolean {
-  if (!profile?.imported_at) return false;
-  return !profile.last_verified_at || Date.parse(profile.last_verified_at) <= Date.parse(profile.imported_at);
-}
 
 async function listSummaries(schoolId: string, onlyUserId: string | null): Promise<ActivitySummary[]> {
   const year = await loadCurrentYear(schoolId);
@@ -213,12 +212,12 @@ async function listSummaries(schoolId: string, onlyUserId: string | null): Promi
        activity_type:activity_types!inner(name),
        activity_categories(is_primary, category:categories!inner(name, color_key)),
        activity_pictures(file_key),
-       activity_profiles(status, updated_at, last_verified_at, imported_at, academic_year_id, recurring_meetings(start_time, end_time)),
-       activity_staff_invites(email),
+       activity_profiles(status, updated_at, last_verified_at, imported_at, carried_over_at, academic_year_id, recurring_meetings(start_time, end_time)),
+       activity_staff_invites(email, invited_at),
        directory_import_items(mode, status),
        interested:activity_interests(count),
        to_add:activity_interests(count),
-       ${staffEmbed}(user_id, title, user:user_profiles!activity_staff_user_id_fkey(display_name, email))`,
+       ${staffEmbed}(user_id, title, user:user_profiles!activity_staff_user_id_fkey(display_name, email, school_memberships(school_id, is_active)))`,
     )
     .eq("school_id", schoolId)
     .eq("is_retired", false)
@@ -246,14 +245,20 @@ async function listSummaries(schoolId: string, onlyUserId: string | null): Promi
       updated_at: string;
       last_verified_at: string | null;
       imported_at: string | null;
+      carried_over_at: string | null;
       recurring_meetings: { start_time: string | null; end_time: string | null }[];
     }[];
-    activity_staff_invites: { email: string }[];
+    activity_staff_invites: { email: string; invited_at: string | null }[];
     directory_import_items: { mode: string; status: string }[];
     interested: { count: number }[];
     to_add: { count: number }[];
-    activity_staff: { user_id: string; title: string | null; user: { display_name: string | null; email: string } | null }[];
+    activity_staff: {
+      user_id: string;
+      title: string | null;
+      user: { display_name: string | null; email: string; school_memberships: { school_id: string; is_active: boolean }[] } | null;
+    }[];
   };
+  const hasAccess = (s: SummaryRow["activity_staff"][number]) => s.user?.school_memberships.find((m) => m.school_id === schoolId)?.is_active !== false;
 
   return ((data ?? []) as unknown as SummaryRow[]).map((row) => {
     const profile = row.activity_profiles[0];
@@ -269,9 +274,9 @@ async function listSummaries(schoolId: string, onlyUserId: string | null): Promi
       lastVerifiedAt: profile?.last_verified_at ?? null,
       primaryCategory: primary ? { name: primary.name, colorKey: primary.color_key } : null,
       hasPicture: row.activity_pictures.length > 0,
-      maintainers: row.activity_staff.map((s) => s.user?.display_name ?? s.user?.email ?? "Staff member"),
-      waitingEditors: row.activity_staff_invites.map((i) => i.email),
-      needsCheck: needsImportCheck(profile),
+      maintainers: row.activity_staff.filter(hasAccess).map((s) => ({ name: s.user?.display_name ?? s.user?.email ?? "Staff member", email: s.user?.email ?? "" })),
+      waitingEditors: row.activity_staff_invites.map((i) => ({ email: i.email, invitedAt: i.invited_at })),
+      unchecked: uncheckedSource(profile),
       lacksEndTime: (profile?.recurring_meetings ?? []).some(lacksEndTime),
       inOpenImport: profile?.status !== "PUBLISHED" && isOpenImportDraft(row.directory_import_items),
       interested: row.interested[0]?.count ?? 0,
@@ -280,26 +285,47 @@ async function listSummaries(schoolId: string, onlyUserId: string | null): Promi
   });
 }
 
-export type Editors = { staff: { userId: string; name: string; email: string }[]; waiting: string[] };
+export type Editors = {
+  staff: { userId: string; name: string; email: string; hasAccess: boolean }[];
+  waiting: WaitingEditor[];
+  /** Everyone at the school who could be added, to choose from. */
+  colleagues: { name: string | null; email: string }[];
+};
 
 /** The teachers who can edit an activity, and the ones who can once they sign in (for admins). */
 export async function loadEditors(schoolId: string, activityId: string): Promise<Editors> {
   const supabase = await createSupabaseServerClient();
-  const [staff, invites] = await Promise.all([
+  const [staff, invites, members] = await Promise.all([
+    supabase.from("activity_staff").select("user_id").eq("school_id", schoolId).eq("activity_id", activityId).order("created_at"),
+    supabase.from("activity_staff_invites").select("email, invited_at").eq("school_id", schoolId).eq("activity_id", activityId).order("email"),
     supabase
-      .from("activity_staff")
-      .select("user_id, user:user_profiles!activity_staff_user_id_fkey(display_name, email)")
+      .from("school_memberships")
+      .select("user_id, is_active, user:user_profiles!inner(display_name, email)")
       .eq("school_id", schoolId)
-      .eq("activity_id", activityId)
-      .order("created_at"),
-    supabase.from("activity_staff_invites").select("email").eq("school_id", schoolId).eq("activity_id", activityId).order("email"),
+      .in("role", ["STAFF", "ADMIN"])
+      .order("user(display_name)"),
   ]);
   if (staff.error) throw new Error(staff.error.message);
   if (invites.error) throw new Error(invites.error.message);
+  if (members.error) throw new Error(members.error.message);
   return {
-    staff: staff.data.map((s) => ({ userId: s.user_id, name: s.user?.display_name ?? s.user?.email ?? "Staff member", email: s.user?.email ?? "" })),
-    waiting: invites.data.map((i) => i.email),
+    staff: staff.data.map(({ user_id }) => {
+      const member = members.data.find((m) => m.user_id === user_id);
+      return { userId: user_id, name: member?.user.display_name ?? member?.user.email ?? "Staff member", email: member?.user.email ?? "", hasAccess: member?.is_active ?? false };
+    }),
+    waiting: invites.data.map((i) => ({ email: i.email, invitedAt: i.invited_at })),
+    colleagues: members.data
+      .filter((m) => m.is_active && !staff.data.some((s) => s.user_id === m.user_id))
+      .map((m) => ({ name: m.user.display_name, email: m.user.email })),
   };
+}
+
+/** Whether students have ever seen this club. If not, an administrator can delete it. */
+export async function wasEverPublished(schoolId: string, activityId: string): Promise<boolean> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.from("activity_profiles").select("status, published_at").eq("school_id", schoolId).eq("activity_id", activityId);
+  if (error) throw new Error(error.message);
+  return data.some((p) => p.published_at !== null || p.status === "PUBLISHED");
 }
 
 /** The ids of the clubs a teacher or administrator runs. */

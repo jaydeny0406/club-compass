@@ -14,7 +14,8 @@
   can never grant `ADMIN`.
 * Auto-granting `STAFF` to the teacher domain is confirmed. STAFF
   can only edit activities they are assigned to or created themselves.
-* `ADMIN` is granted only by an existing admin (M7 UI) or by seed scripts.
+* `ADMIN` is granted only by an existing admin (Admin → People, decision 018), or with SQL when a school
+  is set up.
 * A signed-in account with no matching domain and no membership sees a "not available for your
   account" page.
 * **Local development only:** an email + password form for seeded test accounts is shown when

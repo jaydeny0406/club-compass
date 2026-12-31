@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { loadCurrentYear } from "@/features/activities/queries";
+import { ToolHeader } from "@/features/admin/tool-header";
 import { loadDaysOff, loadSchoolHours } from "@/features/school-hours/queries";
 import { SchoolHoursEditor } from "@/features/school-hours/school-hours-editor";
 import { requireArea } from "@/lib/auth/session";
@@ -12,10 +13,7 @@ export default async function SchoolHoursPage({ params }: PageProps<"/s/[schoolS
   const [hours, daysOff, year] = await Promise.all([loadSchoolHours(school.id), loadDaysOff(school.id), loadCurrentYear(school.id)]);
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">School hours</h1>
-        <p className="text-ink-muted">Every student’s calendar is filled in with these times.</p>
-      </div>
+      <ToolHeader schoolSlug={schoolSlug} title="School hours" intro="Every student’s calendar is filled in with these times." />
       {/* Days off of earlier school years only make the list longer. */}
       <SchoolHoursEditor schoolSlug={schoolSlug} hours={hours} daysOff={daysOff.filter((d) => !year || d.to >= year.startDate)} />
     </div>

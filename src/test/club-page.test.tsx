@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import { ActivityCard } from "@/components/activity/activity-card";
 import { JoinCard } from "@/components/activity/join-card";
 import { ActivityProfileView } from "@/components/activity/profile-view";
 import { siteName } from "@/lib/activities/links";
@@ -44,6 +45,21 @@ describe("the club page", () => {
     expect(screen.getByRole("article")).not.toHaveTextContent(/not provided|undefined|null|NaN/i);
     expect(screen.queryByRole("list", { name: "Keywords" })).not.toBeInTheDocument();
     expect(section("Can I join?")).toHaveTextContent("Ask the sponsorThe club hasn't said when new members can join.");
+  });
+
+  it("says that it is last year's, until someone checks it", () => {
+    const old = { carried_over_at: "2026-08-01T12:00:00Z" };
+    const card = (record: ActivityRecord) => render(<ActivityCard record={record} schoolSlug="north" timeZone={TIME_ZONE} today={TODAY} />);
+    const page = show(sparseClub(old));
+    expect(screen.getByRole("article")).toHaveTextContent("Not checked yet for 2026-2027");
+    page.unmount();
+    const onCard = card(sparseClub(old));
+    expect(screen.getByRole("article")).toHaveTextContent("Last year’s information");
+    onCard.unmount();
+    const checked = sparseClub({ ...old, last_verified_at: "2026-08-20T12:00:00Z" });
+    show(checked);
+    card(checked);
+    expect(screen.queryByText(/Not checked yet|Last year’s/)).not.toBeInTheDocument();
   });
 
   it("has no chart without hours to show, and says when there are no meeting times", () => {

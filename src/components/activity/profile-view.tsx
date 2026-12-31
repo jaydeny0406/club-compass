@@ -10,7 +10,9 @@ import { MeetingDetails } from "./meeting-details";
 import { RichText } from "./rich-text";
 import { YearAtAGlance } from "./year-chart";
 import { Icon } from "@/components/ui/icon";
+import { Notice } from "@/components/ui/notice";
 import { categoryColors } from "@/lib/activities/catalog";
+import { lastYearNote, uncheckedSource } from "@/lib/activities/page-check";
 import { primaryCategory, type ActivityRecord } from "@/lib/activities/records";
 import { upcomingEvents } from "@/lib/activities/schedule";
 
@@ -71,9 +73,15 @@ type Props = {
 export function ActivityProfileView({ record, timeZone, today, toolbar, interest }: Props) {
   const { profile, activity } = record;
   const events = upcomingEvents(record.events, timeZone, today);
+  const oldNote = uncheckedSource(profile) === "LAST_YEAR" ? lastYearNote(record.year.label) : null;
   return (
     <article className="club-page" style={categoryColors(primaryCategory(record)?.colorKey ?? "other")} aria-labelledby="activity-title">
       <ClubBanner record={record} toolbar={toolbar} />
+      {oldNote ? (
+        <Notice tone="warning" title={oldNote.title} className="mt-4 text-[0.9375rem] sm:mt-7 sm:-mb-1">
+          {oldNote.text}
+        </Notice>
+      ) : null}
       {/* Two columns on a computer. On a phone every section is one below the other, in the order-* order. */}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 pt-4 sm:gap-6 sm:pt-7 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="contents lg:grid lg:grid-cols-[minmax(0,1fr)] lg:gap-6">

@@ -180,7 +180,7 @@ test("what a student switches off stays off", async ({ page }) => {
 
 test("an administrator sets the school's hours and days off for every calendar", async ({ page, browser }) => {
   await signIn(page, ACCOUNTS.riverbendAdmin);
-  await page.getByRole("link", { name: "Change school hours" }).click();
+  await page.getByRole("link", { name: /^School hours/ }).click();
   await expect(page).toHaveURL(/\/admin\/school-hours$/);
   const row = (name: string) => page.getByRole("listitem").filter({ hasText: name });
   await page.getByRole("button", { name: "Change Wednesday" }).click();
@@ -224,7 +224,7 @@ test("an administrator sets the school's hours and days off for every calendar",
 
 test("teachers and administrators have a private calendar of their own", async ({ page }) => {
   await signIn(page, ACCOUNTS.riverbendAdmin);
-  await page.getByRole("link", { name: "Calendar" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Calendar" }).click();
   await expect(page.getByRole("heading", { name: "My Calendar" })).toBeVisible();
   await openCalendar(page);
   // Nothing of the student's is on it.

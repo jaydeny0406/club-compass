@@ -117,6 +117,14 @@ describe("a club's meetings", () => {
       }
     }
   });
+  it("of last school year are a maybe until someone checks the page", () => {
+    const doubtsOf = (profile: Parameters<typeof sparseClub>[0]) => {
+      const item = buildWeek(WEEK, data({ clubs: [toCalendarClub(sparseClub(profile), TIME_ZONE)] })).flatMap((d) => d.items)[0]!;
+      return [item.doubts, doubtMark(item)];
+    };
+    expect(doubtsOf({ carried_over_at: "2026-08-01T12:00:00Z" })).toEqual([["LAST_YEAR"], "maybe"]);
+    expect(doubtsOf({ carried_over_at: "2026-08-01T12:00:00Z", last_verified_at: "2026-08-20T12:00:00Z" })).toEqual([[], null]);
+  });
   it("once a month are in the right week", () => {
     const monthly = (month_weeks: number[], week: string) => on({ recurrence_type: "MONTHLY", weekdays: [3], month_weeks }, week).length;
     expect([monthly([2], "2027-01-10"), monthly([2], WEEK), monthly([1, 3], WEEK)]).toEqual([1, 0, 1]);
@@ -198,6 +206,8 @@ describe("overlaps", () => {
       const [overlap] = overlapsIn({ events: [work], clubs: [club("Kite Club", [unsure])] });
       expect(overlap).toMatchObject({ sure: false, start: 960 });
     }
+    const [old] = overlapsIn({ events: [work], clubs: [{ ...club("Kite Club", [{}]), lastYear: true }] });
+    expect(old).toMatchObject({ sure: false, start: 960 });
     const allDay = club("Math Team", [], [{ title: "State", all_day: true, starts_at: "2027-01-19T06:00:00Z", ends_at: "2027-01-20T06:00:00Z" }]);
     expect(lines({ events: [work], clubs: [allDay] })).toEqual(["Tuesday, Jan 19: Math Team: State and Work might be at the same time."]);
   });

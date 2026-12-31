@@ -1,104 +1,103 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireArea } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { listSchoolActivities } from "@/features/activities/queries";
+import { Icon, type IconName } from "@/components/ui/icon";
+import { buttonClass, cardClass } from "@/components/ui/styles";
+import { listSchoolActivities, loadCurrentYear } from "@/features/activities/queries";
+import { adminFilterHref } from "@/features/admin/activity-filters";
+import { adminTodos } from "@/features/admin/todo";
 import { findUnfinishedImport } from "@/features/import/queries";
 import { loadSchoolHours } from "@/features/school-hours/queries";
-import { buttonClass, cardClass } from "@/components/ui/styles";
-import { adminFilterHref, findAdminFilter } from "@/features/admin/activity-filters";
+import { requireArea } from "@/lib/auth/session";
+import { todayInZone } from "@/lib/dates/zoned";
 
 export const metadata: Metadata = { title: "Admin" };
+
+const TOOLS: { path: string; icon: IconName; title: string; text: string }[] = [
+  { path: "activities", icon: "compass", title: "All clubs", text: "Find a club to review or change it, or add one." },
+  { path: "people", icon: "team", title: "People", text: "Teachers, administrators and students." },
+  { path: "import", icon: "download", title: "Import clubs", text: "Fill in club pages from your school’s document." },
+  { path: "school-hours", icon: "clock", title: "School hours", text: "The school day and days off, for every calendar." },
+  { path: "categories", icon: "palette", title: "Categories", text: "The categories and formats a club can have." },
+  { path: "school-year", icon: "calendar", title: "School year", text: "First and last day, the next year, and settings." },
+];
+const TEXT_LINK = "font-semibold text-brand underline underline-offset-2";
 
 export default async function AdminHome({ params }: PageProps<"/s/[schoolSlug]/admin">) {
   const { schoolSlug } = await params;
   const { school } = await requireArea(schoolSlug, "admin");
-  const supabase = await createSupabaseServerClient();
-  const [{ data: members }, everything, unfinished, hours] = await Promise.all([
-    supabase.from("school_memberships").select("role").eq("school_id", school.id).eq("is_active", true),
+  const [everything, year, unfinishedImport, hours] = await Promise.all([
     listSchoolActivities(school.id),
+    loadCurrentYear(school.id),
     findUnfinishedImport(school.id),
     loadSchoolHours(school.id),
   ]);
-  const activities = everything.filter((a) => !a.inOpenImport);
-  const byRole = (role: string) => (members ?? []).filter((m) => m.role === role).length;
-  const statKeys = ["all", "published", "review", "changes", "draft", "not-started", "unassigned"];
-  const stats = statKeys.map((key) => {
-    const filter = findAdminFilter(key);
-    return { key, label: key === "all" ? "Total activities" : filter.label, value: activities.filter(filter.matches).length };
-  });
+  const clubs = everything.filter((a) => !a.inOpenImport);
+  const todos = adminTodos({ schoolSlug, clubs, year, today: todayInZone(school.timezone), unfinishedImport, hasSchoolHours: hours.length > 0 });
+  const published = clubs.filter((c) => c.status === "PUBLISHED").length;
+  const clubsLink = (key: string, text: string) => (
+    <Link href={adminFilterHref(schoolSlug, key)} className={TEXT_LINK}>
+      {text}
+    </Link>
+  );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto max-w-4xl space-y-8">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <h1 className="text-3xl font-bold tracking-tight">Admin</h1>
-        <Link href={adminFilterHref(schoolSlug, "all")} className={buttonClass("primary")}>
-          All activities
+        <Link href={`/s/${schoolSlug}/admin/school-year`} className="font-semibold text-ink-muted underline-offset-4 hover:underline">
+          {year ? `School year ${year.label}` : "No school year yet"}
         </Link>
       </div>
-      <section aria-labelledby="activity-stats" className="space-y-3">
-        <h2 id="activity-stats" className="text-lg font-semibold">
-          Activities this year
+
+      <section aria-labelledby="attention" className="space-y-3">
+        <h2 id="attention" className="text-xl font-bold">
+          Needs your attention
         </h2>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {stats.map((stat) => (
-            <li key={stat.key}>
-              <Link href={adminFilterHref(schoolSlug, stat.key)} className={`${cardClass} block p-4 hover:border-brand`}>
-                <span className="block text-sm text-ink-muted">{stat.label}</span>
-                <span className="block text-3xl font-bold">{stat.value}</span>
+        {todos.length > 0 ? (
+          <ul className={`${cardClass} divide-y divide-line`}>
+            {todos.map((todo) => (
+              <li key={todo.key} className="flex items-center gap-3 px-4 py-2.5 sm:gap-4 sm:px-5">
+                <span className="grid w-10 shrink-0 place-items-center text-2xl font-bold text-brand tabular-nums">{todo.count ?? <Icon name={todo.icon} />}</span>
+                {/* Screen readers say "3 clubs without a teacher" and then the button. */}
+                <span className="min-w-0 flex-1 break-words">{todo.text}</span>
+                <Link href={todo.href} className={buttonClass("secondary", "md", "shrink-0")}>
+                  {todo.action}
+                  <span className="sr-only">: {todo.count === null ? todo.text : `${todo.count} ${todo.text}`}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={`${cardClass} flex items-center gap-3 px-5 py-4 text-ink-muted`}>
+            <Icon name="check" className="text-xl text-success" />
+            Nothing needs your attention right now.
+          </p>
+        )}
+        <p className="text-ink-muted">
+          {clubsLink("all", `${clubs.length} ${clubs.length === 1 ? "club" : "clubs"}`)}: {clubsLink("published", `${published} published`)},{" "}
+          {clubsLink("not-published", `${clubs.length - published} not published`)}
+        </p>
+      </section>
+
+      <section aria-labelledby="tools" className="space-y-3">
+        <h2 id="tools" className="text-xl font-bold">
+          Tools
+        </h2>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {TOOLS.map((tool) => (
+            <li key={tool.path}>
+              <Link href={`/s/${schoolSlug}/admin/${tool.path}`} className={`${cardClass} flex h-full items-start gap-3.5 p-4 hover:border-brand sm:p-5`}>
+                <span className="grid size-10.5 shrink-0 place-items-center rounded-xl bg-brand-soft text-xl text-brand">
+                  <Icon name={tool.icon} />
+                </span>
+                <span>
+                  <span className="block text-lg leading-snug font-semibold">{tool.title}</span>
+                  <span className="block text-[0.9375rem] text-ink-muted">{tool.text}</span>
+                </span>
               </Link>
             </li>
           ))}
         </ul>
-      </section>
-      <section aria-labelledby="import-clubs" className={`${cardClass} flex flex-wrap items-center justify-between gap-4 p-5`}>
-        <div className="max-w-prose space-y-1">
-          <h2 id="import-clubs" className="text-lg font-semibold">
-            Import clubs from a document
-          </h2>
-          <p className="text-sm text-ink-muted">
-            {unfinished
-              ? `“${unfinished.fileName}” isn’t finished yet.`
-              : "Does your school already have a club directory? Upload the document or spreadsheet, and each club gets a page with everything it says."}
-          </p>
-        </div>
-        <Link href={unfinished ? `/s/${schoolSlug}/admin/import/${unfinished.id}` : `/s/${schoolSlug}/admin/import`} className={buttonClass("secondary")}>
-          {unfinished ? "Continue the import" : "Import clubs"}
-        </Link>
-      </section>
-      <section aria-labelledby="school-hours" className={`${cardClass} flex flex-wrap items-center justify-between gap-4 p-5`}>
-        <div className="max-w-prose space-y-1">
-          <h2 id="school-hours" className="text-lg font-semibold">
-            School hours and days off
-          </h2>
-          <p className="text-sm text-ink-muted">
-            {hours.length > 0
-              ? "They fill in every student’s calendar. Add the days off before each school year."
-              : "Not entered yet. Once you add them, every student’s calendar shows when there is school."}
-          </p>
-        </div>
-        <Link href={`/s/${schoolSlug}/admin/school-hours`} className={buttonClass(hours.length > 0 ? "secondary" : "primary")}>
-          {hours.length > 0 ? "Change school hours" : "Enter school hours"}
-        </Link>
-      </section>
-      <section aria-labelledby="people-stats" className="space-y-3">
-        <h2 id="people-stats" className="text-lg font-semibold">
-          People
-        </h2>
-        <dl className="grid grid-cols-3 gap-3">
-          {(
-            [
-              ["Students", byRole("STUDENT")],
-              ["Staff", byRole("STAFF")],
-              ["Admins", byRole("ADMIN")],
-            ] as const
-          ).map(([label, value]) => (
-            <div key={label} className={`${cardClass} p-4`}>
-              <dt className="text-sm text-ink-muted">{label}</dt>
-              <dd className="text-3xl font-bold">{value}</dd>
-            </div>
-          ))}
-        </dl>
       </section>
     </div>
   );

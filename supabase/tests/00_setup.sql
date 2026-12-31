@@ -33,6 +33,14 @@ begin
 end;
 $$;
 
+-- Maintenance: the owner of the database, with nobody signed in.
+create or replace function tests.act_as_server() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('role', 'none', true);
+end;
+$$;
+
 -- Fixture ids
 -- NNHS school 00000000-0000-4000-a000-000000000001, Riverbend ...02 (from seed.sql)
 create or replace function tests.setup() returns void language plpgsql as $$

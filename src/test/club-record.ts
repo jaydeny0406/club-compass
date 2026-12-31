@@ -34,7 +34,7 @@ export function sparseClub(profile: Partial<ActivityRecord["profile"]> = {}, ove
       typical_session: null, natures: [], team_format: "INDIVIDUAL", seasons: [], approx_participants: null, major_events_per_year: null, service_hours: null,
       join_type: null, join_type_other: null, join_any_time: null, join_window_end: null, join_window_note: null, signup_url: null, schedule_notes: null,
       sponsors: [], student_leaders: [], website_url: null, social_links: [], submitted_at: null, published_at: null, last_verified_at: null,
-      reviewed_at: null, reviewed_by: null, review_note: null, imported_at: null, ...profile,
+      reviewed_at: null, reviewed_by: null, review_note: null, imported_at: null, carried_over_at: null, ...profile,
     },
     ...over,
   };

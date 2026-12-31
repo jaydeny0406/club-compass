@@ -146,7 +146,8 @@ test("an administrator changes who can edit a page", async ({ page }) => {
   await signIn(page, ACCOUNTS.admin, "/s/nnhs/admin/activities");
   const debate = page.getByRole("row").filter({ hasText: named("Debate Workshop") });
   // This teacher has never signed in, and gets access when they do.
-  await expect(debate).toContainText("mrs.okafor@naperville203.org (hasn’t signed in yet)");
+  await expect(debate).toContainText("mrs.okafor@naperville203.org");
+  await expect(debate).toContainText("Not invited yet");
 
   await page.getByRole("row").filter({ hasText: named("Kite Club") }).getByRole("link", { name: /^Edit/ }).click();
   const panel = page.locator("details", { hasText: "Who can edit" });

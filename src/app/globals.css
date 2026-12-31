@@ -104,6 +104,44 @@ body {
   }
 }
 
+/* A table that becomes one card per row where the screen is too narrow for it (components/ui/stack-table.tsx).
+   Every cell then has the name of its column in front of it, from data-label. */
+@media (max-width: 47.99rem) {
+  .stack-table,
+  .stack-table tbody,
+  .stack-table tr,
+  .stack-table :is(th, td) {
+    display: block;
+  }
+  .stack-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .stack-table tbody tr {
+    padding: 0.875rem 1rem;
+  }
+  .stack-table tbody :is(th, td) {
+    padding: 0.25rem 0;
+  }
+  .stack-table tbody :is(th, td):empty {
+    display: none;
+  }
+  .stack-table td[data-label] {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  .stack-table td[data-label]::before {
+    content: attr(data-label);
+    /* Screen readers know the column already. */
+    content: attr(data-label) / "";
+    color: var(--color-ink-muted);
+  }
+}
+
 /* The student's calendar (features/calendar): a line for every hour, and red stripes on exactly the
    part of an event that overlaps with another one. */
 .hour-lines {

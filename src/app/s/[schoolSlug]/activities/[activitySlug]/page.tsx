@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireArea } from "@/lib/auth/session";
-import { loadPublishedActivity } from "@/features/activities/queries";
+import { canEditActivity, loadPublishedActivity } from "@/features/activities/queries";
 import { ActivityProfileView } from "@/components/activity/profile-view";
 import { Icon } from "@/components/ui/icon";
+import { bannerButtonClass } from "@/components/ui/styles";
 import { todayInZone } from "@/lib/dates/zoned";
 import { formatDate } from "@/lib/activities/format";
 import { loadSavedActivityIds } from "@/features/plans/queries";
@@ -30,6 +31,7 @@ export default async function ActivityPage({ params }: PageProps<"/s/[schoolSlug
   if (!record) notFound();
 
   const { activity } = record;
+  const canEdit = await canEditActivity(ctx.school.id, ctx.role, ctx.user.id, activity.id);
   const timeZone = ctx.school.timezone;
   const today = todayInZone(timeZone);
   const student = interestStart?.(activity.id) ?? null;
@@ -42,6 +44,12 @@ export default async function ActivityPage({ params }: PageProps<"/s/[schoolSlug
         All activities
       </Link>
       <div className="flex flex-wrap items-start gap-2.5">
+        {canEdit ? (
+          <Link href={`/s/${schoolSlug}/staff/activities/${activity.id}/edit?step=1`} className={bannerButtonClass("outline")}>
+            <Icon name="pencil" />
+            Edit
+          </Link>
+        ) : null}
         <CompareToggle id={activity.id} name={activity.name} onBanner />
         <SaveButton schoolSlug={schoolSlug} activityId={activity.id} activityName={activity.name} initiallySaved={saved.has(activity.id)} onBanner />
       </div>

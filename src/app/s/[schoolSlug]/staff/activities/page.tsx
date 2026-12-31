@@ -5,8 +5,10 @@ import { requireArea } from "@/lib/auth/session";
 import { listMyActivities } from "@/features/activities/queries";
 import { formatDate } from "@/lib/activities/format";
 import { STAFF_GROUPS, staffGroupFor, type StaffGroupKey } from "@/lib/activities/lifecycle";
+import type { Unchecked } from "@/lib/activities/page-check";
 import { CategoryChip, Pill, StatusBadge } from "@/components/activity/badges";
 import { Icon } from "@/components/ui/icon";
+import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 
 export const metadata: Metadata = { title: "My Activities" };
@@ -19,8 +21,14 @@ const GROUP_STYLE: Record<StaffGroupKey, { dot: string; heading: string; band: s
   inactive: { dot: "bg-cat-other", heading: "text-cat-other", band: "border-cat-other/30 bg-cat-other-soft" },
 };
 
-export default async function MyActivitiesPage({ params }: PageProps<"/s/[schoolSlug]/staff/activities">) {
+const UNCHECKED_TEXT: Record<Unchecked, string> = {
+  LAST_YEAR: "Still last school year’s information. Please check it.",
+  DOCUMENT: "Filled in from a school document. Please check it.",
+};
+
+export default async function MyActivitiesPage({ params, searchParams }: PageProps<"/s/[schoolSlug]/staff/activities">) {
   const { schoolSlug } = await params;
+  const { welcome } = await searchParams;
   const ctx = await requireArea(schoolSlug, "staff");
   const activities = await listMyActivities(ctx.school.id, ctx.user.id);
   const canCreate = ctx.role === "ADMIN" || ctx.school.staffCanCreateActivities;
@@ -41,6 +49,12 @@ export default async function MyActivitiesPage({ params }: PageProps<"/s/[school
           </Link>
         ) : null}
       </div>
+
+      {welcome && activities.length > 0 ? (
+        <Notice tone="success" title="Welcome! You can edit these pages now.">
+          Press Edit on each one, and add or change what you know.
+        </Notice>
+      ) : null}
 
       {activities.length === 0 ? (
         <div className={`${cardClass} p-6 text-ink-muted`}>
@@ -74,12 +88,12 @@ export default async function MyActivitiesPage({ params }: PageProps<"/s/[school
                           {a.typeName} · Updated {formatDate(a.updatedAt, ctx.school.timezone)}
                         </span>
                       </div>
-                      {a.needsCheck || a.lacksEndTime ? (
+                      {a.unchecked || a.lacksEndTime ? (
                         <ul className="space-y-1 text-sm">
-                          {a.needsCheck ? (
+                          {a.unchecked ? (
                             <li>
                               <Link href={`/s/${schoolSlug}/staff/activities/${a.id}/edit?step=1`} className="font-semibold text-warning underline-offset-2 hover:underline">
-                                Filled in from a school document. Please check it.
+                                {UNCHECKED_TEXT[a.unchecked]}
                               </Link>
                             </li>
                           ) : null}

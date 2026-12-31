@@ -34,6 +34,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       </div>
 
       {errorKey && ERRORS[errorKey] ? <Notice tone="danger">{ERRORS[errorKey]}</Notice> : null}
+      {next?.includes("/invite/") ? (
+        <Notice tone="info" title="You’re invited to edit your club’s page">
+          Sign in with the school account the invitation was sent to.
+        </Notice>
+      ) : null}
 
       <section className={`${cardClass} space-y-5 p-6`} aria-label="Sign-in options">
         <GoogleSignInButton next={next} />

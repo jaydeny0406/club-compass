@@ -5,7 +5,7 @@ import { listPublishedActivities } from "@/features/activities/queries";
 import { buildCompareRows, parseCompareIds } from "@/lib/activities/compare";
 import { primaryCategory } from "@/lib/activities/records";
 import { todayInZone } from "@/lib/dates/zoned";
-import { CategoryChip } from "@/components/activity/badges";
+import { CategoryChip, LastYearPill } from "@/components/activity/badges";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { NOT_PROVIDED } from "@/lib/activities/format";
 
@@ -73,6 +73,7 @@ export default async function ComparePage({ params, searchParams }: PageProps<"/
                     <Link href={`/s/${schoolSlug}/activities/${r.activity.slug}`} className="block text-base font-semibold text-brand hover:underline">
                       {r.activity.name}
                     </Link>
+                    <LastYearPill profile={r.profile} />
                   </th>
                 );
               })}

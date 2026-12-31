@@ -7,8 +7,14 @@ import { PICTURE_BUCKET } from "../../src/lib/pictures/address";
 import type { Database } from "../../src/types/database";
 import { ACCOUNTS } from "./helpers";
 
+/** Full access to this computer's own test database. Nothing in src/ may have this. */
+function fullAccess() {
+  const status = localSupabaseStatus() as { API_URL: string; SECRET_KEY?: string; SERVICE_ROLE_KEY?: string };
+  return createClient<Database>(status.API_URL, (status.SECRET_KEY ?? status.SERVICE_ROLE_KEY)!, { auth: { persistSession: false } });
+}
+
 /** The database as one of the test accounts, with the same rules as on the site. */
-async function signedIn(email: string) {
+export async function signedIn(email: string) {
   const status = localSupabaseStatus() as { API_URL: string; PUBLISHABLE_KEY: string };
   const client = createClient<Database>(status.API_URL, status.PUBLISHABLE_KEY, { auth: { persistSession: false } });
   const { error } = await client.auth.signInWithPassword({ email, password: PASSWORD as string });
@@ -17,12 +23,53 @@ async function signedIn(email: string) {
 }
 
 /**
+ * A school that only exists during a test, for tests of what changes a whole school. It has the usual
+ * categories and formats, and its school year is over since May 29, 2026.
+ */
+export async function openTestSchool(stamp: string) {
+  const database = fullAccess();
+  const domain = `${stamp}.test`;
+  const { data: school } = await database
+    .from("schools")
+    .insert({ slug: `school-${stamp}`, name: `Test School ${stamp}`, timezone: "America/Chicago", staff_email_domains: [domain], student_email_domains: [`stu.${domain}`] })
+    .select("id, slug, name")
+    .single()
+    .throwOnError();
+  await database
+    .from("academic_years")
+    .insert({ school_id: school.id, label: "2025-2026", start_date: "2025-08-13", end_date: "2026-05-29", is_current: true })
+    .throwOnError();
+
+  const accounts: string[] = [];
+  /** An account that has signed in before, such as "Ada Admin". Returns its address. */
+  async function addAccount(name: string, role: "STUDENT" | "STAFF" | "ADMIN") {
+    const email = `${name.toLowerCase().replace(/[^a-z]+/g, ".")}@${role === "STUDENT" ? "stu." : ""}${domain}`;
+    const { data, error } = await database.auth.admin.createUser({ email, password: PASSWORD as string, email_confirm: true, user_metadata: { full_name: name } });
+    if (error) throw error;
+    accounts.push(data.user.id);
+    await database.from("school_memberships").insert({ school_id: school.id, user_id: data.user.id, role }).throwOnError();
+    return email;
+  }
+  /** Deletes the school with everything in it, and its accounts. */
+  async function remove() {
+    // Its clubs first: a school year can't be deleted while a club has a page for it.
+    await database.from("activities").delete().eq("school_id", school.id).throwOnError();
+    await database.from("schools").delete().eq("id", school.id).throwOnError();
+    for (const id of accounts) {
+      const { error } = await database.auth.admin.deleteUser(id);
+      if (error) throw error;
+    }
+  }
+  return { ...school, domain, addAccount, remove };
+}
+
+/**
  * A published club that students can join any time, for tests that shouldn't touch the clubs already
  * there. An administrator makes it.
  */
-export async function publishTestClub(name: string, teacherEmail: string): Promise<{ id: string; slug: string }> {
-  const admin = await signedIn(ACCOUNTS.admin);
-  const { data: school } = await admin.from("schools").select("id").eq("slug", "nnhs").single().throwOnError();
+export async function publishTestClub(name: string, teacherEmail: string, { slug, adminEmail } = { slug: "nnhs", adminEmail: ACCOUNTS.admin as string }): Promise<{ id: string; slug: string }> {
+  const admin = await signedIn(adminEmail);
+  const { data: school } = await admin.from("schools").select("id").eq("slug", slug).single().throwOnError();
   const [{ data: format }, { data: category }] = await Promise.all([
     admin.from("activity_types").select("id").eq("school_id", school.id).eq("code", "CLUB").single().throwOnError(),
     admin.from("categories").select("id").eq("school_id", school.id).eq("code", "STEM").single().throwOnError(),
@@ -107,9 +154,7 @@ export async function borrowRiverbend(stamp: string): Promise<() => Promise<void
  */
 export async function removeTestData(stamp: string, importIds: string[] = []) {
   if (!/^[a-z0-9]{8,}$/.test(stamp)) throw new Error("A stamp has to be unique to one test run.");
-  // Full access to this computer's own test database. Nothing in src/ may have this.
-  const status = localSupabaseStatus() as { API_URL: string; SECRET_KEY?: string; SERVICE_ROLE_KEY?: string };
-  const database = createClient(status.API_URL, (status.SECRET_KEY ?? status.SERVICE_ROLE_KEY)!, { auth: { persistSession: false } });
+  const database = fullAccess();
   const check = ({ error }: { error: { message: string } | null }) => {
     if (error) throw new Error(`Couldn't clean up after the test: ${error.message}`);
   };
@@ -118,7 +163,7 @@ export async function removeTestData(stamp: string, importIds: string[] = []) {
     // The hidden drafts of an import that a failed test left open.
     const { data, error } = await database.from("directory_import_items").select("activity_id").in("import_id", importIds).eq("mode", "NEW").in("status", ["READY", "SKIPPED"]);
     check({ error });
-    const drafts = (data ?? []).map((d) => d.activity_id as string | null).filter((id) => id !== null);
+    const drafts = (data ?? []).map((d) => d.activity_id).filter((id) => id !== null);
     if (drafts.length > 0) check(await database.from("activities").delete().in("id", drafts));
     check(await database.from("directory_imports").delete().in("id", importIds));
   }
@@ -126,9 +171,11 @@ export async function removeTestData(stamp: string, importIds: string[] = []) {
   check({ error });
   for (const club of clubs ?? []) {
     // Deleting a club doesn't delete the files of its picture.
-    const { data: files } = await database.storage.from(PICTURE_BUCKET).list(club.id as string);
+    const { data: files } = await database.storage.from(PICTURE_BUCKET).list(club.id);
     if (files?.length) check(await database.storage.from(PICTURE_BUCKET).remove(files.map((file) => `${club.id}/${file.name}`)));
   }
   check(await database.from("activities").delete().like("name", `%${stamp}%`));
   check(await database.from("directory_imports").delete().like("file_name", `%${stamp}%`));
+  // The administrators' history keeps the names of deleted clubs.
+  check(await database.from("activity_log").delete().like("activity_name", `%${stamp}%`));
 }

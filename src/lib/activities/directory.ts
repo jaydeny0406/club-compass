@@ -159,29 +159,27 @@ export function normalizeText(text: string): string {
     .trim();
 }
 
-function searchableText(record: ActivityRecord): string {
-  const { activity, profile } = record;
-  return normalizeText(
+/** Every search word must appear somewhere (in any order). */
+export function containsWords(texts: (string | null)[], q: string): boolean {
+  const words = normalizeText(q).split(" ").filter(Boolean);
+  if (words.length === 0) return true;
+  const haystack = normalizeText(texts.filter(Boolean).join(" "));
+  return words.every((w) => haystack.includes(w));
+}
+
+export function matchesSearch({ activity, profile, categories }: ActivityRecord, q: string): boolean {
+  return containsWords(
     [
       activity.name,
       activity.typeName,
       profile.summary,
       profile.typical_session,
       ...parsePeople(profile.sponsors).map((p) => p.name),
-      ...record.categories.map((c) => c.name),
+      ...categories.map((c) => c.name),
       ...activity.tags,
-    ]
-      .filter(Boolean)
-      .join(" "),
+    ],
+    q,
   );
-}
-
-/** Every search word must appear somewhere (in any order). */
-export function matchesSearch(record: ActivityRecord, q: string): boolean {
-  const words = normalizeText(q).split(" ").filter(Boolean);
-  if (words.length === 0) return true;
-  const haystack = searchableText(record);
-  return words.every((w) => haystack.includes(w));
 }
 
 const anyOf = <T>(selected: T[], values: T[]) => selected.length === 0 || selected.some((s) => values.includes(s));

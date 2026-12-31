@@ -1,5 +1,7 @@
 import clsx from "clsx";
 import { categoryClasses, STATUS_LABEL, STATUS_TONE, type ProfileStatus } from "@/lib/activities/catalog";
+import { uncheckedSource } from "@/lib/activities/page-check";
+import type { ProfileRow } from "@/lib/activities/records";
 
 export function CategoryChip({ name, colorKey, primary }: { name: string; colorKey: string; primary?: boolean }) {
   return (
@@ -26,11 +28,16 @@ const TONE_CLASS = {
 
 export function StatusBadge({ status }: { status: ProfileStatus }) {
   return (
-    <span className={clsx("inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold", TONE_CLASS[STATUS_TONE[status]])}>
+    <span className={clsx("inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap", TONE_CLASS[STATUS_TONE[status]])}>
       <span className="sr-only">Status: </span>
       {STATUS_LABEL[status]}
     </span>
   );
+}
+
+/** Only there while nobody has checked the page in the new school year. */
+export function LastYearPill({ profile }: { profile: ProfileRow }) {
+  return uncheckedSource(profile) === "LAST_YEAR" ? <Pill tone="warning">Last year’s information</Pill> : null;
 }
 
 export function Pill({ children, tone = "neutral" }: { children: React.ReactNode; tone?: keyof typeof TONE_CLASS }) {

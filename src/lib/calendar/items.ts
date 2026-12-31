@@ -1,6 +1,7 @@
 // What is on someone's calendar in one week: their own events, the regular meetings and dated events
 // of their clubs, school, and days off. The browser works this out for every week it shows, so going
 // to another week needs no loading.
+import { uncheckedSource } from "@/lib/activities/page-check";
 import type { ActivityRecord } from "@/lib/activities/records";
 import { eventLastLocalDate, formatEventWhen, type ActivityEvent, type AttendanceRequirement, type Meeting } from "@/lib/activities/schedule";
 import { activePeriod, type SchoolYear } from "@/lib/activities/weekly-hours";
@@ -51,15 +52,18 @@ export type ClubEvent = Pick<ActivityEvent, "id" | "title" | "location" | "event
   deadline: boolean;
 };
 
-/** `page` is the address of its page, after "/s/nnhs/". `runs`: this person is one of its teachers. */
-export type CalendarClub = { id: string; name: string; page: string; runs: boolean; meetings: ClubMeeting[]; events: ClubEvent[] };
+/**
+ * `page` is the address of its page, after "/s/nnhs/". `runs`: this person is one of its teachers.
+ * `lastYear`: its meetings are still the ones from last school year, and nobody has checked them.
+ */
+export type CalendarClub = { id: string; name: string; page: string; runs: boolean; lastYear: boolean; meetings: ClubMeeting[]; events: ClubEvent[] };
 export type SchoolHours = { weekday: number; start: string; end: string };
 export type DayOff = { id: string; name: string; from: string; to: string };
 
 export type CalendarData = { year: SchoolYear | null; events: OwnEvent[]; clubs: CalendarClub[]; schoolHours: SchoolHours[]; daysOff: DayOff[] };
 
 /** Why a time isn't certain. An overlap with it is only a possible one. */
-export type Doubt = "WEEK" | "APPROXIMATE" | "TENTATIVE" | "NO_END";
+export type Doubt = "LAST_YEAR" | "WEEK" | "APPROXIMATE" | "TENTATIVE" | "NO_END";
 
 export type CalendarItem = {
   /** Unique within a week. */
@@ -103,6 +107,7 @@ export function toCalendarClub(record: ActivityRecord, timeZone: string, runs = 
     // Students can't open a page that isn't published. Its teachers have the preview.
     page: record.profile.status === "PUBLISHED" ? `activities/${slug}` : `staff/activities/${id}/preview`,
     runs,
+    lastYear: uncheckedSource(record.profile) === "LAST_YEAR",
     meetings: record.meetings.map((m) => ({
       id: m.id, title: m.title, recurrence_type: m.recurrence_type, weekdays: m.weekdays, month_weeks: m.month_weeks, start_time: m.start_time,
       end_time: m.end_time, start_date: m.start_date, end_date: m.end_date, season: m.season, location: m.location,
@@ -176,7 +181,7 @@ const clubSource = (club: CalendarClub, step: 3 | 4): CalendarItem["source"] => 
 
 function meetingItem(club: CalendarClub, m: ClubMeeting, date: string, year: SchoolYear): CalendarItem {
   const start = minutesOf(m.start_time!);
-  const doubts: Doubt[] = [];
+  const doubts: Doubt[] = club.lastYear ? ["LAST_YEAR"] : [];
   if (m.recurrence_type === "BIWEEKLY" && !firstMeeting(m, year)) doubts.push("WEEK");
   if (m.schedule_precision !== "EXACT") doubts.push(m.schedule_precision);
   if (!m.end_time) doubts.push("NO_END");
