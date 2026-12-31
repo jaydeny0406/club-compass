@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable react-hooks/incompatible-library -- React Hook Form's watch() is used for autosave; this app does not use the React Compiler. */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { CONNECTION_ERROR } from "@/lib/activities/errors";
 import { useFieldArray, useForm, type Control, type UseFormRegister, type FieldErrors } from "react-hook-form";
@@ -45,6 +45,7 @@ export function StepForm({
   isPublished,
   prevHref,
   nextHref,
+  children,
 }: {
   schoolSlug: string;
   activityId: string;
@@ -54,6 +55,8 @@ export function StepForm({
   isPublished: boolean;
   prevHref: string | null;
   nextHref: string | null;
+  /** Shown after the questions. It saves on its own. */
+  children?: ReactNode;
 }) {
   const router = useRouter();
   const schema = useMemo(() => stepSchema(step, dynamic), [step, dynamic]);
@@ -196,6 +199,8 @@ export function StepForm({
           />
         ),
       )}
+
+      {children}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
         {prevHref ? (

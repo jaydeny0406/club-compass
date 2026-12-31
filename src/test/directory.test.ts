@@ -39,7 +39,7 @@ function activity(name: string, over: { profile?: Record<string, unknown>; meeti
     ALL_FIELDS.filter((f) => f.target === "profile").map((f) => [f.name, f.kind === "checkboxes" || f.kind === "lines" || f.kind === "people" ? [] : null]),
   );
   return {
-    activity: { id: crypto.randomUUID(), schoolId: "s", slug: name.toLowerCase(), name, activityTypeId: over.typeId ?? "club", typeName: "Club", tags: over.tags ?? [], isRetired: false, updatedAt: "2026-08-01T00:00:00Z" },
+    activity: { id: crypto.randomUUID(), schoolId: "s", slug: name.toLowerCase(), name, activityTypeId: over.typeId ?? "club", typeName: "Club", tags: over.tags ?? [], picture: null, isRetired: false, updatedAt: "2026-08-01T00:00:00Z" },
     categories: (over.categories ?? ["STEM"]).map((code, i) => ({ id: code, name: code === "STEM" ? "STEM" : code, code, colorKey: "stem", isPrimary: i === 0 })),
     profile: { ...blank, status: "PUBLISHED", updated_at: "2026-08-01T00:00:00Z", ...over.profile } as ActivityRecord["profile"],
     meetings: over.meetings ?? [],

@@ -24,7 +24,7 @@ export const event = (over: Partial<ActivityEvent> = {}): ActivityEvent => ({
 /** Only what a club needs before it can be published. */
 export function sparseClub(profile: Partial<ActivityRecord["profile"]> = {}, over: Partial<ActivityRecord> = {}): ActivityRecord {
   return {
-    activity: { id: "a1", schoolId: "s1", slug: "kite-club", name: "Kite Club", activityTypeId: "t1", typeName: "Club", tags: [], isRetired: false, updatedAt: "2026-12-01T12:00:00Z" },
+    activity: { id: "a1", schoolId: "s1", slug: "kite-club", name: "Kite Club", activityTypeId: "t1", typeName: "Club", tags: [], picture: null, isRetired: false, updatedAt: "2026-12-01T12:00:00Z" },
     categories: [{ id: "c1", name: "Recreation", code: "RECREATION", colorKey: "recreation", isPrimary: true }],
     meetings: [meeting({ start_time: "15:15:00", end_time: "16:15:00" })],
     events: [],

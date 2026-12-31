@@ -1,5 +1,6 @@
 // Plain data shapes shared by the staff editor, the preview and the student profile page, plus
 // pure converters between database rows and questionnaire form values.
+import type { ClubPicture } from "@/lib/pictures/address";
 import type { Database } from "@/types/database";
 import { STEPS } from "./questionnaire";
 import type { FormValues } from "@/lib/validation/activity";
@@ -20,6 +21,7 @@ export type ActivityRecord = {
     /** The activity format's name, e.g. "Club". */
     typeName: string;
     tags: string[];
+    picture: ClubPicture | null;
     isRetired: boolean;
     updatedAt: string;
   };

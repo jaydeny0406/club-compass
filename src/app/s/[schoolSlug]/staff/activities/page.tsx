@@ -113,6 +113,12 @@ export default async function MyActivitiesPage({ params }: PageProps<"/s/[school
                         <Link href={`/s/${schoolSlug}/staff/activities/${a.id}/preview`} className={buttonClass("secondary", "sm")}>
                           Preview <span className="sr-only">{a.name}</span>
                         </Link>
+                        {a.hasPicture ? null : (
+                          <Link href={`/s/${schoolSlug}/staff/activities/${a.id}/edit?step=2#picture`} className={buttonClass("ghost", "sm")}>
+                            <Icon name="picture" />
+                            Add a picture <span className="sr-only">of {a.name}</span>
+                          </Link>
+                        )}
                       </div>
                     </div>
                   </li>

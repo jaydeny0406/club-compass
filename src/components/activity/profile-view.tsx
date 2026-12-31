@@ -3,6 +3,7 @@
 import { ClubBanner } from "./club-banner";
 import { ClubCard } from "./club-card";
 import { ClubEvents } from "./club-events";
+import { ClubPicture } from "./club-picture";
 import { JoinCard } from "./join-card";
 import { Leadership } from "./leadership";
 import { MeetingDetails } from "./meeting-details";
@@ -68,7 +69,7 @@ type Props = {
 };
 
 export function ActivityProfileView({ record, timeZone, today, toolbar, interest }: Props) {
-  const { profile } = record;
+  const { profile, activity } = record;
   const events = upcomingEvents(record.events, timeZone, today);
   return (
     <article className="club-page" style={categoryColors(primaryCategory(record)?.colorKey ?? "other")} aria-labelledby="activity-title">
@@ -77,6 +78,7 @@ export function ActivityProfileView({ record, timeZone, today, toolbar, interest
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 pt-4 sm:gap-6 sm:pt-7 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="contents lg:grid lg:grid-cols-[minmax(0,1fr)] lg:gap-6">
           <ClubCard id="about" title="About Our Club" className="order-1">
+            {activity.picture ? <ClubPicture picture={activity.picture} size="large" alt={`Picture of ${activity.name}`} className="mb-5 rounded-xl" /> : null}
             {profile.summary ? (
               <div className="text-[1.0625rem] leading-relaxed sm:text-[1.15625rem]">
                 <RichText text={profile.summary} />

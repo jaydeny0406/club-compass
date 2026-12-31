@@ -40,6 +40,7 @@ const ACTIVITY_SELECT = `
   id, school_id, slug, name, activity_type_id, tags, is_retired, updated_at,
   activity_type:activity_types!inner(name),
   activity_categories(is_primary, category:categories!inner(id, name, code, color_key)),
+  activity_pictures(file_key),
   activity_profiles!inner(*, recurring_meetings(*), activity_events(*))
 ` as const;
 
@@ -54,6 +55,7 @@ type ActivityRow = {
   updated_at: string;
   activity_type: { name: string };
   activity_categories: { is_primary: boolean; category: { id: string; name: string; code: string; color_key: string } }[];
+  activity_pictures: { file_key: string }[];
   activity_profiles: (ProfileRow & { recurring_meetings: Meeting[]; activity_events: ActivityEvent[] })[];
 };
 
@@ -61,6 +63,7 @@ function toRecord(row: ActivityRow, year: NonNullable<Awaited<ReturnType<typeof 
   const withChildren = row.activity_profiles[0];
   if (!withChildren) return null;
   const { recurring_meetings, activity_events, ...profile } = withChildren;
+  const picture = row.activity_pictures[0];
   const categories: CategoryRef[] = row.activity_categories.map((ac) => ({
     id: ac.category.id,
     name: ac.category.name,
@@ -77,6 +80,7 @@ function toRecord(row: ActivityRow, year: NonNullable<Awaited<ReturnType<typeof 
       activityTypeId: row.activity_type_id,
       typeName: row.activity_type.name,
       tags: row.tags,
+      picture: picture ? { activityId: row.id, key: picture.file_key } : null,
       isRetired: row.is_retired,
       updatedAt: row.updated_at,
     },
@@ -176,6 +180,7 @@ export type ActivitySummary = {
   updatedAt: string;
   lastVerifiedAt: string | null;
   primaryCategory: { name: string; colorKey: string } | null;
+  hasPicture: boolean;
   maintainers: string[];
   /** Teachers who get access at their first sign-in (admins only; empty for everyone else). */
   waitingEditors: string[];
@@ -207,6 +212,7 @@ async function listSummaries(schoolId: string, onlyUserId: string | null): Promi
       `id, slug, name, updated_at,
        activity_type:activity_types!inner(name),
        activity_categories(is_primary, category:categories!inner(name, color_key)),
+       activity_pictures(file_key),
        activity_profiles(status, updated_at, last_verified_at, imported_at, academic_year_id, recurring_meetings(start_time, end_time)),
        activity_staff_invites(email),
        directory_import_items(mode, status),
@@ -234,6 +240,7 @@ async function listSummaries(schoolId: string, onlyUserId: string | null): Promi
     updated_at: string;
     activity_type: { name: string };
     activity_categories: { is_primary: boolean; category: { name: string; color_key: string } }[];
+    activity_pictures: { file_key: string }[];
     activity_profiles: {
       status: string;
       updated_at: string;
@@ -261,6 +268,7 @@ async function listSummaries(schoolId: string, onlyUserId: string | null): Promi
       updatedAt: latest,
       lastVerifiedAt: profile?.last_verified_at ?? null,
       primaryCategory: primary ? { name: primary.name, colorKey: primary.color_key } : null,
+      hasPicture: row.activity_pictures.length > 0,
       maintainers: row.activity_staff.map((s) => s.user?.display_name ?? s.user?.email ?? "Staff member"),
       waitingEditors: row.activity_staff_invites.map((i) => i.email),
       needsCheck: needsImportCheck(profile),

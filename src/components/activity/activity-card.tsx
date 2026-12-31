@@ -1,6 +1,7 @@
 import Link from "next/link";
 import clsx from "clsx";
 import { Pill } from "./badges";
+import { ClubPicture } from "./club-picture";
 import { JoinPill } from "./join-answer";
 import { categoryHeaderClass } from "@/lib/activities/catalog";
 import { NOT_PROVIDED } from "@/lib/activities/format";
@@ -11,7 +12,8 @@ import { cardClass } from "@/components/ui/styles";
 
 /**
  * Activity summary card: enough to make a first decision. A solid header in the main category's
- * color carries the category name and the activity name, so cards are easy to tell apart.
+ * color carries the category name and the activity name, so cards are easy to tell apart. The club's
+ * picture is above it, if there is one.
  * `actions` holds Save / Compare.
  */
 export function ActivityCard({
@@ -34,6 +36,7 @@ export function ActivityCard({
   const { profile, activity } = record;
   return (
     <article className={clsx(cardClass, "flex h-full flex-col overflow-hidden")} aria-labelledby={`card-${activity.id}`}>
+      {activity.picture ? <ClubPicture picture={activity.picture} size="small" alt="" /> : null}
       <header className={clsx("space-y-1 px-5 py-4 text-white", categoryHeaderClass(primary?.colorKey ?? "other"))}>
         {primary ? (
           <p className="text-xs font-semibold uppercase tracking-wide text-white/90">

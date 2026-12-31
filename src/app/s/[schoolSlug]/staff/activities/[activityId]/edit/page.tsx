@@ -13,6 +13,7 @@ import { StepNav } from "@/features/activities/step-nav";
 import { OpenImportNotice } from "@/features/import/open-import-notice";
 import { PageCheck } from "@/features/import/page-check";
 import { findOpenImport } from "@/features/import/queries";
+import { PictureEditor } from "@/features/pictures/picture-editor";
 import { EventEditor } from "@/features/scheduling/event-editor";
 import { MeetingEditor } from "@/features/scheduling/meeting-editor";
 import { JoinAnswer } from "@/components/activity/join-answer";
@@ -136,7 +137,11 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
               isPublished={profile.status === "PUBLISHED"}
               prevHref={prevHref}
               nextHref={nextHref}
-            />
+            >
+              {step.slug === "about" ? (
+                <PictureEditor schoolSlug={schoolSlug} activityId={activityId} activityName={activity.name} picture={activity.picture} />
+              ) : null}
+            </StepForm>
           ) : null}
 
           {step.kind === "events" ? (

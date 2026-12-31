@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { localSupabaseStatus } from "../../scripts/lib-supabase-status.mjs";
 // @ts-expect-error - plain ESM module shared with the seed script
 import { PASSWORD } from "../../scripts/local-test-accounts.mjs";
+import { PICTURE_BUCKET } from "../../src/lib/pictures/address";
 import type { Database } from "../../src/types/database";
 import { ACCOUNTS } from "./helpers";
 
@@ -41,6 +42,15 @@ export async function publishTestClub(name: string, teacherEmail: string): Promi
   const { data: club } = await admin.from("activities").select("id, slug").eq("id", id).single().throwOnError();
   await admin.auth.signOut({ scope: "local" });
   return club;
+}
+
+/** The names of a club's picture files, as an administrator sees them. */
+export async function pictureFiles(clubId: string): Promise<string[]> {
+  const admin = await signedIn(ACCOUNTS.admin);
+  const { data, error } = await admin.storage.from(PICTURE_BUCKET).list(clubId);
+  if (error) throw error;
+  await admin.auth.signOut({ scope: "local" });
+  return data.map((file) => file.name).sort();
 }
 
 /** Takes a club off a test student's private list, and returns how to put the list back as it was. */
@@ -111,6 +121,13 @@ export async function removeTestData(stamp: string, importIds: string[] = []) {
     const drafts = (data ?? []).map((d) => d.activity_id as string | null).filter((id) => id !== null);
     if (drafts.length > 0) check(await database.from("activities").delete().in("id", drafts));
     check(await database.from("directory_imports").delete().in("id", importIds));
+  }
+  const { data: clubs, error } = await database.from("activities").select("id").like("name", `%${stamp}%`);
+  check({ error });
+  for (const club of clubs ?? []) {
+    // Deleting a club doesn't delete the files of its picture.
+    const { data: files } = await database.storage.from(PICTURE_BUCKET).list(club.id as string);
+    if (files?.length) check(await database.storage.from(PICTURE_BUCKET).remove(files.map((file) => `${club.id}/${file.name}`)));
   }
   check(await database.from("activities").delete().like("name", `%${stamp}%`));
   check(await database.from("directory_imports").delete().like("file_name", `%${stamp}%`));

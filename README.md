@@ -14,9 +14,9 @@ Naperville North High School (NNHS), but nothing in the code or schema assumes N
 Milestones 0-6 are complete: secure multi-school foundation with Google sign-in and roles, the staff
 activity questionnaire (autosave, preview, review and publishing), structured schedules, events and
 joining windows, and the student side (Explore, Saved Activities and Compare). Every account has a
-private week calendar that saves by itself and marks what overlaps in red. Students can tell a club that
-they are interested, and its teachers get a list of who did. Administrators can also import the club
-document their school already has. See
+private week calendar that saves by itself and marks what overlaps in red. Every club can have a
+picture. Students can tell a club that they are interested, and its teachers get a list of who did.
+Administrators can also import the club document their school already has. See
 [`docs/milestones/`](docs/milestones) for what each milestone delivered and how it was tested. Next:
 Milestone 7, the admin portal.
 
@@ -110,6 +110,16 @@ To enable Google locally:
 For a hosted Supabase project, enable the Google provider in the dashboard, add
 `https://<project>.supabase.co/auth/v1/callback` as the redirect URI in Google, and add
 `https://<your-site>/auth/callback` to Supabase's allowed redirect URLs.
+
+## When something doesn't work
+
+* **"This site can't be reached."** Start Docker Desktop, then `npm run db:start` and `npm run dev`.
+* **The local test accounts can't sign in.** The database isn't running yet: `npm run db:start`.
+* **A picture can't be saved** on your own computer, and the storage service's log says `42P10`. The
+  local database was set up by a newer version of that service, and lacks an index. This adds it:
+  ```powershell
+  docker exec supabase_db_club-compass-v3 psql -U supabase_admin -d postgres -c "create unique index if not exists bucketid_objname on storage.objects (bucket_id, name)"
+  ```
 
 ## Scripts
 

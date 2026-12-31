@@ -9,9 +9,9 @@ Requested by the product owner on 2026-12-26, who approved these pictures before
 **Layout**
 * A banner across the whole window: activity format and categories, the name in large letters, the
   styles, individual or team, and the keywords. Its color and pattern come from the main category.
-  There are no photo uploads.
-* Left: About Our Club (the summary, what practice looks like, and up to three numbers), Upcoming
-  events, The school year at a glance.
+* Left: About Our Club (the club's picture if it has one, see [decision 017](017-club-pictures.md), the
+  summary, what practice looks like, and up to three numbers), Upcoming events, The school year at a
+  glance.
 * Right: Can I join?, Meeting details (when it meets and the time commitment), Club leadership and
   website. People are shown with their initials, not with photos.
 * On a phone everything is in one column: about, joining, meetings, events, the year, leadership.

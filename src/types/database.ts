@@ -153,6 +153,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"activity_pictures": {
+                  Row: {
+                    "activity_id": string,"confirmed_at": string,"confirmed_by": string | null,"created_at": string,"file_key": string,"school_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activity_id": string,"confirmed_at"?: string,"confirmed_by"?: string | null,"created_at"?: string,"file_key": string,"school_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "activity_id"?: string,"confirmed_at"?: string,"confirmed_by"?: string | null,"created_at"?: string,"file_key"?: string,"school_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "activity_pictures_activity_id_school_id_fkey"
+      columns: ["activity_id","school_id"]
+isOneToOne: false
+      referencedRelation: "activities"
+      referencedColumns: ["id","school_id"]
+    },{
+      foreignKeyName: "activity_pictures_confirmed_by_fkey"
+      columns: ["confirmed_by"]
+isOneToOne: false
+      referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"activity_profiles": {
                   Row: {
                     "academic_year_id": string,"activity_id": string,"approx_participants": number | null,"created_at": string,"created_by": string | null,"id": string,"imported_at": string | null,"join_any_time": Database["public"]['Enums']["answer"] | null,"join_type": Database["public"]['Enums']["join_type"] | null,"join_type_other": string | null,"join_window_end": string | null,"join_window_note": string | null,"last_verified_at": string | null,"major_events_per_year": number | null,"natures": (Database["public"]['Enums']["activity_nature"])[],"published_at": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"schedule_notes": string | null,"school_id": string,"seasons": (Database["public"]['Enums']["season"])[],"service_hours": Database["public"]['Enums']["answer"] | null,"signup_url": string | null,"social_links": (string)[],"sponsors": NonNullable<Json>,"status": Database["public"]['Enums']["profile_status"],"student_leaders": NonNullable<Json>,"submitted_at": string | null,"summary": string | null,"team_format": Database["public"]['Enums']["team_format"] | null,"typical_session": string | null,"updated_at": string,"updated_by": string | null,"website_url": string | null

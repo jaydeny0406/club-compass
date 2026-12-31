@@ -176,7 +176,7 @@ function record(overrides: Partial<ActivityRecord["profile"]> = {}): ActivityRec
     ALL_FIELDS.filter((f) => f.target === "profile").map((f) => [f.name, f.kind === "checkboxes" || f.kind === "lines" || f.kind === "people" ? [] : null]),
   );
   return {
-    activity: { id: "a", schoolId: "s", slug: "chess", name: "Chess", activityTypeId: TYPE_ID, typeName: "Club", tags: ["chess"], isRetired: false, updatedAt: "2026-11-01T00:00:00Z" },
+    activity: { id: "a", schoolId: "s", slug: "chess", name: "Chess", activityTypeId: TYPE_ID, typeName: "Club", tags: ["chess"], picture: null, isRetired: false, updatedAt: "2026-11-01T00:00:00Z" },
     categories: [{ id: CAT_A, name: "Recreation", code: "RECREATION", colorKey: "recreation", isPrimary: true }],
     profile: { ...profile, status: "DRAFT", ...overrides } as ActivityRecord["profile"],
     meetings: [],
