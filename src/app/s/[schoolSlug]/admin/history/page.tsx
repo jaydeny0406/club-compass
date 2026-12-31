@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { loadClubName, loadHistory } from "@/features/admin/queries";
 import { ToolHeader } from "@/features/admin/tool-header";

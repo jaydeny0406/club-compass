@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import clsx from "clsx";
+import { Link } from "@/components/ui/link";
 import { requireArea } from "@/lib/auth/session";
 import { listPublishedActivities } from "@/features/activities/queries";
 import { buildCompareRows, parseCompareIds } from "@/lib/activities/compare";
@@ -40,6 +41,9 @@ export default async function ComparePage({ params, searchParams }: PageProps<"/
   }
 
   const rows = buildCompareRows(records, school.timezone, today);
+  // Two clubs always fit. More of them only fit on a wide screen, and scroll sideways on others.
+  const scrolls = records.length > 2;
+  const row = "border-b border-line align-top max-md:grid max-md:grid-cols-[repeat(var(--clubs),minmax(0,1fr))]";
 
   return (
     <div className="space-y-4">
@@ -53,8 +57,17 @@ export default async function ComparePage({ params, searchParams }: PageProps<"/
         </Link>
       </div>
 
-      <div className={`${cardClass} relative overflow-x-auto`} tabIndex={0} role="region" aria-label="Comparison table (scroll sideways for more)">
-        <table className="w-full table-fixed border-collapse text-left text-sm" style={{ minWidth: `${10 + records.length * 15}rem` }}>
+      {/* On a phone the question stands above the answers, so that two clubs fit next to each other.
+          The roles are for that: browsers forget that something is a table once it is drawn differently. */}
+      <div
+        className={clsx(cardClass, "relative", scrolls ? "overflow-x-auto xl:overflow-clip" : "overflow-clip")}
+        {...(scrolls ? { tabIndex: 0, role: "region", "aria-label": "Comparison table (scroll sideways for more)" } : {})}
+      >
+        <table
+          role="table"
+          className="w-full min-w-[calc(var(--clubs)*8.75rem)] table-fixed border-collapse text-left text-sm max-md:block md:min-w-[calc(10rem+var(--clubs)*15rem)]"
+          style={{ "--clubs": records.length } as React.CSSProperties}
+        >
           <caption className="sr-only">Comparison of {records.map((r) => r.activity.name).join(", ")}</caption>
           <colgroup>
             <col className="w-40" />
@@ -62,15 +75,15 @@ export default async function ComparePage({ params, searchParams }: PageProps<"/
               <col key={r.activity.id} />
             ))}
           </colgroup>
-          <thead>
-            <tr className="border-b border-line align-top">
-              <td className="sticky left-0 z-10 bg-surface p-3" />
+          <thead role="rowgroup" className="sticky top-0 z-20 bg-surface shadow-[0_1px_0_var(--color-line)] max-md:block">
+            <tr role="row" className={row}>
+              <td role="cell" className="sticky left-0 z-10 bg-surface p-3 max-md:hidden" />
               {records.map((r) => {
                 const primary = primaryCategory(r);
                 return (
-                  <th key={r.activity.id} scope="col" className="space-y-2 p-3 align-top">
+                  <th key={r.activity.id} role="columnheader" scope="col" className="space-y-1 p-3 align-top">
                     {primary ? <CategoryChip name={primary.name} colorKey={primary.colorKey} /> : null}
-                    <Link href={`/s/${schoolSlug}/activities/${r.activity.slug}`} className="block text-base font-semibold text-brand hover:underline">
+                    <Link href={`/s/${schoolSlug}/activities/${r.activity.slug}`} className="block py-1 text-base font-semibold text-brand hover:underline">
                       {r.activity.name}
                     </Link>
                     <LastYearPill profile={r.profile} />
@@ -79,14 +92,18 @@ export default async function ComparePage({ params, searchParams }: PageProps<"/
               })}
             </tr>
           </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.key} className="border-b border-line align-top last:border-0">
-                <th scope="row" className="sticky left-0 z-10 bg-surface p-3 font-semibold text-ink-muted">
-                  {row.label}
+          <tbody role="rowgroup" className="max-md:block">
+            {rows.map(({ key, label, cells }) => (
+              <tr key={key} role="row" className={`${row} last:border-0`}>
+                <th
+                  role="rowheader"
+                  scope="row"
+                  className="sticky left-0 z-10 bg-surface p-3 font-semibold text-ink-muted max-md:col-span-full max-md:justify-self-start max-md:pb-0"
+                >
+                  {label}
                 </th>
-                {row.cells.map((cell, i) => (
-                  <td key={records[i]!.activity.id} className="p-3">
+                {cells.map((cell, i) => (
+                  <td key={records[i]!.activity.id} role="cell" className="p-3 break-words max-md:pt-1">
                     <ul className="space-y-1">
                       {cell.map((line, j) => (
                         <li key={j} className={line === NOT_PROVIDED ? "italic text-ink-muted" : j === 0 ? "" : "text-ink-muted"}>

@@ -6,7 +6,8 @@ import clsx from "clsx";
 import { ChoiceGroup, SelectField, TextField, formDataToObject } from "@/components/forms/fields";
 import { TimeField } from "@/components/forms/time-field";
 import { saveStatusText, useAutosave } from "@/components/forms/use-autosave";
-import { Notice } from "@/components/ui/notice";
+import { useFocusAfter } from "@/components/forms/use-focus-after";
+import { ActionNotice } from "@/components/ui/action-notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { addDays, utcToZoned } from "@/lib/dates/zoned";
 import {
@@ -23,6 +24,10 @@ import { deleteEventAction, saveEventAction } from "./actions";
 
 type Props = { schoolSlug: string; activityId: string; events: ActivityEvent[]; timeZone: string; today: string };
 
+const ADD_BUTTON = "add-event";
+const editButtonId = (row: string) => `edit-event-${row}`;
+const headingId = (row: string) => `event-form-${row}`;
+
 export function EventEditor({ schoolSlug, activityId, events, timeZone, today }: Props) {
   const router = useRouter();
   const [editing, setEditing] = useState<string | "new" | null>(null);
@@ -30,6 +35,7 @@ export function EventEditor({ schoolSlug, activityId, events, timeZone, today }:
   const [newRowId, setNewRowId] = useState<string | null>(null);
   const [flash, setFlash] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, startTransition] = useTransition();
+  const focusAfter = useFocusAfter();
 
   const shown = editing === "new" ? events.filter((e) => e.id !== newRowId) : events;
   const upcoming = upcomingEvents(shown, timeZone, today);
@@ -40,11 +46,20 @@ export function EventEditor({ schoolSlug, activityId, events, timeZone, today }:
     startTransition(async () => {
       const res = await deleteEventAction(schoolSlug, activityId, id).catch(() => ({ ok: false as const, message: CONNECTION_ERROR }));
       setFlash(res);
-      if (res.ok) router.refresh();
+      if (!res.ok) return;
+      focusAfter(ADD_BUTTON);
+      router.refresh();
     });
   }
 
+  function open(row: string) {
+    setFlash(null);
+    setEditing(row);
+    focusAfter(headingId(row));
+  }
+
   const done = () => {
+    focusAfter(editing === "new" || editing === null ? ADD_BUTTON : editButtonId(editing));
     setEditing(null);
     setNewRowId(null);
     router.refresh();
@@ -53,14 +68,14 @@ export function EventEditor({ schoolSlug, activityId, events, timeZone, today }:
   const renderList = (list: ActivityEvent[], label: string) => (
     <ul className="space-y-3" aria-label={label}>
       {list.map((e) => (
-        <li key={e.id} className={clsx(cardClass, "p-4", e.event_status === "CANCELLED" && "opacity-70")}>
+        <li key={e.id} className={`${cardClass} p-4`}>
           {editing === e.id ? (
             <EventForm key={e.id} {...{ schoolSlug, activityId, timeZone, today }} event={e} onDone={done} />
           ) : (
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-0.5">
                 <p className="font-semibold">
-                  {e.title}{" "}
+                  <span className={clsx(e.event_status === "CANCELLED" && "line-through")}>{e.title}</span>{" "}
                   <span className="text-sm font-normal text-ink-muted">({eventTypeLabel(e.event_type)})</span>
                 </p>
                 <p>{formatEventWhen(e, timeZone)}</p>
@@ -76,7 +91,7 @@ export function EventEditor({ schoolSlug, activityId, events, timeZone, today }:
                 </p>
               </div>
               <div className="flex gap-2">
-                <button type="button" className={buttonClass("secondary", "sm")} onClick={() => setEditing(e.id)}>
+                <button type="button" id={editButtonId(e.id)} className={buttonClass("secondary", "sm")} onClick={() => open(e.id)}>
                   Edit <span className="sr-only">{e.title}</span>
                 </button>
                 <button type="button" disabled={pending} className={buttonClass("danger", "sm")} onClick={() => remove(e.id)}>
@@ -92,7 +107,7 @@ export function EventEditor({ schoolSlug, activityId, events, timeZone, today }:
 
   return (
     <div className="space-y-4">
-      {flash ? <Notice tone={flash.ok ? "success" : "danger"}>{flash.message}</Notice> : null}
+      <ActionNotice note={flash} />
       <p className="text-sm text-ink-muted">
         Times are in the school&apos;s time zone ({timeZone.replace(/_/g, " ")}). Tryouts, auditions and application deadlines also
         tell students when they can join.
@@ -106,14 +121,14 @@ export function EventEditor({ schoolSlug, activityId, events, timeZone, today }:
           <EventForm {...{ schoolSlug, activityId, timeZone, today }} event={null} onSaved={setNewRowId} onDone={done} />
         </div>
       ) : (
-        <button type="button" className={buttonClass("secondary")} onClick={() => { setFlash(null); setEditing("new"); }}>
+        <button type="button" id={ADD_BUTTON} className={buttonClass("secondary")} onClick={() => open("new")}>
           + Add an event
         </button>
       )}
 
       {past.length > 0 ? (
         <details className="space-y-3">
-          <summary className="cursor-pointer font-medium">Past events ({past.length})</summary>
+          <summary className="cursor-pointer py-2 font-medium">Past events ({past.length})</summary>
           <div className="mt-3">{renderList(past, "Past events")}</div>
         </details>
       ) : null}
@@ -191,7 +206,9 @@ function EventForm({
       aria-label={event ? "Edit event" : "Add an event"}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-semibold">{event ? "Edit event" : "Add an event"}</h3>
+        <h3 id={headingId(event?.id ?? "new")} tabIndex={-1} className="scroll-mt-4 font-semibold outline-none">
+          {event ? "Edit event" : "Add an event"}
+        </h3>
         <p role="status" aria-live="polite" className={clsx("text-sm font-medium", statusText.tone)} data-testid="row-save-status">
           {statusText.text}
         </p>

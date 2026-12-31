@@ -11,15 +11,16 @@ Naperville North High School (NNHS), but nothing in the code or schema assumes N
 
 ## Status
 
-Milestones 0-7 are complete: secure multi-school foundation with Google sign-in and roles, the staff
+Milestones 0-8 are complete: secure multi-school foundation with Google sign-in and roles, the staff
 activity questionnaire (autosave, preview, review and publishing), structured schedules, events and
 joining windows, and the student side (Explore, Saved Activities and Compare). Every account has a
 private week calendar that saves by itself and marks what overlaps in red. Every club can have a
 picture. Students can tell a club that they are interested, and its teachers get a list of who did.
 Administrators have a to-do list, invitations that go out from their own email, tools for people,
 categories and settings, and one button that starts a new school year. They can also import the club
-document their school already has. See [`docs/milestones/`](docs/milestones) for what each milestone
-delivered and how it was tested. Next: Milestone 8, phones, accessibility and speed.
+document their school already has. Every page works on phones and with the keyboard only. See
+[`docs/milestones/`](docs/milestones) for what each milestone delivered and how it was tested. Next:
+Milestone 9, guides and going online.
 
 ## Local test accounts
 

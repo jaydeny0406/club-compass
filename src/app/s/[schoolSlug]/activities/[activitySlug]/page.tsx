@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { notFound } from "next/navigation";
 import { requireArea } from "@/lib/auth/session";
 import { canEditActivity, loadPublishedActivity } from "@/features/activities/queries";
@@ -16,8 +16,10 @@ import { joinStatusFor } from "@/lib/activities/join-input";
 import { CompareToggle } from "@/features/compare/compare-selection";
 
 export async function generateMetadata({ params }: PageProps<"/s/[schoolSlug]/activities/[activitySlug]">): Promise<Metadata> {
-  const { activitySlug } = await params;
-  return { title: activitySlug.replace(/-/g, " ") };
+  const { schoolSlug, activitySlug } = await params;
+  const { school } = await requireArea(schoolSlug, "student");
+  const record = await loadPublishedActivity(school.id, activitySlug);
+  return { title: record?.activity.name ?? "Page not found" };
 }
 
 export default async function ActivityPage({ params }: PageProps<"/s/[schoolSlug]/activities/[activitySlug]">) {

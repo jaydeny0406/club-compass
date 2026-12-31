@@ -18,7 +18,7 @@ export default defineConfig({
   },
   projects: [
     { name: "chromebook", use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 768 } }, testIgnore: /mobile\.spec\.ts/ },
-    { name: "phone", use: { ...devices["Pixel 7"] }, testMatch: /mobile\.spec\.ts/ },
+    { name: "phone", use: { ...devices["Pixel 7"] }, testMatch: /(mobile|pages)\.spec\.ts/ },
   ],
   webServer: process.env.E2E_BASE_URL
     ? undefined

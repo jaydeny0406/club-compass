@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser, getMyMemberships } from "@/lib/auth/session";
 import { ROLE_LABEL, roleHomePath } from "@/lib/permissions/roles";

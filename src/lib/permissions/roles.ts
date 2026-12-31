@@ -26,7 +26,7 @@ export function roleHomePath(schoolSlug: string, role: AppRole): string {
     case "ADMIN":
       return `/s/${schoolSlug}/admin`;
     case "STAFF":
-      return `/s/${schoolSlug}/staff`;
+      return `/s/${schoolSlug}/staff/activities`;
     default:
       return `/s/${schoolSlug}/explore`;
   }

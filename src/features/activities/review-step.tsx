@@ -1,9 +1,10 @@
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { buttonClass } from "@/components/ui/styles";
 import type { Completeness } from "@/lib/activities/completeness";
 import { formatDate } from "@/lib/activities/format";
 import type { ProfileRow } from "@/lib/activities/records";
 import { StatusActions } from "./status-actions";
+import { stepHref } from "./step-nav";
 
 /** The last step: what's missing, key dates, and the submit/publish/review buttons. */
 export function ReviewStep({
@@ -39,10 +40,10 @@ export function ReviewStep({
             : `${missing.length} required ${missing.length === 1 ? "answer is" : "answers are"} missing`}
         </h3>
         {missing.length > 0 ? (
-          <ul className="space-y-1">
+          <ul>
             {missing.map((m) => (
               <li key={m.key}>
-                <Link href={`${base}/edit?step=${m.step}`} className="text-brand underline">
+                <Link href={stepHref(`${base}/edit`, m.step)} className="inline-block py-1 text-brand underline">
                   Step {m.step}: {m.label}
                 </Link>
               </li>

@@ -11,7 +11,7 @@ export function CategoryChip({ name, colorKey, primary }: { name: string; colorK
         categoryClasses(colorKey),
       )}
     >
-      <span aria-hidden="true" className="size-2 rounded-full bg-current" />
+      <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-current" />
       {name}
       {primary ? <span className="sr-only"> (main category)</span> : null}
     </span>
@@ -21,9 +21,9 @@ export function CategoryChip({ name, colorKey, primary }: { name: string; colorK
 const TONE_CLASS = {
   neutral: "bg-cat-other-soft text-cat-other border-cat-other/30",
   info: "bg-brand-soft text-brand-strong border-brand/20",
-  warning: "bg-warning-soft text-warning border-warning/30",
-  success: "bg-success-soft text-success border-success/30",
-  danger: "bg-danger-soft text-danger border-danger/30",
+  warning: "bg-warning-soft text-warning-ink border-warning/30",
+  success: "bg-success-soft text-success-ink border-success/30",
+  danger: "bg-danger-soft text-danger-ink border-danger/30",
 } as const;
 
 export function StatusBadge({ status }: { status: ProfileStatus }) {

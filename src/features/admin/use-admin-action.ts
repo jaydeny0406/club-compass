@@ -3,7 +3,7 @@ import { CONNECTION_ERROR } from "@/lib/activities/errors";
 
 type Done = { ok: true; message?: string };
 type Refused = { ok: false; message: string };
-export type ActionNote = { ok: boolean; message: string };
+type ActionNote = { ok: boolean; message: string };
 
 /** Runs one of the administrators' actions, and keeps what it said for a Notice. */
 export function useAdminAction() {

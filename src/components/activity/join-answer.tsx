@@ -6,11 +6,11 @@ import { canJoinInOctober, type JoinState } from "@/lib/activities/join-status";
 import type { ActivityRecord } from "@/lib/activities/records";
 
 const STATE_STYLE: Record<JoinState, { icon: string; className: string }> = {
-  OPEN_NOW: { icon: "✓", className: "border-success/30 bg-success-soft text-success" },
-  ROLLING: { icon: "✓", className: "border-success/30 bg-success-soft text-success" },
+  OPEN_NOW: { icon: "✓", className: "border-success/30 bg-success-soft text-success-ink" },
+  ROLLING: { icon: "✓", className: "border-success/30 bg-success-soft text-success-ink" },
   UPCOMING: { icon: "◷", className: "border-brand/20 bg-brand-soft text-brand-strong" },
-  CLOSED: { icon: "✕", className: "border-danger/30 bg-danger-soft text-danger" },
-  CHECK: { icon: "?", className: "border-warning/30 bg-warning-soft text-warning" },
+  CLOSED: { icon: "✕", className: "border-danger/30 bg-danger-soft text-danger-ink" },
+  CHECK: { icon: "?", className: "border-warning/30 bg-warning-soft text-warning-ink" },
 };
 
 type Props = { record: ActivityRecord; timeZone: string; today: string };

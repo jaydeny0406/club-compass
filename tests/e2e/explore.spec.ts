@@ -120,6 +120,7 @@ test("students save activities to a private Saved Activities list", async ({ pag
   await expect(save).toHaveAttribute("data-ready", "true");
   await save.click();
   await expect(save).toHaveAttribute("aria-pressed", "true");
+  await expect(save).toBeEnabled();
 
   await page.getByRole("link", { name: "Saved Activities" }).click();
   await expect(page).toHaveURL(/\/saved$/);

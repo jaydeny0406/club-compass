@@ -1,6 +1,7 @@
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { requireMembership } from "@/lib/auth/session";
-import { canAccessArea, ROLE_LABEL } from "@/lib/permissions/roles";
+import { canAccessArea, ROLE_LABEL, roleHomePath } from "@/lib/permissions/roles";
+import { LoadingBar } from "@/components/layout/loading-bar";
 import { SchoolNav, type NavItem } from "@/components/layout/school-nav";
 import { SignOutButton } from "@/components/layout/sign-out-button";
 import { CompareProvider, CompareTray } from "@/features/compare/compare-selection";
@@ -21,25 +22,26 @@ export default async function SchoolLayout({ children, params }: LayoutProps<"/s
 
   return (
     <CompareProvider schoolSlug={school.slug}>
+    <LoadingBar />
     <div className="flex min-h-dvh flex-col overflow-x-clip">
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center justify-between gap-3">
-            <Link href={base} className="flex flex-col leading-tight">
+            <Link href={roleHomePath(school.slug, role)} className="flex flex-col leading-tight">
               <span className="text-xs font-semibold uppercase tracking-wide text-brand">Club Compass</span>
               <span className="font-semibold">{school.name}</span>
             </Link>
-            <div className="flex shrink-0 items-center gap-1 sm:hidden">
+            <div className="flex shrink-0 items-center gap-1 lg:hidden">
               <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand-strong">{ROLE_LABEL[role]}</span>
               <SignOutButton />
             </div>
           </div>
           <div className="flex items-center gap-2">
             <SchoolNav items={nav} />
-            <span className="hidden rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand-strong sm:inline">
+            <span className="hidden rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand-strong lg:inline">
               {ROLE_LABEL[role]}
             </span>
-            <SignOutButton className="hidden sm:block" />
+            <SignOutButton className="hidden lg:block" />
           </div>
         </div>
       </header>

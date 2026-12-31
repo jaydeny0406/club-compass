@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { requireArea } from "@/lib/auth/session";
 import { listPublishedActivities } from "@/features/activities/queries";
 import { loadMyInterests } from "@/features/interest/queries";

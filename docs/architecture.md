@@ -4,7 +4,7 @@ This document is the "first task" deliverable from the v3 build spec (section 20
 entity model, permissions, routes, form architecture, time model and test strategy before feature
 code is written. Decisions that the spec leaves open are recorded in `docs/decisions/`.
 
-Status: covers Milestones 0-3 in detail and reserves the shape of Milestones 4-10.
+Status: written before Milestone 1, and brought up to date with every milestone since.
 
 ---
 
@@ -124,12 +124,14 @@ activity entities.
 
 * RLS is enabled on every table in `public`. Default grants are revoked from `anon` and
   `authenticated`, then only the needed operations are granted back table by table.
-* Permission predicates live in a non-exposed `private` schema as `SECURITY DEFINER`,
-  `STABLE` SQL functions with an empty `search_path`:
-  `private.is_member(school)`, `private.has_role(school, roles[])`, `private.is_admin(school)`,
-  `private.is_activity_staff(activity)`, `private.can_edit_activity(activity)`,
-  `private.can_view_profile(profile)`. Policies call them as `(select private.fn(...))` so they
-  are evaluated once per statement.
+* Permission rules live in a non-exposed `private` schema as `SECURITY DEFINER`, `STABLE` SQL
+  functions with an empty `search_path`. There are two kinds (decision 020):
+  * **Reading** uses lists: `private.my_schools(roles[])`, `my_clubs()`, `editable_clubs()`,
+    `viewable_clubs()` and `viewable_profiles()`. Policies say `activity_id in (select
+    private.viewable_clubs())`, so a list is made once per question, no matter how many rows there are.
+  * **Changing** asks about one row: `private.is_member(school)`, `has_role(school, roles[])`,
+    `is_admin(school)`, `is_activity_staff(activity)`, `can_edit_activity(activity)`.
+  * Both kinds must agree. `supabase/tests/13_access_lists.sql` compares them.
 * Cross-school isolation comes from two layers: every policy is scoped by the row's
   `school_id` through those predicates, and composite foreign keys make cross-school references
   impossible to write.
@@ -242,9 +244,14 @@ students see a note on the page, on cards and in Compare, and calendars show the
     /history?club=…                 who changed what
 ```
 
+Any other address in a school shows "We couldn't find that page" with the menu around it
+(`[...missing]`, `not-found.tsx`). A page that fails shows "Something went wrong" with "Try again"
+(`error.tsx`). There is no `loading.tsx` on purpose (decision 020).
+
 `src/proxy.ts` refreshes the Supabase session cookie on every request and does an optimistic
 redirect to `/login` for `/s/*` when there is no session. Real checks happen in the layouts
-(`requireMembership`, `requireRole`) and, finally, in RLS.
+(`requireMembership`, `requireRole`) and, finally, in RLS. When Supabase can't be reached, that is an
+error, and nobody is sent to the sign-in page.
 
 ## 7. Folder structure
 
@@ -255,8 +262,8 @@ src/
   components/             presentational building blocks shared across features
     activity/             student-facing club page (decision 014), cards, badges
     forms/                accessible field components for plain forms, and saving by itself (use-autosave)
-    layout/               school header navigation, sign-out button
-    ui/                   notices and shared class names (buttons, inputs, cards)
+    layout/               school menu, sign-out button, error page, loading line
+    ui/                   links, notices, windows, tables and shared class names (buttons, inputs, cards)
   features/               server actions + interactive client components, per domain
     auth/                 Google button, local test sign-in, post-sign-in routing
     activities/           queries, questionnaire actions, step form, step nav, review step
@@ -376,6 +383,8 @@ docs/                     this package, decisions, milestone reports
     self-promotion, and composite-FK isolation.
   * Playwright (`npm run test:e2e`) for sign-in per role, protected routes, and the staff
     create → autosave → schedule → event → preview → submit → admin publish → student view loop.
+    `tests/e2e/pages.spec.ts` opens every page on a laptop and on a phone with an automatic
+    accessibility check. A new page belongs in its list.
 * `npm run check` = unit tests + typecheck + lint + secret scan. Every milestone runs it plus
   `db:test`, `build` and the e2e suite.
 
@@ -391,6 +400,6 @@ docs/                     this package, decisions, milestone reports
 | 5 | Save, Saved Activities, Compare | saved list persists; 2-4 side by side; never ranks | done (m5) |
 | 6 | Personal calendar & conflicts | own events, saved clubs and school in one week; exact overlaps that never block; private | done (m6) |
 | 7 | Admin portal & resilience | assignment, invitations, rollover, stale data | done (m7) |
-| 8 | Mobile / a11y / performance QA | | |
+| 8 | Mobile / a11y / performance QA | core tasks on phone and Chromebook; no critical accessibility defects; pages load reliably; errors fail gracefully | done (m8) |
 | 9 | Demo data & deployment | | |
 | 10 | Optional "Find activities that fit me" | | |

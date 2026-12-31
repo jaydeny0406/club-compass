@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { requireMembership } from "@/lib/auth/session";
 import { roleHomePath } from "@/lib/permissions/roles";
 import { buttonClass, cardClass } from "@/components/ui/styles";

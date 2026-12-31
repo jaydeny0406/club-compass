@@ -5,7 +5,7 @@ import { CONNECTION_ERROR } from "@/lib/activities/errors";
 import { changeStatusAction, markVerifiedAction } from "./actions";
 import { availableActions, NEEDS_COMPLETE_PROFILE, type StatusAction } from "@/lib/activities/lifecycle";
 import { buttonClass, inputClass } from "@/components/ui/styles";
-import { Notice } from "@/components/ui/notice";
+import { ActionNotice } from "@/components/ui/action-notice";
 import type { ProfileStatus } from "@/lib/activities/catalog";
 
 type Props = {
@@ -64,7 +64,7 @@ export function StatusActions(props: Props) {
 
   return (
     <div className="space-y-4">
-      {result ? <Notice tone={result.ok ? "success" : "danger"}>{result.message}</Notice> : null}
+      <ActionNotice note={result} />
 
       {actions.includes("return") ? (
         <div className="space-y-1">

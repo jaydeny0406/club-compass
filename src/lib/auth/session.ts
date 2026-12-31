@@ -1,15 +1,22 @@
 import "server-only";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createFailFast } from "@/lib/supabase/fail-fast";
 import { canAccessArea, type AppRole, type PortalArea } from "@/lib/permissions/roles";
 
+/**
+ * Who is signed in, or null. When Supabase can't be reached, nobody can tell. That is an error, and
+ * not a reason to send someone to the sign-in page, where what they typed would be lost.
+ */
 export const getCurrentUser = cache(async () => {
   const failFast = createFailFast();
   const supabase = await createSupabaseServerClient({ fetch: failFast.fetch });
   const result = await failFast.orElse(supabase.auth.getUser(), null);
-  if (!result || result.error || !result.data.user) return null;
+  if (!result || isAuthRetryableFetchError(result.error)) {
+    throw new Error("Can't reach Supabase. On your own computer: start Docker, then run “npm run db:start”.");
+  }
   return result.data.user;
 });
 

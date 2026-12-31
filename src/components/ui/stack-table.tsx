@@ -3,10 +3,10 @@ import { cardClass } from "@/components/ui/styles";
 // The roles look redundant, but browsers forget that something is a table once it is drawn as cards.
 const CELL = "px-4 py-3 align-top";
 
-/** A table on a computer, and one card per row on a phone. Each row starts with a RowTitle. */
+/** A table on a computer, and one card per row on phones and tablets. Each row starts with a RowTitle. */
 export function StackTable({ caption, columns, children }: { caption: string; columns: string[]; children: React.ReactNode }) {
   return (
-    <div className={`${cardClass} relative overflow-hidden`}>
+    <div className={`${cardClass} relative overflow-x-auto`}>
       <table role="table" className="stack-table w-full text-left text-[0.9375rem]">
         <caption className="sr-only">{caption}</caption>
         <thead role="rowgroup" className="border-b border-line bg-canvas text-sm text-ink-muted">
@@ -38,7 +38,7 @@ export function RowTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Without a label, a phone shows only what is in it. That is for buttons, and for what explains itself. */
+/** Without a label, a card shows only what is in it. That is for buttons, and for what explains itself. */
 export function Cell({ label, children }: { label?: string; children?: React.ReactNode }) {
   return (
     <td role="cell" data-label={label} className={CELL}>

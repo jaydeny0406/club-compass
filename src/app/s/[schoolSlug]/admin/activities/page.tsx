@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { CategoryChip, StatusBadge } from "@/components/activity/badges";
 import { SearchForm } from "@/components/forms/search-form";
 import { Notice } from "@/components/ui/notice";

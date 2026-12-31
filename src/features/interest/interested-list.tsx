@@ -3,7 +3,8 @@ import { useState, useTransition } from "react";
 import { Pill } from "@/components/activity/badges";
 import { Icon } from "@/components/ui/icon";
 import { Notice } from "@/components/ui/notice";
-import { buttonClass, cardClass } from "@/components/ui/styles";
+import { Cell, Row, RowTitle, StackTable } from "@/components/ui/stack-table";
+import { buttonClass } from "@/components/ui/styles";
 import { CONNECTION_ERROR } from "@/lib/activities/errors";
 import { toCsv } from "@/lib/csv";
 import { markAddedAction } from "./actions";
@@ -90,39 +91,31 @@ export function InterestedList({ schoolSlug, activityId, fileName, students }: P
           </button>
         </div>
       </div>
-      <div className={`${cardClass} relative overflow-x-auto`}>
-        <table className="w-full min-w-[52rem] text-left text-[0.9375rem]">
-          <caption className="sr-only">Students who are interested, newest first</caption>
-          <thead className="border-b border-line bg-canvas text-sm text-ink-muted">
-            <tr>
-              {["Name", "School email", "Grade", "New or returning", "Student ID", "Signed up", "Email list"].map((title) => (
-                <th key={title} scope="col" className="px-4 py-3 font-semibold">
-                  {title}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {students.map((s) => (
-              <tr key={s.id}>
-                <th scope="row" className="px-4 py-3 font-semibold">
-                  {s.name}
-                </th>
-                <td className="px-4 py-3">
-                  <a href={`mailto:${s.email}`} className="text-brand underline underline-offset-2">
-                    {s.email}
-                  </a>
-                </td>
-                <td className="px-4 py-3">{s.grade}</td>
-                <td className="px-4 py-3">{memberLabel(s)}</td>
-                <td className="px-4 py-3 tabular-nums">{s.studentNumber}</td>
-                <td className="px-4 py-3 whitespace-nowrap">{s.interestedOn}</td>
-                <td className="px-4 py-3 whitespace-nowrap">{s.added ? <Pill tone="success">Added</Pill> : <Pill tone="warning">Not added yet</Pill>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <StackTable caption="Students who are interested, newest first" columns={["Name", "School email", "Grade", "New or returning", "Student ID", "Signed up", "Email list"]}>
+        {students.map((s) => (
+          <Row key={s.id}>
+            <RowTitle>
+              <span className="text-base font-semibold break-words md:text-[0.9375rem]">{s.name}</span>
+            </RowTitle>
+            <Cell label="School email">
+              <a href={`mailto:${s.email}`} className="-my-0.5 inline-block py-0.5 break-all text-brand underline underline-offset-2 md:break-normal">
+                {s.email}
+              </a>
+            </Cell>
+            <Cell label="Grade">{s.grade}</Cell>
+            <Cell label="New or returning">{memberLabel(s)}</Cell>
+            <Cell label="Student ID">
+              <span className="tabular-nums">{s.studentNumber}</span>
+            </Cell>
+            <Cell label="Signed up">
+              <span className="whitespace-nowrap">{s.interestedOn}</span>
+            </Cell>
+            <Cell label="Email list">
+              <span className="whitespace-nowrap">{s.added ? <Pill tone="success">Added</Pill> : <Pill tone="warning">Not added yet</Pill>}</span>
+            </Cell>
+          </Row>
+        ))}
+      </StackTable>
     </div>
   );
 }

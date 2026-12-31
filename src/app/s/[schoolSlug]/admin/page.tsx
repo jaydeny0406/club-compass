@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { listSchoolActivities, loadCurrentYear } from "@/features/activities/queries";
@@ -44,7 +44,7 @@ export default async function AdminHome({ params }: PageProps<"/s/[schoolSlug]/a
     <div className="mx-auto max-w-4xl space-y-8">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <h1 className="text-3xl font-bold tracking-tight">Admin</h1>
-        <Link href={`/s/${schoolSlug}/admin/school-year`} className="font-semibold text-ink-muted underline-offset-4 hover:underline">
+        <Link href={`/s/${schoolSlug}/admin/school-year`} className="py-1 font-semibold text-ink-muted underline-offset-4 hover:underline">
           {year ? `School year ${year.label}` : "No school year yet"}
         </Link>
       </div>

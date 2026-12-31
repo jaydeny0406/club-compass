@@ -1,5 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { z } from "zod";
 import { passwordLoginEnabled } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -28,6 +29,7 @@ export async function signInWithPasswordAction(
     email: parsed.data.email,
     password: parsed.data.password,
   });
+  if (isAuthRetryableFetchError(error)) return { error: "The local database isn’t running. Start Docker, then run “npm run db:start”." };
   if (error) return { error: "That email and password did not match a test account." };
 
   redirect(await claimMembershipsAndRoute(parsed.data.next ?? null));

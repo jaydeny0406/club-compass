@@ -135,44 +135,46 @@ function EventBlock({ block, top, overlaps, onOpen }: { block: Block; top: strin
     <button
       type="button"
       onClick={() => onOpen(item)}
-      aria-label={spoken(item, overlaps)}
       className={clsx(
         "absolute overflow-hidden rounded-lg bg-(--kind-soft) text-left leading-[1.28] text-ink hover:brightness-97",
         // Below 72rem, the whole calendar gets narrower.
         narrow ? "text-[0.71875rem] min-[72rem]:text-[0.78125rem]" : "text-[0.78125rem]",
         outline(item, overlapping),
-        item.cancelled && "opacity-70",
+        item.cancelled && "opacity-85",
       )}
       style={{ ...kindColors(item.kind), top, height: `calc(${tall(length)} - 2px)`, left: `calc(${(column * 100) / columns}% + 3px)`, width: `calc(${100 / columns}% - 6px)` }}
     >
-      {[...sure, ...possible].map((part) => (
-        <span key={part.start} className="overlap-stripes absolute inset-x-0" style={{ top: `calc(${tall(part.start - item.start)} - 2px)`, height: tall(part.end - part.start) }} />
-      ))}
-      {/* What doesn't fit wraps out of sight as a whole, instead of being cut in half. */}
-      {lines < 2 ? (
-        <span className="relative flex h-full items-center px-1.5">
-          <span className="flex h-[1.28em] w-full flex-wrap gap-x-1 overflow-hidden text-[0.8125rem]">
-            <span className="max-w-full truncate font-semibold">{title}</span>
-            <span className="text-ink/80">{mark ?? formatTime(timeOf(item.start)).slice(0, -3)}</span>
-          </span>
-        </span>
-      ) : (
-        <span className={clsx("relative block h-full", narrow ? "px-0.5" : "px-1.5", overlapping ? "py-0.5" : "py-1")}>
-          <span className="flex h-full flex-col flex-wrap content-start overflow-hidden">
-            <span
-              className={clsx("w-full overflow-hidden font-semibold break-words hyphens-auto [-webkit-box-orient:vertical] [display:-webkit-box]", narrow ? "leading-[1.2]" : "text-[0.84375rem]")}
-              style={{ WebkitLineClamp: Math.min(3, narrow ? lines : lines - 1) }}
-            >
-              {title}
+      <span className="sr-only">{spoken(item, overlaps)}</span>
+      <span aria-hidden="true" className="contents">
+        {[...sure, ...possible].map((part) => (
+          <span key={part.start} className="overlap-stripes absolute inset-x-0" style={{ top: `calc(${tall(part.start - item.start)} - 2px)`, height: tall(part.end - part.start) }} />
+        ))}
+        {/* What doesn't fit wraps out of sight as a whole, instead of being cut in half. */}
+        {lines < 2 ? (
+          <span className="relative flex h-full items-center px-1.5">
+            <span className="flex h-[1.28em] w-full flex-wrap gap-x-1 overflow-hidden text-[0.8125rem]">
+              <span className="max-w-full truncate font-semibold">{title}</span>
+              <span className="text-ink/80">{mark ?? formatTime(timeOf(item.start)).slice(0, -3)}</span>
             </span>
-            <span className="w-full text-ink/80">
-              {mark ? `${mark} · ` : ""}
-              {keepTogether(itemTime(item))}
-            </span>
-            {item.place ? <span className="w-full truncate text-ink/80">{item.place}</span> : null}
           </span>
-        </span>
-      )}
+        ) : (
+          <span className={clsx("relative block h-full", narrow ? "px-0.5" : "px-1.5", overlapping ? "py-0.5" : "py-1")}>
+            <span className="flex h-full flex-col flex-wrap content-start overflow-hidden">
+              <span
+                className={clsx("w-full overflow-hidden font-semibold break-words hyphens-auto [-webkit-box-orient:vertical] [display:-webkit-box]", narrow ? "leading-[1.2]" : "text-[0.84375rem]")}
+                style={{ WebkitLineClamp: Math.min(3, narrow ? lines : lines - 1) }}
+              >
+                {title}
+              </span>
+              <span className="w-full text-ink/80">
+                {mark ? `${mark} · ` : ""}
+                {keepTogether(itemTime(item))}
+              </span>
+              {item.place ? <span className="w-full truncate text-ink/80">{item.place}</span> : null}
+            </span>
+          </span>
+        )}
+      </span>
     </button>
   );
 }
@@ -184,12 +186,12 @@ function AllDayBlock({ item, overlaps, onOpen }: { item: CalendarItem; overlaps:
     <button
       type="button"
       onClick={() => onOpen(item)}
-      aria-label={spoken(item, overlaps)}
-      className={clsx("flex w-full items-center gap-1 overflow-hidden rounded-md bg-(--kind-soft) px-1.5 py-0.5 text-left text-[0.8125rem] font-semibold hover:brightness-97", outline(item, overlapping ? "POSSIBLY" : null))}
+      className={clsx("relative flex w-full items-center gap-1 overflow-hidden rounded-md bg-(--kind-soft) px-1.5 py-0.5 text-left text-[0.8125rem] font-semibold hover:brightness-97", outline(item, overlapping ? "POSSIBLY" : null))}
       style={kindColors(item.kind)}
     >
+      <span className="sr-only">{spoken(item, overlaps)}</span>
       {overlapping ? <Icon name="warning" className="text-danger" /> : null}
-      <span className={clsx("truncate", item.cancelled && "line-through")}>
+      <span aria-hidden="true" className={clsx("truncate", item.cancelled && "line-through")}>
         <Star />
         {item.title}
       </span>

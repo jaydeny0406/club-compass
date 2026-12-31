@@ -25,7 +25,7 @@ function People({ title, people, strong }: { title: string; people: Person[]; st
                 {p.title ? <span className="text-ink-muted"> · {p.title}</span> : null}
               </p>
               {p.email ? (
-                <a href={`mailto:${p.email}`} className="block text-[0.90625rem] break-all text-club-deep underline underline-offset-2">
+                <a href={`mailto:${p.email}`} className="-my-0.5 block py-1 text-[0.90625rem] break-all text-club-deep underline underline-offset-2">
                   {p.email}
                 </a>
               ) : null}

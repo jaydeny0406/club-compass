@@ -1,6 +1,6 @@
 "use client";
 // The notes on a club's card: things the admin has to look at, each with the buttons that settle it.
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { buttonClass } from "@/components/ui/styles";
 import type { ClubView } from "@/lib/import/club-view";
 import { NO_EDITOR_NOTICE, NOT_ON_PAGE_NOTICE, SIMILAR_NOTICE, type ImportNotice } from "@/lib/import/types";
@@ -19,7 +19,7 @@ export function CheckNotes({ checks, ...props }: Props & { checks: ImportNotice[
       <ul className="space-y-2">
         {checks.map((notice) => (
           <li key={notice.id} className="space-y-2 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 text-sm">
-            <p className="font-medium text-warning">{notice.text}</p>
+            <p className="font-medium text-warning-ink">{notice.text}</p>
             {notice.quote ? <Quote>{notice.quote}</Quote> : null}
             <Answer notice={notice} {...props} />
           </li>

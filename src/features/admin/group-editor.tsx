@@ -7,6 +7,7 @@ import { SelectField, TextField } from "@/components/forms/fields";
 import { useFormAction } from "@/components/forms/use-form-action";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
+import { ActionNotice } from "@/components/ui/action-notice";
 import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import type { CategoryColorKey } from "@/lib/activities/catalog";
@@ -70,37 +71,39 @@ export function GroupEditor({ schoolSlug, kind, groups }: { schoolSlug: string; 
         {words.title}
       </h2>
       <p className="text-ink-muted">{words.text}</p>
-      {note ? <Notice tone={note.ok ? "success" : "danger"} className="mt-3">{note.message}</Notice> : null}
+      <ActionNotice note={note} className="mt-3" />
       <ul ref={list} className="mt-3 border-t border-line">
         {active.map((g, i) => (
-          <li key={g.id} data-group={g.id} className="flex items-center gap-2 border-b border-line py-1.5">
+          <li key={g.id} data-group={g.id} className="flex flex-wrap items-center gap-x-1 border-b border-line py-1.5 sm:gap-x-2">
             {g.colorKey ? (
               <span className="mr-1 grid size-9 shrink-0 place-items-center rounded-lg text-lg text-white" style={{ background: `var(--color-cat-${g.colorKey})` }}>
                 <Icon name={categoryIcon(g.colorKey)} />
               </span>
             ) : null}
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 grow basis-30">
               <span className="block font-semibold break-words">{g.name}</span>
               <span className="block text-sm text-ink-muted">{clubsOf(g)}</span>
             </span>
-            {(["up", "down"] as const).map((direction) => (
-              <button
-                key={direction}
-                type="button"
-                data-move={direction}
-                disabled={pending || (direction === "up" ? i === 0 : i === active.length - 1)}
-                onClick={() => move(g.id, direction === "up")}
-                className="grid size-10 shrink-0 place-items-center rounded-lg text-lg text-brand hover:bg-brand-soft disabled:opacity-30"
-              >
-                <Icon name="right" className={direction === "up" ? "-rotate-90" : "rotate-90"} />
-                <span className="sr-only">
-                  Move {g.name} {direction}
-                </span>
+            <span className="ml-auto flex items-center sm:gap-2">
+              {(["up", "down"] as const).map((direction) => (
+                <button
+                  key={direction}
+                  type="button"
+                  data-move={direction}
+                  disabled={pending || (direction === "up" ? i === 0 : i === active.length - 1)}
+                  onClick={() => move(g.id, direction === "up")}
+                  className="grid h-10 w-8 place-items-center rounded-lg text-lg text-brand hover:bg-brand-soft disabled:opacity-30 sm:w-10"
+                >
+                  <Icon name="right" className={direction === "up" ? "-rotate-90" : "rotate-90"} />
+                  <span className="sr-only">
+                    Move {g.name} {direction}
+                  </span>
+                </button>
+              ))}
+              <button type="button" onClick={() => setOpen({ form: g })} className={buttonClass("ghost", "sm", "max-sm:px-2")}>
+                Change <span className="sr-only">{g.name}</span>
               </button>
-            ))}
-            <button type="button" onClick={() => setOpen({ form: g })} className={buttonClass("ghost", "sm")}>
-              Change <span className="sr-only">{g.name}</span>
-            </button>
+            </span>
           </li>
         ))}
       </ul>

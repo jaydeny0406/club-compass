@@ -1,5 +1,5 @@
 import { useRef, useState, useTransition } from "react";
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { Notice } from "@/components/ui/notice";

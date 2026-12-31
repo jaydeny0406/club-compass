@@ -4,9 +4,9 @@ type Tone = "info" | "success" | "warning" | "danger";
 
 const toneClass: Record<Tone, string> = {
   info: "border-brand/20 bg-brand-soft text-brand-strong",
-  success: "border-success/30 bg-success-soft text-success",
-  warning: "border-warning/30 bg-warning-soft text-warning",
-  danger: "border-danger/30 bg-danger-soft text-danger",
+  success: "border-success/30 bg-success-soft text-success-ink",
+  warning: "border-warning/30 bg-warning-soft text-warning-ink",
+  danger: "border-danger/30 bg-danger-soft text-danger-ink",
 };
 
 const toneIcon: Record<Tone, string> = { info: "ℹ", success: "✓", warning: "!", danger: "✕" };

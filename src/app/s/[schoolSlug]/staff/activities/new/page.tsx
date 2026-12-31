@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { requireArea } from "@/lib/auth/session";
 import { loadTaxonomy } from "@/features/activities/queries";
 import { CreateActivityForm } from "@/features/activities/create-form";

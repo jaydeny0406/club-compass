@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import clsx from "clsx";
 import { requireArea } from "@/lib/auth/session";
 import { listMyActivities } from "@/features/activities/queries";
@@ -15,9 +15,9 @@ export const metadata: Metadata = { title: "My Activities" };
 
 /** Each group has its own color so drafts stand out from what students can already see. */
 const GROUP_STYLE: Record<StaffGroupKey, { dot: string; heading: string; band: string }> = {
-  drafts: { dot: "bg-warning", heading: "text-warning", band: "border-warning/40 bg-warning-soft" },
+  drafts: { dot: "bg-warning", heading: "text-warning-ink", band: "border-warning/40 bg-warning-soft" },
   review: { dot: "bg-brand", heading: "text-brand-strong", band: "border-brand/30 bg-brand-soft" },
-  published: { dot: "bg-success", heading: "text-success", band: "border-success/30 bg-success-soft" },
+  published: { dot: "bg-success", heading: "text-success-ink", band: "border-success/30 bg-success-soft" },
   inactive: { dot: "bg-cat-other", heading: "text-cat-other", band: "border-cat-other/30 bg-cat-other-soft" },
 };
 

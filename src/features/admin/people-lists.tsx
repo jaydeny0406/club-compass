@@ -1,11 +1,12 @@
 "use client";
 // The three lists of people. Every button asks first when it takes something away from someone.
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { useRef, useState } from "react";
 import { Pill } from "@/components/activity/badges";
 import { TextField } from "@/components/forms/fields";
 import { useFormAction } from "@/components/forms/use-form-action";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
+import { ActionNotice } from "@/components/ui/action-notice";
 import { Notice } from "@/components/ui/notice";
 import { Cell, Row, RowTitle, StackTable } from "@/components/ui/stack-table";
 import { buttonClass } from "@/components/ui/styles";
@@ -14,13 +15,9 @@ import { listWords } from "@/lib/activities/schedule";
 import { InviteButton, type Sender } from "./message-buttons";
 import { changeRoleAction, fixEmailAction, removeWaitingAction, setAccessAction } from "./people-actions";
 import type { StaffMember, Student, WaitingTeacher } from "./queries";
-import { useAdminAction, type ActionNote } from "./use-admin-action";
+import { useAdminAction } from "./use-admin-action";
 
 const accessOffQuestion = (name: string) => `Turn off the access of ${name}? They can’t open Club Compass anymore, until you turn it back on.`;
-
-function Note({ note }: { note: ActionNote | null }) {
-  return note ? <Notice tone={note.ok ? "success" : "danger"}>{note.message}</Notice> : null;
-}
 
 function Person({ name, email, you }: { name: string; email: string; you?: boolean }) {
   return (
@@ -67,7 +64,7 @@ export function StaffList({ schoolSlug, staff, myId }: { schoolSlug: string; sta
 
   return (
     <div className="space-y-4">
-      <Note note={note} />
+      <ActionNotice note={note} />
       <StackTable caption="Teachers and administrators" columns={["Name", "Role", "Clubs", "Actions"]}>
         {staff.map((person) => (
           <Row key={person.userId}>
@@ -113,7 +110,7 @@ export function WaitingList({ sender, teachers }: { sender: Sender; teachers: Wa
 
   return (
     <div className="space-y-4">
-      <Note note={note} />
+      <ActionNotice note={note} />
       <StackTable caption="Teachers who haven’t signed in yet" columns={["School email", "Clubs", "Invitation", "Actions"]}>
         {teachers.map((teacher) => (
           <Row key={teacher.email}>
@@ -184,7 +181,7 @@ export function StudentList({ schoolSlug, students }: { schoolSlug: string; stud
   const { pending, note, run } = useAdminAction();
   return (
     <div className="space-y-4">
-      <Note note={note} />
+      <ActionNotice note={note} />
       <StackTable caption="Students who have signed in" columns={["Name", "Access", "Actions"]}>
         {students.map(({ userId, name, email, isActive }) => (
           <Row key={userId}>

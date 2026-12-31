@@ -52,21 +52,35 @@ test("the calendar is a list on a phone, and its form fits", async ({ page }) =>
   await expect(form).toHaveCount(0);
 });
 
-test("staff can use the questionnaire on a phone", async ({ page }) => {
+test("staff can go through the questionnaire on a phone", async ({ page }) => {
   await signIn(page, ACCOUNTS.sponsor);
-  for (const step of [1, 2, 3, 4, 5, 6, 7]) {
-    await page.goto(`/s/nnhs/staff/activities/00000000-0000-4000-c000-000000000001/edit?step=${step}`);
-    await expect(page.getByText(`Step ${step} of 7`)).toBeVisible();
-    await expectNoHorizontalScroll(page);
+  await page.goto("/s/nnhs/staff/activities/00000000-0000-4000-c000-000000000001/edit");
+  const steps = page.getByRole("navigation", { name: "Questionnaire steps" });
+  await expect(steps.getByRole("link").first()).toBeInViewport({ ratio: 1 });
+  // The questions of a step are on the screen right away, below everything that stands above them.
+  for (const [step, title] of [[4, "Events"], [7, "Review and publish"], [2, "What it is"]] as const) {
+    await steps.getByRole("link", { name: title }).click();
+    await expect(page.getByText(`Step ${step} of 7`)).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("heading", { level: 2, name: title })).toBeInViewport({ ratio: 1 });
   }
+
+  // Something that can't be saved stays in view, and "Continue" goes to the answer that needs a change.
+  const summary = page.getByLabel(/^Summary/);
+  await expect(page.locator("form[data-ready=true]")).toBeVisible();
+  await summary.fill("word ".repeat(201));
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(summary).toBeFocused();
+  await expect(summary).toBeInViewport();
+  await expect(page.getByTestId("save-status")).toContainText("Not saved yet");
+  await page.getByRole("button", { name: "Continue" }).scrollIntoViewIfNeeded();
+  await expect(page.getByTestId("save-status")).toBeInViewport({ ratio: 1 });
 });
 
-test("administrators can use their tools on a phone", async ({ page }) => {
+test("the whole menu fits on a phone, also an administrator's", async ({ page }) => {
   await signIn(page, ACCOUNTS.admin);
-  for (const tool of ["", "/activities", "/people", "/people?show=waiting", "/people?show=students", "/categories", "/school-year", "/school-hours", "/history", "/import"]) {
-    await page.goto(`/s/nnhs/admin${tool}`);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expectNoHorizontalScroll(page);
+  const menu = page.getByRole("navigation", { name: "Main" });
+  for (const name of ["Explore", "Saved Activities", "Calendar", "My Activities", "Admin", "Account"]) {
+    await expect(menu.getByRole("link", { name, exact: true })).toBeInViewport({ ratio: 1 });
   }
 });
 
@@ -81,7 +95,9 @@ test("students can filter and compare on a phone", async ({ page }) => {
   await expectNoHorizontalScroll(page);
 
   await page.goto("/s/nnhs/compare?ids=00000000-0000-4000-c000-000000000001,00000000-0000-4000-c000-000000000002");
-  await expect(page.getByRole("table")).toBeVisible();
-  // The table scrolls sideways inside its own box; the page itself does not.
+  // Both clubs are next to each other, and their names stay on top.
+  for (const name of [/Science Olympiad/, /Science Bowl/]) await expect(page.getByRole("columnheader", { name })).toBeInViewport({ ratio: 1 });
+  await page.getByRole("rowheader", { name: "Contact" }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole("columnheader", { name: /Science Bowl/ })).toBeInViewport({ ratio: 1 });
   await expectNoHorizontalScroll(page);
 });

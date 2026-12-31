@@ -39,15 +39,19 @@ test("staff manages multiple weekly schedule rows, saved automatically", async (
   await form.getByRole("button", { name: "Done" }).click();
   await expect(meetings.getByText(MEETING, { exact: true }).first()).toBeVisible();
   await expect(meetings.getByText("Saturdays · 9:00 AM–12:00 PM")).toBeVisible();
+  // Someone with a keyboard goes on where they were, although the form is gone.
+  await expect(page.getByRole("button", { name: "+ Add a meeting time" })).toBeFocused();
 
   // Edits save themselves too.
   const row = meetings.getByRole("listitem").filter({ hasText: MEETING });
-  await row.getByRole("button", { name: /Edit/ }).click();
+  await row.getByRole("button", { name: /Edit/ }).press("Enter");
   const edit = page.getByRole("form", { name: "Edit meeting time" });
+  await expect(edit.getByRole("heading", { name: "Edit meeting time" })).toBeFocused();
   await pickTime(edit, "End time", "1:05 PM");
   await expect(edit.getByTestId("row-save-status")).toHaveText("Saved");
-  await edit.getByRole("button", { name: "Done" }).click();
+  await edit.getByRole("button", { name: "Done" }).press("Enter");
   await expect(meetings.getByText("Saturdays · 9:00 AM–1:05 PM")).toBeVisible();
+  await expect(row.getByRole("button", { name: /Edit/ })).toBeFocused();
 });
 
 test("staff adds, edits and removes events, saved automatically", async ({ page }) => {

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useOptimistic, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { useSearchParams } from "next/navigation";
 import clsx from "clsx";
 import { Icon } from "@/components/ui/icon";

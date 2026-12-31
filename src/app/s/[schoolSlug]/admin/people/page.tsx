@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { SearchForm } from "@/components/forms/search-form";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { InviteAllButton, type Sender } from "@/features/admin/message-buttons";

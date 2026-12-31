@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import clsx from "clsx";
 import { LastYearPill, Pill } from "./badges";
 import { ClubPicture } from "./club-picture";
@@ -39,7 +39,7 @@ export function ActivityCard({
       {activity.picture ? <ClubPicture picture={activity.picture} size="small" alt="" /> : null}
       <header className={clsx("space-y-1 px-5 py-4 text-white", categoryHeaderClass(primary?.colorKey ?? "other"))}>
         {primary ? (
-          <p className="text-xs font-semibold uppercase tracking-wide text-white/90">
+          <p className="text-xs font-semibold uppercase tracking-wide">
             <span className="sr-only">Main category: </span>
             {primary.name}
           </p>

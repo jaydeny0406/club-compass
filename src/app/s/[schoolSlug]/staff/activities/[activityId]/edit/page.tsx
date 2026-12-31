@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { uncheckedSource } from "@/lib/activities/page-check";
 import { getStep, STEPS } from "@/lib/activities/questionnaire";
 import { formatDate } from "@/lib/activities/format";
@@ -11,7 +11,8 @@ import { loadEditors, wasEverPublished } from "@/features/activities/queries";
 import { ReviewStep } from "@/features/activities/review-step";
 import { StepForm } from "@/features/activities/step-form";
 import { PageCheck } from "@/features/activities/page-check";
-import { StepNav } from "@/features/activities/step-nav";
+import { staffPageTitle } from "@/features/activities/page-title";
+import { StepNav, stepHref } from "@/features/activities/step-nav";
 import { DeleteClub } from "@/features/admin/delete-club";
 import { loadMyName } from "@/features/admin/queries";
 import { OpenImportNotice } from "@/features/import/open-import-notice";
@@ -25,9 +26,17 @@ import { RequiredTag } from "@/components/forms/required-tag";
 import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 
-export const metadata: Metadata = { title: "Edit activity" };
+type Props = PageProps<"/s/[schoolSlug]/staff/activities/[activityId]/edit">;
 
-export default async function EditActivityPage({ params, searchParams }: PageProps<"/s/[schoolSlug]/staff/activities/[activityId]/edit">) {
+const openStep = async (searchParams: Props["searchParams"]) => getStep(Number((await searchParams).step)) ?? STEPS[0]!;
+
+/** Every step has its own title: screen readers say it when the page changes. */
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const step = await openStep(searchParams);
+  return staffPageTitle(params, (club) => `${step.title}, ${club}`);
+}
+
+export default async function EditActivityPage({ params, searchParams }: Props) {
   const { schoolSlug, activityId } = await params;
   const query = await searchParams;
   const { ctx, record, taxonomy, values, completeness } = await loadEditor(schoolSlug, activityId);
@@ -37,14 +46,13 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
     : [null, null, ""];
   const importHref = openImport ? `/s/${schoolSlug}/admin/import/${openImport.importId}#club-${openImport.itemId}` : null;
 
-  const requested = Number(typeof query.step === "string" ? query.step : "1");
-  const step = getStep(requested) ?? STEPS[0]!;
+  const step = await openStep(searchParams);
   const canDelete = isAdmin && step.kind === "review" && !importHref && !(await wasEverPublished(ctx.school.id, activityId));
   const base = `/s/${schoolSlug}/staff/activities/${activityId}`;
   const editHref = `${base}/edit`;
-  const stepHref = (n: number | undefined) => (n ? `${editHref}?step=${n}` : null);
-  const prevHref = stepHref(getStep(step.number - 1)?.number);
-  const nextHref = stepHref(getStep(step.number + 1)?.number);
+  const neighbor = (offset: 1 | -1) => (getStep(step.number + offset) ? stepHref(editHref, step.number + offset) : null);
+  const prevHref = neighbor(-1);
+  const nextHref = neighbor(1);
   const { profile, activity } = record;
   const timeZone = ctx.school.timezone;
   const today = todayInZone(timeZone);
@@ -59,10 +67,9 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
             ← My Activities
           </Link>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{activity.name}</h1>
-          <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
             <StatusBadge status={profile.status} />
             <span>{record.year.label} school year</span>
-            <span aria-hidden="true">·</span>
             <span>Last updated {formatDate(lastUpdated, timeZone)}</span>
             {isAdmin ? (
               <Link href={`/s/${schoolSlug}/admin/history?club=${activityId}`} className="font-semibold text-brand underline-offset-2 hover:underline">
@@ -103,7 +110,8 @@ export default async function EditActivityPage({ params, searchParams }: PagePro
           ) : null}
         </aside>
 
-        <section aria-labelledby="step-title" className={`${cardClass} min-w-0 space-y-5 p-4 sm:p-6`}>
+        {/* The links to a step end in #step. The large margin keeps a computer at the top of the page. */}
+        <section id="step" tabIndex={-1} aria-labelledby="step-title" className={`${cardClass} min-w-0 scroll-mt-3 space-y-5 p-4 outline-none sm:p-6 lg:scroll-mt-[100vh]`}>
           <div className="space-y-1">
             <p className="text-sm font-semibold text-brand">
               Step {step.number} of {STEPS.length}

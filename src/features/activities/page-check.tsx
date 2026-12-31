@@ -32,7 +32,7 @@ export function PageCheck({ schoolSlug, activityId, source, yearLabel }: { schoo
         >
           {pending ? "Saving…" : "Everything is up to date"}
         </button>
-        {result && !result.ok ? <p className="font-semibold text-danger">{result.message}</p> : null}
+        {result && !result.ok ? <p className="font-semibold text-danger-ink">{result.message}</p> : null}
       </div>
     </Notice>
   );

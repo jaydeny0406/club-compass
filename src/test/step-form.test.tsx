@@ -59,6 +59,8 @@ describe("StepForm", () => {
     await user.type(screen.getByLabelText(/^Website/), "nope");
     await user.click(screen.getByRole("button", { name: "Continue" }));
     const error = await screen.findByText("Enter a full link starting with https://");
+    // The button is at the end of the form: the keyboard goes to the answer that needs a change.
+    expect(screen.getByLabelText(/^Website/)).toHaveFocus();
     expect(screen.getByLabelText(/^Website/)).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText(/^Website/).getAttribute("aria-describedby")).toContain(error.id);
     expect(saveMock).not.toHaveBeenCalled();
@@ -86,6 +88,7 @@ describe("StepForm", () => {
     await user.type(email, "nope");
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText("Enter email addresses like name@school.org.")).toBeInTheDocument();
+    expect(screen.getByLabelText(`Name, ${noun} 1`)).toHaveFocus();
     expect(saveMock).not.toHaveBeenCalled();
 
     await user.clear(email);
@@ -171,6 +174,7 @@ describe("StepForm", () => {
     await user.clear(screen.getByLabelText(/^Summary/));
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText(/required while this activity is published/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Summary/)).toHaveFocus();
     expect(saveMock).not.toHaveBeenCalled();
   });
 

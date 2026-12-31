@@ -19,7 +19,7 @@ describe("portal access", () => {
   });
   it("sends each role to its home", () => {
     expect(roleHomePath("nnhs", "STUDENT")).toBe("/s/nnhs/explore");
-    expect(roleHomePath("nnhs", "STAFF")).toBe("/s/nnhs/staff");
+    expect(roleHomePath("nnhs", "STAFF")).toBe("/s/nnhs/staff/activities");
     expect(roleHomePath("nnhs", "ADMIN")).toBe("/s/nnhs/admin");
   });
 });

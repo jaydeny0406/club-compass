@@ -1,7 +1,7 @@
 "use client";
 // The teachers who can edit this page. Only administrators see it.
 import { useId, useState } from "react";
-import { Notice } from "@/components/ui/notice";
+import { ActionNotice } from "@/components/ui/action-notice";
 import { buttonClass, cardClass, inputClass } from "@/components/ui/styles";
 import { InviteButton, type Sender } from "@/features/admin/message-buttons";
 import { useAdminAction } from "@/features/admin/use-admin-action";
@@ -82,7 +82,7 @@ export function EditorsPanel({ sender, club, editors }: { sender: Sender; club: 
             {pending ? "Saving…" : "Add teacher"}
           </button>
         </form>
-        {note ? <Notice tone={note.ok ? "success" : "danger"}>{note.message}</Notice> : null}
+        <ActionNotice note={note} />
       </div>
     </details>
   );

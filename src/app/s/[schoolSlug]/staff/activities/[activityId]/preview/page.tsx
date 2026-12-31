@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { loadEditor } from "@/features/activities/editor-data";
+import { staffPageTitle } from "@/features/activities/page-title";
 import { ActivityProfileView } from "@/components/activity/profile-view";
 import { InterestPanel } from "@/features/interest/interest-panel";
 import { joinStatusFor } from "@/lib/activities/join-input";
@@ -11,9 +12,11 @@ import { StatusActions } from "@/features/activities/status-actions";
 import { findOpenImport } from "@/features/import/queries";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 
-export const metadata: Metadata = { title: "Preview" };
+type Props = PageProps<"/s/[schoolSlug]/staff/activities/[activityId]/preview">;
 
-export default async function PreviewPage({ params }: PageProps<"/s/[schoolSlug]/staff/activities/[activityId]/preview">) {
+export const generateMetadata = ({ params }: Props): Promise<Metadata> => staffPageTitle(params, (club) => `Preview of ${club}`);
+
+export default async function PreviewPage({ params }: Props) {
   const { schoolSlug, activityId } = await params;
   const { ctx, record, completeness } = await loadEditor(schoolSlug, activityId);
   const base = `/s/${schoolSlug}/staff/activities/${activityId}`;

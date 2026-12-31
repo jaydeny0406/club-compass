@@ -1,9 +1,16 @@
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import clsx from "clsx";
 import { STEPS } from "@/lib/activities/questionnaire";
 import type { Completeness } from "@/lib/activities/completeness";
 
-/** Progress indicator for the questionnaire. Status is shown with text and icons, not color alone. */
+/** Goes straight to the step's questions, below what else is on the page. On a computer everything fits, so it stays at the top. */
+export const stepHref = (editHref: string, step: number) => `${editHref}?step=${step}#step`;
+
+/**
+ * Progress indicator for the questionnaire. Status is shown with text and icons, not color alone.
+ * Phones and tablets show a row of numbers: the names don't fit next to each other, and the name of
+ * the open step is right below it.
+ */
 export function StepNav({
   baseHref,
   current,
@@ -33,20 +40,19 @@ export function StepNav({
           <div className="h-full rounded-full bg-brand" style={{ width: `${completeness.percent}%` }} />
         </div>
       </div>
-      {/* relative: keeps the visually hidden text inside this scrolling box, not stretching the page. */}
-      <ol className="relative flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
+      <ol className="flex gap-1 lg:flex-col">
         {STEPS.map((step) => {
           const state = completeness.steps[step.number];
           const active = step.number === current;
           const icon = state === "answered" ? "✓" : state === "missing-required" ? "!" : "·";
           const stateText = state === "answered" ? "started" : state === "missing-required" ? "required answer missing" : "not started";
           return (
-            <li key={step.number} className="shrink-0">
+            <li key={step.number} className="min-w-0 flex-1 lg:flex-none">
               <Link
-                href={`${baseHref}?step=${step.number}`}
+                href={stepHref(baseHref, step.number)}
                 aria-current={active ? "step" : undefined}
                 className={clsx(
-                  "flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm",
+                  "flex min-h-11 flex-col items-center gap-0.5 rounded-lg py-1.5 text-sm lg:flex-row lg:gap-2 lg:px-3 lg:py-2",
                   active ? "bg-brand text-white" : "hover:bg-brand-soft",
                 )}
               >
@@ -57,16 +63,17 @@ export function StepNav({
                     active
                       ? "bg-white text-brand"
                       : state === "answered"
-                        ? "bg-success-soft text-success"
+                        ? "bg-success-soft text-success-ink"
                         : state === "missing-required"
-                          ? "bg-warning-soft text-warning"
+                          ? "bg-warning-soft text-warning-ink"
                           : "bg-line text-ink-muted",
                   )}
                 >
                   {step.kind === "review" ? step.number : icon}
                 </span>
-                <span className="whitespace-nowrap lg:whitespace-normal">
-                  {step.number}. {step.title}
+                <span>
+                  {step.number}
+                  <span className="sr-only lg:not-sr-only">. {step.title}</span>
                   {step.kind !== "review" ? <span className="sr-only"> ({stateText})</span> : null}
                 </span>
               </Link>

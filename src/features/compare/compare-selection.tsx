@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "@/components/ui/icon";
 import { bannerButtonClass, buttonClass } from "@/components/ui/styles";
@@ -112,16 +112,18 @@ export function CompareTray({ schoolSlug }: { schoolSlug: string }) {
   const ready = selected.length >= MIN_COMPARE;
   return (
     <aside
+      id="compare-tray"
       aria-label="Activities to compare"
       className="sticky bottom-0 z-20 border-t border-line bg-surface/95 px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur"
     >
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3">
-        <p className="text-sm font-semibold">
+        <p className="shrink-0 text-sm font-semibold">
           Compare ({selected.length}/{MAX_COMPARE}):
         </p>
-        <ul className="flex flex-wrap gap-2">
+        {/* One row on phones and tablets, to swipe sideways: the bar must not take half of the screen. */}
+        <ul className="-m-1.5 flex min-w-0 flex-1 basis-40 gap-2 overflow-x-auto p-1.5 whitespace-nowrap lg:flex-initial lg:basis-auto lg:flex-wrap lg:overflow-visible">
           {selected.map((s) => (
-            <li key={s.id}>
+            <li key={s.id} className="shrink-0">
               <button type="button" onClick={() => toggle(s)} className={buttonClass("secondary", "sm")}>
                 {s.name} <span aria-hidden="true">×</span>
                 <span className="sr-only"> (remove from comparison)</span>
@@ -142,7 +144,7 @@ export function CompareTray({ schoolSlug }: { schoolSlug: string }) {
           )}
         </div>
         {notice ? (
-          <p role="status" className="w-full text-sm text-warning">
+          <p role="status" className="w-full text-sm font-medium text-warning-ink">
             {notice}
           </p>
         ) : null}

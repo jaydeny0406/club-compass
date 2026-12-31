@@ -1,7 +1,7 @@
 "use client";
 // One club on the check screen: what students will see, what to look at, and what can be changed.
 import { useId, useState } from "react";
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import clsx from "clsx";
 import { CategoryChip, Pill } from "@/components/activity/badges";
 import { Notice } from "@/components/ui/notice";
@@ -111,7 +111,7 @@ export function ClubCard({ schoolSlug, importId, club, group, choices }: Props) 
 function Missing({ club, editHref }: { club: ClubView; editHref: (step: number) => string }) {
   return (
     <div className="space-y-1 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 text-sm">
-      <p className="font-medium text-warning">Every page needs these answers, and the document doesn’t have them:</p>
+      <p className="font-medium text-warning-ink">Every page needs these answers, and the document doesn’t have them:</p>
       <ul className="list-disc pl-5">
         {club.missing.map(({ label, step }) => (
           <li key={label}>

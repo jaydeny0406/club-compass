@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 
 /** The top of every administrators' tool: the way back, its name, what it is for, and its main buttons. */
 export function ToolHeader({ schoolSlug, title, intro, children }: { schoolSlug: string; title: string; intro?: React.ReactNode; children?: React.ReactNode }) {

@@ -66,7 +66,7 @@ export function StepForm({
     resolver: zodResolver(schema as never) as never,
     mode: "onChange",
   });
-  const { register, watch, getValues, trigger, setError, formState, control } = form;
+  const { register, watch, getValues, getFieldState, trigger, setError, formState, control } = form;
   const [save, setSave] = useState<SaveState>({ kind: "idle" });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef<Promise<boolean> | null>(null);
@@ -157,10 +157,16 @@ export function StepForm({
     };
   }, []);
 
+  /** The buttons are at the end of the form, and the answer that needs a change may be far above them. */
+  function goToProblem() {
+    const wrong = step.fields.find((f) => getFieldState(f.name).invalid);
+    if (wrong) document.querySelector<HTMLElement>(`[name="${wrong.name}"], [name^="${wrong.name}."]`)?.focus();
+  }
+
   async function go(href: string | null) {
     if (!href) return;
-    const ok = dirtySinceSave.current ? await saveNow() : true;
-    if (ok) router.push(href);
+    if (!dirtySinceSave.current || (await saveNow())) router.push(href);
+    else goToProblem();
   }
 
   return (
@@ -169,8 +175,8 @@ export function StepForm({
       onSubmit={(e) => {
         e.preventDefault();
         void (async () => {
-          const ok = await saveNow();
-          if (ok && nextHref) router.push(nextHref);
+          if (!(await saveNow())) goToProblem();
+          else if (nextHref) router.push(nextHref);
         })();
       }}
       className="space-y-6"
@@ -222,24 +228,27 @@ function isVisible(field: FieldDef, values: FormValues): boolean {
   return typeof controller === "string" && field.showWhen.in.includes(controller);
 }
 
+/** Something that wasn't saved stays in view while scrolling (globals.css keeps the answers clear of it). */
+const NOT_SAVED = "not-saved sticky top-2 z-10 rounded-lg border px-3 py-2 shadow-sm";
+
 function SaveIndicator({ state }: { state: SaveState }) {
   let text = "Changes save automatically.";
-  let tone = "text-ink-muted";
+  let look = "text-ink-muted";
   if (state.kind === "saving") text = "Saving…";
   if (state.kind === "saved") {
     text = `Saved ${new Date(state.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
-    tone = "text-success";
+    look = "text-success";
   }
   if (state.kind === "blocked") {
     text = `Not saved yet. ${state.message}`;
-    tone = "text-warning";
+    look = `${NOT_SAVED} border-warning/30 bg-warning-soft text-warning-ink`;
   }
   if (state.kind === "error") {
     text = `Couldn't save. ${state.message}`;
-    tone = "text-danger";
+    look = `${NOT_SAVED} border-danger/30 bg-danger-soft text-danger-ink`;
   }
   return (
-    <p role="status" aria-live="polite" className={clsx("text-sm font-medium", tone)} data-testid="save-status">
+    <p role="status" aria-live="polite" className={clsx("text-sm font-medium", look)} data-testid="save-status">
       {text}
     </p>
   );

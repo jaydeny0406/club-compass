@@ -11,7 +11,7 @@ export function buttonClass(variant: Variant = "primary", size: Size = "md", ext
     variant === "primary" && "bg-brand text-white hover:bg-brand-strong",
     variant === "secondary" && "border border-line bg-surface text-ink hover:bg-brand-soft",
     variant === "ghost" && "text-brand hover:bg-brand-soft",
-    variant === "danger" && "border border-danger/30 bg-danger-soft text-danger hover:bg-danger hover:text-white",
+    variant === "danger" && "border border-danger/30 bg-danger-soft text-danger-ink hover:bg-danger hover:text-white",
     extra,
   );
 }

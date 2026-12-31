@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { notFound } from "next/navigation";
+import { staffPageTitle } from "@/features/activities/page-title";
 import { loadEditableRecord } from "@/features/activities/queries";
 import { InterestedList, type ListedStudent } from "@/features/interest/interested-list";
 import { loadInterestedStudents } from "@/features/interest/queries";
@@ -11,9 +12,11 @@ import { joinStatusFor } from "@/lib/activities/join-input";
 import { requireArea } from "@/lib/auth/session";
 import { todayInZone } from "@/lib/dates/zoned";
 
-export const metadata: Metadata = { title: "Interested students" };
+type Props = PageProps<"/s/[schoolSlug]/staff/activities/[activityId]/interested">;
 
-export default async function InterestedStudentsPage({ params }: PageProps<"/s/[schoolSlug]/staff/activities/[activityId]/interested">) {
+export const generateMetadata = ({ params }: Props): Promise<Metadata> => staffPageTitle(params, (club) => `Interested students, ${club}`);
+
+export default async function InterestedStudentsPage({ params }: Props) {
   const { schoolSlug, activityId } = await params;
   const ctx = await requireArea(schoolSlug, "staff");
   const record = await loadEditableRecord(ctx, activityId);

@@ -6,7 +6,8 @@ import { CONNECTION_ERROR } from "@/lib/activities/errors";
 import { ChoiceGroup, SelectField, TextField, formDataToObject } from "@/components/forms/fields";
 import { TimeField } from "@/components/forms/time-field";
 import { saveStatusText, useAutosave } from "@/components/forms/use-autosave";
-import { Notice } from "@/components/ui/notice";
+import { useFocusAfter } from "@/components/forms/use-focus-after";
+import { ActionNotice } from "@/components/ui/action-notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { SEASON_OPTIONS } from "@/lib/activities/catalog";
 import {
@@ -31,6 +32,10 @@ type Props = {
   yearEnd: string;
 };
 
+const ADD_BUTTON = "add-meeting";
+const editButtonId = (row: string) => `edit-meeting-${row}`;
+const headingId = (row: string) => `meeting-form-${row}`;
+
 export function MeetingEditor({ schoolSlug, activityId, meetings, yearStart, yearEnd }: Props) {
   const router = useRouter();
   const [editing, setEditing] = useState<string | "new" | null>(meetings.length === 0 ? "new" : null);
@@ -38,17 +43,27 @@ export function MeetingEditor({ schoolSlug, activityId, meetings, yearStart, yea
   const [newRowId, setNewRowId] = useState<string | null>(null);
   const [flash, setFlash] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, startTransition] = useTransition();
+  const focusAfter = useFocusAfter();
 
   function remove(id: string) {
     if (!window.confirm("Remove this meeting time?")) return;
     startTransition(async () => {
       const res = await deleteMeetingAction(schoolSlug, activityId, id).catch(() => ({ ok: false as const, message: CONNECTION_ERROR }));
       setFlash(res);
-      if (res.ok) router.refresh();
+      if (!res.ok) return;
+      focusAfter(ADD_BUTTON);
+      router.refresh();
     });
   }
 
+  function open(row: string) {
+    setFlash(null);
+    setEditing(row);
+    focusAfter(headingId(row));
+  }
+
   function close() {
+    focusAfter(editing === "new" || editing === null ? ADD_BUTTON : editButtonId(editing));
     setEditing(null);
     setNewRowId(null);
     router.refresh();
@@ -58,7 +73,7 @@ export function MeetingEditor({ schoolSlug, activityId, meetings, yearStart, yea
 
   return (
     <div className="space-y-4">
-      {flash ? <Notice tone={flash.ok ? "success" : "danger"}>{flash.message}</Notice> : null}
+      <ActionNotice note={flash} />
 
       {listed.length === 0 && editing !== "new" ? <p className="text-ink-muted">No meeting times yet.</p> : null}
 
@@ -79,14 +94,14 @@ export function MeetingEditor({ schoolSlug, activityId, meetings, yearStart, yea
                     </p>
                     {d.notes ? <p className="text-sm">{d.notes}</p> : null}
                     {lacksEndTime(m) ? (
-                      <p className="text-sm font-semibold text-warning">
+                      <p className="text-sm font-semibold text-warning-ink">
                         <span aria-hidden="true">! </span>
                         No end time yet. Students only see when it starts.
                       </p>
                     ) : null}
                   </div>
                   <div className="flex gap-2">
-                    <button type="button" className={buttonClass("secondary", "sm")} onClick={() => setEditing(m.id)}>
+                    <button type="button" id={editButtonId(m.id)} className={buttonClass("secondary", "sm")} onClick={() => open(m.id)}>
                       Edit <span className="sr-only">{d.title}</span>
                     </button>
                     <button type="button" disabled={pending} className={buttonClass("danger", "sm")} onClick={() => remove(m.id)}>
@@ -105,14 +120,7 @@ export function MeetingEditor({ schoolSlug, activityId, meetings, yearStart, yea
           <MeetingForm {...{ schoolSlug, activityId, yearStart, yearEnd }} meeting={null} onSaved={setNewRowId} onDone={close} />
         </div>
       ) : (
-        <button
-          type="button"
-          className={buttonClass("secondary")}
-          onClick={() => {
-            setFlash(null);
-            setEditing("new");
-          }}
-        >
+        <button type="button" id={ADD_BUTTON} className={buttonClass("secondary")} onClick={() => open("new")}>
           + Add a meeting time
         </button>
       )}
@@ -207,7 +215,9 @@ function MeetingForm({
       aria-label={meeting ? "Edit meeting time" : "Add a meeting time"}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-semibold">{meeting ? "Edit meeting time" : "Add a meeting time"}</h3>
+        <h3 id={headingId(meeting?.id ?? "new")} tabIndex={-1} className="scroll-mt-4 font-semibold outline-none">
+          {meeting ? "Edit meeting time" : "Add a meeting time"}
+        </h3>
         <p role="status" aria-live="polite" className={clsx("text-sm font-medium", statusText.tone)} data-testid="row-save-status">
           {statusText.text}
         </p>

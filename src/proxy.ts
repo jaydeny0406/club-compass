@@ -2,9 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { refreshSession } from "@/lib/supabase/proxy-session";
 
 export async function proxy(request: NextRequest) {
-  const { response, signedIn } = await refreshSession(request);
+  const { response, signedOut } = await refreshSession(request);
 
-  if (!signedIn && request.nextUrl.pathname.startsWith("/s/")) {
+  if (signedOut && request.nextUrl.pathname.startsWith("/s/")) {
     const login = request.nextUrl.clone();
     login.pathname = "/login";
     login.search = "";

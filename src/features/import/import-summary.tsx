@@ -1,5 +1,5 @@
 // What came out of an import: the clubs that were added, and what was left out and why.
-import Link from "next/link";
+import { Link } from "@/components/ui/link";
 import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import type { ClubView } from "@/lib/import/club-view";
