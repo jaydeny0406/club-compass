@@ -1,7 +1,7 @@
--- The student calendar: events and settings are private to their owner, only students have them, and
--- only administrators change the school's hours and days off.
+-- The calendar: events and settings are private to their owner, everyone at the school can have them,
+-- and only administrators change the school's hours and days off.
 begin;
-select plan(53);
+select plan(57);
 select tests.setup();
 
 -- A developer's own hours and days off don't matter here.
@@ -68,11 +68,26 @@ select tests.act_as('10000000-0000-4000-8000-000000000001');
 select results_eq($$ select title from public.personal_events order by start_date $$, $$ values ('Work at the café'::text), ('Party'::text) $$,
   'and nobody else could change or delete them');
 
+-- ------------------------------------------------------------------ teachers and administrators have their own
+select tests.act_as('10000000-0000-4000-8000-000000000004');
+select lives_ok(
+  $$ insert into public.personal_events (school_id, user_id, title, kind, start_time, end_time, start_date)
+     values ('00000000-0000-4000-a000-000000000001', '10000000-0000-4000-8000-000000000004', 'Grading', 'WORK', '16:00', '17:00', '2027-01-18') $$,
+  'a teacher can add an event');
+select lives_ok(
+  $$ insert into public.calendar_settings (school_id, user_id, show_school) values ('00000000-0000-4000-a000-000000000001', '10000000-0000-4000-8000-000000000004', false) $$,
+  'and hide school');
 select tests.act_as('10000000-0000-4000-8000-000000000005');
+select lives_ok(
+  $$ insert into public.personal_events (school_id, user_id, title, kind, start_time, end_time, start_date)
+     values ('00000000-0000-4000-a000-000000000001', '10000000-0000-4000-8000-000000000005', 'Budget', 'WORK', '09:00', '10:00', '2027-01-18') $$,
+  'an administrator can add an event');
+select results_eq($$ select title from public.personal_events $$, $$ values ('Budget'::text) $$, 'and still sees nobody else''s');
+select tests.act_as('10000000-0000-4000-8000-000000000008');
 select throws_ok(
   $$ insert into public.personal_events (school_id, user_id, title, kind, start_time, end_time, start_date)
-     values ('00000000-0000-4000-a000-000000000001', '10000000-0000-4000-8000-000000000005', 'Meeting', 'OTHER', '17:00', '19:00', '2027-01-18') $$,
-  '42501', null, 'only students have a calendar');
+     values ('00000000-0000-4000-a000-000000000001', '10000000-0000-4000-8000-000000000008', 'Hello', 'OTHER', '09:00', '10:00', '2027-01-18') $$,
+  '42501', null, 'someone who isn''t at the school has no calendar there');
 
 -- ------------------------------------------------------------------ events that make no sense
 select tests.act_as('10000000-0000-4000-8000-000000000001');

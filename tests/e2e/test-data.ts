@@ -43,6 +43,19 @@ export async function publishTestClub(name: string, teacherEmail: string): Promi
   return club;
 }
 
+/** Takes a club off a test student's private list, and returns how to put the list back as it was. */
+export async function takeOffSavedList(studentEmail: string, clubSlug: string): Promise<() => Promise<void>> {
+  const student = await signedIn(studentEmail);
+  const { data: club } = await student.from("activities").select("id").eq("slug", clubSlug).single().throwOnError();
+  const { data: saved } = await student.from("student_plan_activities").select("activity_id").eq("activity_id", club.id).throwOnError();
+  const save = (on: boolean) => student.rpc("set_activity_saved", { p_activity_id: club.id, p_saved: on }).throwOnError();
+  await save(false);
+  return async () => {
+    await save(saved.length > 0);
+    await student.auth.signOut({ scope: "local" });
+  };
+}
+
 /**
  * The calendar tests borrow the demo school Riverbend, so Naperville North's calendars stay as they
  * are. Its student gets one saved club, and school is from 8:20 AM to 3:05 PM. Call what this returns
@@ -68,7 +81,7 @@ export async function borrowRiverbend(stamp: string): Promise<() => Promise<void
     .throwOnError();
 
   return async () => {
-    await student.from("personal_events").delete().like("title", `%${stamp}%`).throwOnError();
+    await Promise.all([student, admin].map((client) => client.from("personal_events").delete().like("title", `%${stamp}%`).throwOnError()));
     await student.from("calendar_settings").upsert({ ...calendar, ...(settings ?? everything) }).throwOnError();
     await student.rpc("set_activity_saved", { p_activity_id: club.id, p_saved: saved.length > 0 }).throwOnError();
     await admin.from("school_days_off").delete().like("name", `%${stamp}%`).throwOnError();

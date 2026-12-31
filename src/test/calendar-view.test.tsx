@@ -45,9 +45,9 @@ const DENTIST: OwnEvent = { ...WORK, id: "e2", title: "Dentist", kind: "OTHER", 
 const KITES = toCalendarClub({ ...sparseClub(), meetings: [meeting({ weekdays: [3], start_time: "16:30:00", end_time: "17:30:00" })] }, TIME_ZONE);
 const SCHOOL = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: "07:45", end: "15:10" }));
 
-function show(over: Partial<CalendarData> = {}, settings: { showSchool: boolean; hiddenClubs: string[] } = { showSchool: true, hiddenClubs: [] }) {
+function show(over: Partial<CalendarData> = {}, settings: { showSchool: boolean; hiddenClubs: string[] } = { showSchool: true, hiddenClubs: [] }, isStudent = true) {
   const data = { year: YEAR, events: [WORK, DENTIST], clubs: [KITES], schoolHours: SCHOOL, daysOff: [], ...over };
-  render(<CalendarView schoolSlug="nnhs" timeZone={TIME_ZONE} today="2027-01-19" data={data} settings={settings} />);
+  render(<CalendarView schoolSlug="nnhs" isStudent={isStudent} timeZone={TIME_ZONE} today="2027-01-19" data={data} settings={settings} />);
   return userEvent.setup();
 }
 // Every day is there twice: in the grid for wide screens, and in the list for phones.
@@ -55,8 +55,10 @@ const day = (name: string, place: "grid" | "list" = "grid") => screen.getAllByRo
 const eventOn = (name: string, title: RegExp) => within(day(name)).getByRole("button", { name: title });
 const dialog = (name: string | RegExp) => within(screen.getByRole("dialog", { name }));
 const closed = () => waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-const answers = (data: FormData) => ({ ...Object.fromEntries(data), weekdays: data.getAll("weekdays").map(Number).sort() });
-const ONCE = { ok: true, days: { date: "2027-01-20", weekdays: [], until: null } };
+const answers = (data: FormData): Record<string, unknown> => ({ ...Object.fromEntries(data), weekdays: data.getAll("weekdays").map(Number).sort() });
+const ONCE = { ok: true, id: "new", days: { date: "2027-01-20", weekdays: [], until: null } };
+/** Events save by themselves a second after the last change. */
+const PAUSE = { timeout: 3000 };
 
 describe("the week", () => {
   it("shows what overlaps, at exactly which time, on top and with the events themselves", () => {
@@ -95,7 +97,7 @@ describe("the week", () => {
   });
   it("names the clubs whose times aren't known", () => {
     const varies = meeting({ recurrence_type: "VARIES", weekdays: [], start_time: null, end_time: null });
-    const keys = { ...KITES, id: "a2", slug: "key-club", name: "Key Club", meetings: [varies] };
+    const keys = { ...KITES, id: "a2", page: "activities/key-club", name: "Key Club", meetings: [varies] };
     show({ clubs: [KITES, keys] });
     expect(screen.getByText(/Not on your calendar:/).closest("p")).toHaveTextContent("Not on your calendar: Key Club. Its meeting times vary, so check with the club.");
     expect(screen.getByRole("link", { name: "Key Club" })).toHaveAttribute("href", "/s/nnhs/activities/key-club");
@@ -139,8 +141,8 @@ describe("what is shown", () => {
 });
 
 describe("adding an event", () => {
-  it("takes work on Monday, Wednesday and Friday from 5 to 7", async () => {
-    save.mockResolvedValue({ ok: true, days: { date: "2027-01-19", weekdays: [1, 3, 5], until: null } });
+  it("takes work on Monday, Wednesday and Friday from 5 to 7, and saves it by itself", async () => {
+    save.mockResolvedValue({ ok: true, id: "new", days: { date: "2027-01-19", weekdays: [1, 3, 5], until: null } });
     const user = show({ events: [], clubs: [] });
     await user.click(screen.getByRole("button", { name: "Add event" }));
     const form = dialog("Add event");
@@ -155,14 +157,66 @@ describe("adding an event", () => {
     // Today is a Tuesday, so that day is ticked already.
     for (const name of ["Tuesday", "Monday", "Wednesday", "Friday"]) await user.click(form.getByRole("checkbox", { name }));
     expect(form.getByText("Every Monday, Wednesday and Friday, starting Jan 20")).toBeInTheDocument();
-    await user.click(form.getByRole("button", { name: "Save" }));
-    await closed();
-    const [school, id, data] = save.mock.calls[0] as [string, null, FormData];
+    expect(await form.findByText("Saved", {}, PAUSE)).toBeInTheDocument();
+    const [school, id, data] = save.mock.lastCall as [string, null, FormData];
     expect([school, id, answers(data)]).toEqual([
       "nnhs", null,
       { title: "Work", kind: "WORK", date: "2027-01-19", start_time: "17:00", end_time: "19:00", repeats: "yes", weekdays: [1, 3, 5], until: "", location: "" },
     ]);
+    // Nothing is left to do, so Done only closes the window.
+    const times = save.mock.calls.length;
+    await user.click(form.getByRole("button", { name: "Done" }));
+    await closed();
+    expect(save).toHaveBeenCalledTimes(times);
     expect(window.location.search).toBe("");
+  });
+  it("changes the event it just made", async () => {
+    save.mockResolvedValue(ONCE);
+    const user = show();
+    await user.click(screen.getByRole("button", { name: "Add event" }));
+    const form = dialog("Add event");
+    await user.type(form.getByLabelText("Title"), "Piano");
+    expect(await form.findByText("Saved", {}, PAUSE)).toBeInTheDocument();
+    await user.type(form.getByLabelText("Location (optional)"), "Room 5");
+    await user.click(form.getByRole("button", { name: "Done" }));
+    await closed();
+    expect(save.mock.calls.map(([, id, data]) => [id, answers(data as FormData).title, answers(data as FormData).location])).toEqual([[null, "Piano", ""], ["new", "Piano", "Room 5"]]);
+  });
+  it("can be stopped: before it is saved, and after", async () => {
+    save.mockResolvedValue(ONCE);
+    const user = show();
+    await user.click(screen.getByRole("button", { name: "Add event" }));
+    await user.type(dialog("Add event").getByLabelText("Title"), "Piano");
+    await user.click(dialog("Add event").getByRole("button", { name: "Cancel" }));
+    await closed();
+    expect(save).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Add event" }));
+    await user.type(dialog("Add event").getByLabelText("Title"), "Piano");
+    await user.click(await dialog("Add event").findByRole("button", { name: "Delete" }, PAUSE));
+    await closed();
+    expect(remove.mock.calls).toEqual([["nnhs", "new", null]]);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+  it("also saves the last change when the window is closed right after it", async () => {
+    save.mockResolvedValue(ONCE);
+    const user = show();
+    await user.click(screen.getByRole("button", { name: "Add event" }));
+    await user.type(dialog("Add event").getByLabelText("Title"), "Piano");
+    await user.click(dialog("Add event").getByRole("button", { name: "Close" }));
+    await closed();
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(answers(save.mock.lastCall![2] as FormData).title).toBe("Piano");
+  });
+  it("says on the calendar when that didn't work", async () => {
+    save.mockRejectedValue(new Error("offline"));
+    const user = show();
+    await user.click(screen.getByRole("button", { name: "Add event" }));
+    await user.type(dialog("Add event").getByLabelText("Title"), "Piano");
+    await user.click(dialog("Add event").getByRole("button", { name: "Close" }));
+    await closed();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your last change wasn’t saved. We couldn't reach the server.");
   });
   it("starts with the day and time of an empty spot, and moves the end with the start", async () => {
     const user = show();
@@ -185,23 +239,26 @@ describe("adding an event", () => {
     fireEvent.change(form.getByLabelText("Day"), { target: { value: "2027-01-22" } });
     expect(form.getAllByRole("checkbox", { checked: true }).map((c) => c.getAttribute("aria-label"))).toEqual(["Friday"]);
   });
-  it("shows what is missing, and keeps the rest", async () => {
-    save.mockResolvedValue({ ok: false, errors: { kind: "Choose what kind it is.", start_time: "Choose when it starts." } });
+  it("says what is missing, and marks it after Done", async () => {
+    save.mockResolvedValue({ ok: false, errors: { start_time: "Choose when it starts.", end_time: "Choose when it ends." } });
     const user = show();
     await user.click(screen.getByRole("button", { name: "Add event" }));
     const form = dialog("Add event");
+    expect(form.getByRole("radio", { name: "Other" })).toBeChecked();
     await user.type(form.getByLabelText("Title"), "Piano");
-    await user.click(form.getByRole("button", { name: "Save" }));
-    expect(await form.findByText("Choose what kind it is.")).toBeInTheDocument();
-    expect(form.getByRole("group", { name: "What kind?" })).toHaveAccessibleDescription("Choose what kind it is.");
+    expect(await form.findByText("Not saved yet: Choose when it starts.", {}, PAUSE)).toBeInTheDocument();
+    const start = form.getByRole("group", { name: "Starts at" });
+    expect(start).not.toHaveAccessibleDescription();
+    await user.click(form.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(start).toHaveAccessibleDescription("Choose when it starts."));
     expect(form.getByLabelText("Title")).toHaveValue("Piano");
-    expect(form.getByRole("radio", { name: "Club" })).toHaveFocus();
+    expect(within(start).getByLabelText("Hour")).toHaveFocus();
   });
   it("goes to the week of the new event", async () => {
-    save.mockResolvedValue({ ok: true, days: { date: "2027-02-02", weekdays: [1], until: null } });
+    save.mockResolvedValue({ ok: true, id: "new", days: { date: "2027-02-02", weekdays: [1], until: null } });
     const user = show();
     await user.click(screen.getByRole("button", { name: "Add event" }));
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
     await closed();
     // The first Monday after February 2.
     expect(window.location.search).toBe("?week=2027-02-07");
@@ -220,8 +277,21 @@ describe("an event", () => {
     await user.click(eventOn("Wednesday", /^Kite Club/));
     const club = dialog("Kite Club");
     expect(club.getByRole("link", { name: "Open the club’s page" })).toHaveAttribute("href", "/s/nnhs/activities/kite-club");
+    expect(club.getByText("From your Saved Activities")).toBeInTheDocument();
+    expect(club.queryByRole("link", { name: "Change" })).not.toBeInTheDocument();
     expect(club.queryByRole("button", { name: "Change" })).not.toBeInTheDocument();
     expect(club.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+  });
+  it("of a club leads its teacher to the form", async () => {
+    const mine = toCalendarClub({ ...sparseClub(), profile: { ...sparseClub().profile, status: "DRAFT" }, meetings: [meeting({ weekdays: [3], start_time: "16:30:00", end_time: "17:30:00" })] }, TIME_ZONE, true);
+    const user = show({ events: [], clubs: [mine] }, undefined, false);
+    expect(screen.getByText("Clubs you run or saved")).toBeInTheDocument();
+    await user.click(eventOn("Wednesday", /^Kite Club/));
+    const club = dialog("Kite Club");
+    expect(club.getByText("You run this club")).toBeInTheDocument();
+    // Students can't see it yet, but its teacher has the preview.
+    expect(club.getByRole("link", { name: "Open the club’s page" })).toHaveAttribute("href", "/s/nnhs/staff/activities/a1/preview");
+    expect(club.getByRole("link", { name: "Change" })).toHaveAttribute("href", "/s/nnhs/staff/activities/a1/edit?step=3");
   });
   it("that repeats can be changed on one day only", async () => {
     changeDay.mockResolvedValue(ONCE);
@@ -233,16 +303,34 @@ describe("an event", () => {
     expect(form.getByLabelText("Title")).toHaveFocus();
     expect(form.queryByText("Does it repeat?")).not.toBeInTheDocument();
     await user.selectOptions(within(form.getByRole("group", { name: "Ends at" })).getByLabelText("Hour"), "8");
-    await user.click(form.getByRole("button", { name: "Save" }));
-    await closed();
+    expect(await form.findByText("Saved", {}, PAUSE)).toBeInTheDocument();
     const [school, id, onDay, data] = changeDay.mock.calls[0] as [string, string, string, FormData];
     expect([school, id, onDay, answers(data)]).toEqual([
       "nnhs", "e1", "2027-01-20", { title: "Work", kind: "WORK", date: "2027-01-20", start_time: "17:00", end_time: "20:00", weekdays: [], location: "Corner Café" },
     ]);
     expect(save).not.toHaveBeenCalled();
+    // The day is an event of its own now, so the next change goes to that one.
+    save.mockResolvedValue(ONCE);
+    await user.type(form.getByLabelText("Title"), " late");
+    await user.click(form.getByRole("button", { name: "Done" }));
+    await closed();
+    expect(changeDay).toHaveBeenCalledOnce();
+    expect(save.mock.calls.map(([, to, sent]) => [to, answers(sent as FormData).title])).toEqual([["new", "Work late"]]);
+  });
+  it("that was only looked at stays as it is", async () => {
+    const user = show();
+    for (const which of ["Only Wednesday, Jan 20", /^All days/]) {
+      await user.click(eventOn("Wednesday", /^Work/));
+      await user.click(screen.getByRole("button", { name: "Change" }));
+      await user.click(dialog("Change “Work”").getByRole("button", { name: which }));
+      await user.click(screen.getByRole("button", { name: "Done" }));
+      await closed();
+    }
+    expect(changeDay).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
   });
   it("that repeats can be changed on all days", async () => {
-    save.mockResolvedValue({ ok: true, days: { date: "2027-01-04", weekdays: [1, 3], until: null } });
+    save.mockResolvedValue({ ok: true, id: "e1", days: { date: "2027-01-04", weekdays: [1, 3], until: null } });
     const user = show();
     await user.click(eventOn("Wednesday", /^Work/));
     await user.click(screen.getByRole("button", { name: "Change" }));
@@ -250,7 +338,7 @@ describe("an event", () => {
     const form = dialog("Change event");
     expect(form.getByLabelText("Day")).toHaveValue("2027-01-04");
     await user.click(form.getByRole("checkbox", { name: "Friday" }));
-    await user.click(form.getByRole("button", { name: "Save" }));
+    await user.click(form.getByRole("button", { name: "Done" }));
     await closed();
     const [school, id, data] = save.mock.calls[0] as [string, string, FormData];
     expect([school, id, answers(data)]).toMatchObject(["nnhs", "e1", { repeats: "yes", weekdays: [1, 3], date: "2027-01-04" }]);

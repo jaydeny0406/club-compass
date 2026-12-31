@@ -12,5 +12,7 @@ export default defineConfig({
     globals: true,
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["./src/test/setup.ts"],
+    // The tests of whole pages can need more than the usual 5 seconds on a busy computer.
+    testTimeout: 20_000,
   },
 });

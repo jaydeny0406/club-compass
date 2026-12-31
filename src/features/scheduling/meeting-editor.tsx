@@ -1,10 +1,11 @@
 "use client";
-import { useCallback, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { CONNECTION_ERROR } from "@/lib/activities/errors";
 import { ChoiceGroup, SelectField, TextField, formDataToObject } from "@/components/forms/fields";
 import { TimeField } from "@/components/forms/time-field";
+import { saveStatusText, useAutosave } from "@/components/forms/use-autosave";
 import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { SEASON_OPTIONS } from "@/lib/activities/catalog";
@@ -21,7 +22,6 @@ import {
 } from "@/lib/activities/schedule";
 import { issuesToErrors, meetingSchema, meetingWithoutEndSchema } from "@/lib/validation/schedule";
 import { deleteMeetingAction, saveMeetingAction } from "./actions";
-import { rowStatusText, useRowAutosave } from "./use-row-autosave";
 
 type Props = {
   schoolSlug: string;
@@ -150,27 +150,30 @@ function MeetingForm({
   // It came from the school's document without an end time, so other changes can still be saved.
   const endTimeOptional = meeting !== null && lacksEndTime(meeting);
 
-  const read = useCallback(() => (formRef.current ? formDataToObject(new FormData(formRef.current), ["weekdays", "month_weeks"]) : {}), []);
-  const validate = useCallback(
-    (values: Record<string, unknown>) => {
+  const read = () => formRef.current && formDataToObject(new FormData(formRef.current), ["weekdays", "month_weeks"]);
+  const typedNotes = () => String(read()?.notes ?? "");
+  const { id, status, errors, schedule, finish, discard } = useAutosave({
+    initialId: meeting?.id ?? null,
+    read,
+    validate(values) {
       const result = (endTimeOptional ? meetingWithoutEndSchema : meetingSchema).safeParse(values);
       return result.success ? {} : issuesToErrors(result.error.issues);
     },
-    [endTimeOptional],
-  );
-  const save = useCallback(
-    async (id: string | null, values: Record<string, unknown>) => {
+    async save(id, values) {
       const res = await saveMeetingAction(schoolSlug, activityId, id, values);
       if (res.ok && res.id) onSaved?.(res.id);
       return res;
     },
-    [activityId, onSaved, schoolSlug],
-  );
-  const { id, status, errors, schedule, finish } = useRowAutosave({ initialId: meeting?.id ?? null, read, validate, save });
-  const statusText = rowStatusText(status);
+  });
+  const statusText = saveStatusText(status);
 
   async function done() {
     if (await finish()) onDone();
+  }
+  async function discardNew() {
+    const saved = await discard();
+    if (saved) await deleteMeetingAction(schoolSlug, activityId, saved).catch(() => null);
+    onDone();
   }
 
   const notesField = (
@@ -192,7 +195,7 @@ function MeetingForm({
     <form
       ref={formRef}
       onChange={() => {
-        setHasNotes(String(read().notes ?? "").trim() !== "");
+        setHasNotes(typedNotes().trim() !== "");
         schedule();
       }}
       onSubmit={(e) => {
@@ -220,7 +223,7 @@ function MeetingForm({
         defaultValue={meeting?.recurrence_type ?? "WEEKLY"}
         onChange={(value, checked) => {
           if (!checked) return;
-          setNotes(String(read().notes ?? ""));
+          setNotes(typedNotes());
           setRecurrence(value as RecurrenceType);
         }}
         error={errors.recurrence_type}
@@ -276,7 +279,7 @@ function MeetingForm({
           Done
         </button>
         {!id ? (
-          <button type="button" className={buttonClass("ghost")} onClick={onDone}>
+          <button type="button" className={buttonClass("ghost")} onClick={() => void discardNew()}>
             Discard
           </button>
         ) : null}

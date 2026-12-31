@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNTS, pickTime, signIn } from "./helpers";
+import { ACCOUNTS, pickTime, signIn, signOut } from "./helpers";
 import { borrowRiverbend } from "./test-data";
 
 // Runs top to bottom in the demo school. Its student has saved Riverbend Robotics, which meets on
@@ -37,7 +37,7 @@ async function addEvent(page: Page, title: string, kind: string, date: string, f
   await pickTime(form, "Ends at", to);
   if (alsoOn.length > 0) await form.getByText("Yes, every week").click();
   for (const weekday of alsoOn) await form.getByText(weekday, { exact: true }).click();
-  await form.getByRole("button", { name: "Save" }).click();
+  await form.getByRole("button", { name: "Done" }).click();
   await expect(form).toHaveCount(0);
 }
 
@@ -69,6 +69,48 @@ test("a student adds work, and sees exactly when it overlaps with a saved club",
   await expect(eventOn(page, "Tuesday, Jan 19", "Dentist")).toBeVisible();
 });
 
+test("an event saves by itself, without a button", async ({ page }) => {
+  await signIn(page, ACCOUNTS.riverbendStudent);
+  await openCalendar(page);
+  const piano = `Piano ${STAMP}`;
+  await page.getByRole("button", { name: "Add event" }).click();
+  let form = page.getByRole("dialog", { name: "Add event" });
+  await expect(form.getByRole("button", { name: "Save" })).toHaveCount(0);
+  await form.getByLabel("Title").fill(piano);
+  await form.getByLabel("Day", { exact: true }).fill("2027-01-23");
+  await expect(form.getByRole("status")).toContainText("Not saved yet: Choose when it starts.");
+  await pickTime(form, "Starts at", "10:00 AM"); // it ends an hour later
+  await expect(form.getByRole("status")).toHaveText("Saved");
+  // Even without closing the window first.
+  await page.reload();
+  await expect(eventOn(page, "Saturday, Jan 23", piano)).toHaveAccessibleName(`${piano}, 10:00–11:00 AM`);
+  await expect(page.getByRole("button", { name: "Add event" })).toHaveAttribute("data-ready", "true");
+
+  // The last change counts too when the window is closed right after it.
+  await eventOn(page, "Saturday, Jan 23", piano).click();
+  await page.getByRole("dialog", { name: piano }).getByRole("button", { name: "Change" }).click();
+  form = page.getByRole("dialog", { name: "Change event" });
+  await form.getByLabel("Location (optional)").fill("Room 5");
+  await form.getByRole("button", { name: "Close" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(eventOn(page, "Saturday, Jan 23", piano)).toContainText("Room 5");
+  await page.reload();
+  await expect(eventOn(page, "Saturday, Jan 23", piano)).toContainText("Room 5");
+  await expect(page.getByRole("button", { name: "Add event" })).toHaveAttribute("data-ready", "true");
+
+  // A new event can be taken back, also after it was saved.
+  await page.getByRole("button", { name: "Add event" }).click();
+  form = page.getByRole("dialog", { name: "Add event" });
+  await form.getByLabel("Title").fill(`Oops ${STAMP}`);
+  await form.getByLabel("Day", { exact: true }).fill("2027-01-23");
+  await pickTime(form, "Starts at", "2:00 PM");
+  await form.getByRole("button", { name: "Delete" }).click();
+  await expect(form).toHaveCount(0);
+  await page.reload();
+  await expect(eventOn(page, "Saturday, Jan 23", piano)).toBeVisible();
+  await expect(eventOn(page, "Saturday, Jan 23", "Oops")).toHaveCount(0);
+});
+
 test("an event that repeats can change on one day, or on all of them", async ({ page }) => {
   await signIn(page, ACCOUNTS.riverbendStudent);
   await openCalendar(page);
@@ -77,7 +119,7 @@ test("an event that repeats can change on one day, or on all of them", async ({ 
   await page.getByRole("button", { name: "Only Wednesday, Jan 20" }).click();
   const form = page.getByRole("dialog", { name: "Change only Wednesday, Jan 20" });
   await pickTime(form, "Starts at", "6:00 PM"); // the end moves along
-  await form.getByRole("button", { name: "Save" }).click();
+  await form.getByRole("button", { name: "Done" }).click();
   await expect(eventOn(page, "Wednesday, Jan 20", WORK)).toHaveAccessibleName(`${WORK}, 6:00–8:00 PM`);
   await expect(warning(page)).not.toContainText("Wednesday");
   await expect(warning(page)).toContainText("Monday, Jan 18, 5:00–5:45 PM");
@@ -180,11 +222,30 @@ test("an administrator sets the school's hours and days off for every calendar",
   await context.close();
 });
 
-test("teachers and administrators can't open a calendar", async ({ page }) => {
+test("teachers and administrators have a private calendar of their own", async ({ page }) => {
   await signIn(page, ACCOUNTS.riverbendAdmin);
-  await expect(page.getByRole("link", { name: "Admin", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Calendar" })).toHaveCount(0);
-  await page.goto(CALENDAR);
-  await expect(page).toHaveURL(/\/denied\?area=calendar$/);
-  await expect(page.getByText("the students’ calendar")).toBeVisible();
+  await page.getByRole("link", { name: "Calendar" }).click();
+  await expect(page.getByRole("heading", { name: "My Calendar" })).toBeVisible();
+  await openCalendar(page);
+  // Nothing of the student's is on it.
+  await expect(eventOn(page, "Wednesday, Jan 20", WORK)).toHaveCount(0);
+  const meeting = `Board meeting ${STAMP}`;
+  await addEvent(page, meeting, "Work", "2027-01-20", "6:00 PM", "7:00 PM");
+  await expect(eventOn(page, "Wednesday, Jan 20", meeting)).toBeVisible();
+  await signOut(page);
+
+  await signIn(page, ACCOUNTS.riverbendStudent);
+  await openCalendar(page);
+  await expect(eventOn(page, "Wednesday, Jan 20", WORK)).toBeVisible();
+  await expect(eventOn(page, "Wednesday, Jan 20", meeting)).toHaveCount(0);
+});
+
+test("the clubs a teacher runs are on their calendar, with the way to change them", async ({ page }) => {
+  await signIn(page, ACCOUNTS.riverbendCoach);
+  await openCalendar(page);
+  await eventOn(page, "Wednesday, Jan 20", ROBOTICS).click();
+  const club = page.getByRole("dialog", { name: ROBOTICS });
+  await expect(club.getByText("You run this club")).toBeVisible();
+  await club.getByRole("link", { name: "Change" }).click();
+  await expect(page.getByText("Step 3 of 7")).toBeVisible();
 });

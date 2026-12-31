@@ -1,4 +1,4 @@
-// The kinds of events on a student's calendar (docs/decisions/016-calendar.md).
+// The kinds of events on a calendar (docs/decisions/016-calendar.md).
 import type { CategoryColorKey } from "@/lib/activities/catalog";
 import type { Database } from "@/types/database";
 

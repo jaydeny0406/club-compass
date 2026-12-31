@@ -137,13 +137,21 @@ export function StepForm({
     return () => subscription.unsubscribe();
   }, [watch, scheduleSave]);
 
-  // Warn before leaving with unsaved changes.
+  const latestSave = useRef(saveNow);
+  useEffect(() => {
+    latestSave.current = saveNow;
+  }, [saveNow]);
+
+  // Warn before closing the tab with unsaved changes. Going to another page saves them right away.
   useEffect(() => {
     const handler = (event: BeforeUnloadEvent) => {
       if (dirtySinceSave.current) event.preventDefault();
     };
     window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
+    return () => {
+      window.removeEventListener("beforeunload", handler);
+      if (dirtySinceSave.current) void latestSave.current();
+    };
   }, []);
 
   async function go(href: string | null) {

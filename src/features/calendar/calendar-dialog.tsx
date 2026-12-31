@@ -28,11 +28,12 @@ type Props = {
   overlaps: Overlap[];
   onClose: () => void;
   onSaved: (days: SavedDays) => void;
+  onLost: (message: string) => void;
 };
 
 const HEADING = "pr-10 text-[1.4375rem] leading-tight font-bold text-balance break-words outline-none";
 
-export function CalendarDialog({ schoolSlug, page, onPage, overlaps, onClose, onSaved }: Props) {
+export function CalendarDialog({ schoolSlug, page, onPage, overlaps, onClose, onSaved, onLost }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
 
@@ -40,19 +41,7 @@ export function CalendarDialog({ schoolSlug, page, onPage, overlaps, onClose, on
     onPage({ name: "FORM", start: { event, onlyDay, date: onlyDay ?? event.date, start: event.start, end: event.end } });
 
   function content() {
-    if (page.name === "FORM") {
-      return (
-        <EventForm
-          schoolSlug={schoolSlug}
-          start={page.start}
-          onCancel={close}
-          onSaved={(days) => {
-            close();
-            onSaved(days);
-          }}
-        />
-      );
-    }
+    if (page.name === "FORM") return <EventForm schoolSlug={schoolSlug} start={page.start} onSaved={onSaved} onLost={onLost} onClose={close} />;
     const { item, event } = page;
     if (page.name === "DETAILS" || !event) {
       return (
@@ -81,7 +70,7 @@ export function CalendarDialog({ schoolSlug, page, onPage, overlaps, onClose, on
 
   const isForm = page.name === "FORM";
   return (
-    <Dialog ref={dialog} labelledBy="event-heading" step={page.name} onClose={onClose} closeOutside={!isForm} className={isForm ? "w-154" : "w-108"}>
+    <Dialog ref={dialog} labelledBy="event-heading" step={page.name} onClose={onClose} closeOutside={!isForm} className={isForm ? "w-154 scroll-pb-20" : "w-108"}>
       {content()}
       <DialogClose dialog={dialog} />
     </Dialog>
@@ -117,7 +106,7 @@ function Details({ schoolSlug, item, event, overlaps, children }: { schoolSlug: 
           <span aria-hidden="true" className="mx-0.5 size-4 rounded-[4px] bg-(--kind)" />
           {kindLabel(item.kind)}
         </li>
-        {item.source.type === "CLUB" ? <Fact icon="star">From your Saved Activities</Fact> : null}
+        {item.source.type === "CLUB" ? <Fact icon="star">{item.source.edit ? "You run this club" : "From your Saved Activities"}</Fact> : null}
         {item.attendance ? <Fact icon="person">Attendance: {ATTENDANCE_OPTIONS.find((o) => o.value === item.attendance)!.label.toLowerCase()}</Fact> : null}
       </ul>
       {item.doubts.length > 0 ? (
@@ -135,9 +124,17 @@ function Details({ schoolSlug, item, event, overlaps, children }: { schoolSlug: 
       ))}
       <div className="flex flex-wrap gap-2.5 pt-1">
         {item.source.type === "CLUB" ? (
-          <Link href={`/s/${schoolSlug}/activities/${item.source.slug}`} className={buttonClass("primary")}>
-            Open the club’s page
-          </Link>
+          <>
+            <Link href={`/s/${schoolSlug}/${item.source.page}`} className={buttonClass("primary")}>
+              Open the club’s page
+            </Link>
+            {item.source.edit ? (
+              <Link href={`/s/${schoolSlug}/${item.source.edit}`} className={buttonClass("secondary")}>
+                <Icon name="pencil" />
+                Change
+              </Link>
+            ) : null}
+          </>
         ) : null}
         {children}
       </div>

@@ -3,6 +3,10 @@ import { CONNECTION_ERROR } from "@/lib/activities/errors";
 
 type Refused = { ok: false; message?: string; errors?: Record<string, string> };
 
+/** Puts the focus on the first answer that needs fixing. */
+export const focusFirstProblem = (form: HTMLFormElement | null) =>
+  form?.querySelector<HTMLElement>("input[aria-invalid], [aria-invalid] :is(input:not([type=hidden]), select)")?.focus();
+
 /**
  * Sends a form to a server action. When something is wrong, everything that was typed stays, and the
  * focus goes to the first answer that needs fixing.
@@ -12,7 +16,7 @@ export function useFormAction<Done extends { ok: true }>(send: (answers: FormDat
   const [problem, setProblem] = useState<Refused | null>(null);
   const [pending, startTransition] = useTransition();
   useEffect(() => {
-    if (problem?.errors) form.current?.querySelector<HTMLElement>("input[aria-invalid], [aria-invalid] :is(input:not([type=hidden]), select)")?.focus();
+    if (problem?.errors) focusFirstProblem(form.current);
   }, [problem]);
 
   function submit(event: FormEvent<HTMLFormElement>) {

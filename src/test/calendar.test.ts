@@ -129,7 +129,7 @@ describe("a club's meetings", () => {
       club("Kite Club", [{}]), club("Key Club", [varies]), club("Math Team", [{}, varies]), club("Cooking", [{ recurrence_type: "MONTHLY", weekdays: [4] }]),
       club("Chess Club", []), club("Book Club", [], [{}]),
     ];
-    expect(missingFromCalendar(clubs).map((c) => `${c.slug}${c.partly ? " partly" : ""}`)).toEqual(["key-club", "math-team partly", "cooking", "chess-club", "book-club partly"]);
+    expect(missingFromCalendar(clubs).map((c) => `${c.name}${c.partly ? " partly" : ""}`)).toEqual(["Key Club", "Math Team partly", "Cooking", "Chess Club", "Book Club partly"]);
     expect(itemsIn(WEEK, { clubs })).toHaveLength(2);
   });
   it("say it when the time isn't certain", () => {

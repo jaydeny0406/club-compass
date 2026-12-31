@@ -294,6 +294,14 @@ export async function loadEditors(schoolId: string, activityId: string): Promise
   };
 }
 
+/** The ids of the clubs a teacher or administrator runs. */
+export async function loadMyClubIds(schoolId: string, userId: string): Promise<Set<string>> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.from("activity_staff").select("activity_id").eq("school_id", schoolId).eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  return new Set(data.map((s) => s.activity_id));
+}
+
 /** Activities the signed-in staff member maintains. */
 export const listMyActivities = cache((schoolId: string, userId: string) => listSummaries(schoolId, userId));
 

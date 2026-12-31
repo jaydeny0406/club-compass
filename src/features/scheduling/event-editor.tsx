@@ -1,10 +1,11 @@
 "use client";
-import { useCallback, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CONNECTION_ERROR } from "@/lib/activities/errors";
 import clsx from "clsx";
 import { ChoiceGroup, SelectField, TextField, formDataToObject } from "@/components/forms/fields";
 import { TimeField } from "@/components/forms/time-field";
+import { saveStatusText, useAutosave } from "@/components/forms/use-autosave";
 import { Notice } from "@/components/ui/notice";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { addDays, utcToZoned } from "@/lib/dates/zoned";
@@ -19,7 +20,6 @@ import {
 } from "@/lib/activities/schedule";
 import { eventSchema, issuesToErrors } from "@/lib/validation/schedule";
 import { deleteEventAction, saveEventAction } from "./actions";
-import { rowStatusText, useRowAutosave } from "./use-row-autosave";
 
 type Props = { schoolSlug: string; activityId: string; events: ActivityEvent[]; timeZone: string; today: string };
 
@@ -146,34 +146,35 @@ function EventForm({
   const end = event?.ends_at ? utcToZoned(event.ends_at, timeZone) : null;
   const endDate = event?.all_day && end ? addDays(end.date, -1) : end?.date;
 
-  const read = useCallback(() => {
-    if (!formRef.current) return {};
-    const formData = new FormData(formRef.current);
-    const values = formDataToObject(formData);
-    values.all_day = formData.get("all_day") === "on";
-    values.show_on_calendar = formData.get("show_on_calendar") === "on";
-    return values;
-  }, []);
-  const validate = useCallback(
-    (values: Record<string, unknown>) => {
+  const { id, status, errors, schedule, finish, discard } = useAutosave({
+    initialId: event?.id ?? null,
+    read() {
+      if (!formRef.current) return null;
+      const formData = new FormData(formRef.current);
+      const values = formDataToObject(formData);
+      values.all_day = formData.get("all_day") === "on";
+      values.show_on_calendar = formData.get("show_on_calendar") === "on";
+      return values;
+    },
+    validate(values) {
       const result = eventSchema(timeZone).safeParse(values);
       return result.success ? {} : issuesToErrors(result.error.issues);
     },
-    [timeZone],
-  );
-  const save = useCallback(
-    async (id: string | null, values: Record<string, unknown>) => {
+    async save(id, values) {
       const res = await saveEventAction(schoolSlug, activityId, id, values);
       if (res.ok && res.id) onSaved?.(res.id);
       return res;
     },
-    [activityId, onSaved, schoolSlug],
-  );
-  const { id, status, errors, schedule, finish } = useRowAutosave({ initialId: event?.id ?? null, read, validate, save });
-  const statusText = rowStatusText(status);
+  });
+  const statusText = saveStatusText(status);
 
   async function finishEditing() {
     if (await finish()) onDone();
+  }
+  async function discardNew() {
+    const saved = await discard();
+    if (saved) await deleteEventAction(schoolSlug, activityId, saved).catch(() => null);
+    onDone();
   }
 
   // Required answers come first; everything after them is optional or already filled in.
@@ -224,7 +225,7 @@ function EventForm({
           Done
         </button>
         {!id ? (
-          <button type="button" className={buttonClass("ghost")} onClick={onDone}>
+          <button type="button" className={buttonClass("ghost")} onClick={() => void discardNew()}>
             Discard
           </button>
         ) : null}

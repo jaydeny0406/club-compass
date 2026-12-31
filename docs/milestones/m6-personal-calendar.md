@@ -74,6 +74,25 @@ What the checks found, all fixed:
 * An older browser test failed because it expected a test student without any saved clubs. It now looks
   only at the club it saves itself.
 
+## Changed on 2026-12-31
+
+* **No Save button.** Events save by themselves as soon as the title, day and times are filled in, and
+  after every change. The window always says whether everything is saved.
+* **A calendar for every account.** Teachers and administrators have one too, just as private. The clubs
+  a teacher runs are on it by themselves, with a "Change" button that opens the club form.
+* Meetings and events in the club form use the same code for saving now. "Discard" there also takes
+  back what was saved a moment before.
+
+Update an existing site with `npx supabase migration up`. It changes no answers.
+
+| Check | Result |
+| --- | --- |
+| Type check, lint, secret scan | pass |
+| Unit tests | 491 of 491 pass (16 new) |
+| Database tests | 300 of 300 pass (4 new) |
+| Production build | pass |
+| Browser tests (laptop and phone sizes) | 49 of 49 pass (2 new) |
+
 ## Not covered
 
 * Reminders, dragging events, and a connection with Google Calendar.

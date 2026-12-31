@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { getStep } from "@/lib/activities/questionnaire";
 import type { FormValues } from "@/lib/validation/activity";
@@ -31,6 +31,12 @@ function renderStep(stepNumber: number, defaults: FormValues = {}, isPublished =
 beforeEach(() => {
   saveMock.mockReset();
   saveMock.mockResolvedValue({ ok: true, savedAt: "2026-11-28T20:00:00.000Z" });
+});
+
+// Leaving the form saves what is still waiting. That belongs to the test that typed it.
+afterEach(async () => {
+  cleanup();
+  await new Promise((resolve) => setTimeout(resolve, 0));
 });
 
 describe("StepForm", () => {
@@ -120,6 +126,15 @@ describe("StepForm", () => {
     await user.click(screen.getByRole("button", { name: "Remove teacher, coach or sponsor 2" }));
     await waitFor(() => expect(saveMock).toHaveBeenCalled(), { timeout: 3000 });
     expect(saveMock.mock.calls.at(-1)?.[3]).toMatchObject({ sponsors: [{ name: "Ms. Patel", title: "" }] });
+  });
+
+  it("saves right away when someone goes to another page", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderStep(5);
+    await user.type(screen.getByLabelText("Name, teacher, coach or sponsor 1"), "Ms. Patel");
+    unmount();
+    await waitFor(() => expect(saveMock).toHaveBeenCalledOnce(), { timeout: 500 });
+    expect(saveMock.mock.lastCall?.[3]).toMatchObject({ sponsors: [{ name: "Ms. Patel", title: "" }] });
   });
 
   it("lists the ways to join, and only asks to describe one when it is “Other”", async () => {

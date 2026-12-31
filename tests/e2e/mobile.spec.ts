@@ -46,8 +46,7 @@ test("the calendar is a list on a phone, and its form fits", async ({ page }) =>
   const form = page.getByRole("dialog", { name: "Add event" });
   await form.getByText("Yes, every week").click();
   await expect(form.getByRole("checkbox", { name: "Wednesday" })).toBeVisible();
-  await form.getByRole("button", { name: "Save" }).scrollIntoViewIfNeeded();
-  await expect(form.getByRole("button", { name: "Save" })).toBeInViewport();
+  await expect(form.getByRole("button", { name: "Done" })).toBeInViewport({ ratio: 1 });
   await expectNoHorizontalScroll(page);
   await form.getByRole("button", { name: "Cancel" }).click();
   await expect(form).toHaveCount(0);

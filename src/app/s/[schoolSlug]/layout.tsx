@@ -13,9 +13,8 @@ export default async function SchoolLayout({ children, params }: LayoutProps<"/s
   const nav: NavItem[] = [
     { href: `${base}/explore`, label: "Explore" },
     { href: `${base}/saved`, label: "Saved Activities" },
+    { href: `${base}/calendar`, label: "Calendar" },
   ];
-  // A calendar is private, so only students have one.
-  if (role === "STUDENT") nav.push({ href: `${base}/calendar`, label: "Calendar" });
   if (canAccessArea(role, "staff")) nav.push({ href: `${base}/staff/activities`, label: "My Activities" });
   if (canAccessArea(role, "admin")) nav.push({ href: `${base}/admin`, label: "Admin" });
   nav.push({ href: `${base}/account`, label: "Account" });

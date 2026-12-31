@@ -26,7 +26,7 @@ activities 1──* activity_staff_invites  (editing access waiting for a teache
 schools 1──* directory_imports 1──* directory_import_items *──0..1 activities  (decision 012)
 activities 1──* activity_interests *──1 user_profiles   (one per student and academic year, decision 015)
 user_profiles 1──* student_plans *──* activities        (through student_plan_activities: the saved list)
-user_profiles 1──* personal_events                      (a student's own calendar, decision 016)
+user_profiles 1──* personal_events                      (everyone's own calendar, decision 016)
 user_profiles 1──* calendar_settings                    (one per school: what is switched off)
 schools 1──* school_hours, school_days_off              (they fill in the calendars, decision 016)
 
@@ -101,7 +101,7 @@ supplies a role.
 | Read own memberships / own user profile | ✓ | ✓ | ✓ |
 | Read other users' profiles | ✗ | ✗ | members of own school |
 | Anything in another school | ✗ | ✗ | ✗ |
-| Have a calendar | ✓ | ✗ | ✗ |
+| Have a private calendar | ✓ | ✓ | ✓ |
 | See or change someone else's calendar or saved list | ✗ | ✗ | ✗ |
 | Read the school's hours and days off | ✓ | ✓ | ✓ |
 | Change the school's hours and days off | ✗ | ✗ | ✓ |
@@ -197,7 +197,7 @@ A profile is **stale** when it has not been verified since the current year's `s
   /activities/[activitySlug]        STUDENT+  published profile view
   /account                          STUDENT+
   /saved, /compare                  Saved Activities (was /my-plan, which redirects), Compare
-  /calendar?week=2027-01-17         STUDENT only: their own week calendar (decision 016)
+  /calendar?week=2027-01-17         STUDENT+  your own private week calendar (decision 016)
   /staff                            layout: STAFF or ADMIN
     /activities                     My Activities
     /activities/new
@@ -226,7 +226,7 @@ src/
   proxy.ts                session refresh + signed-out redirect (Next 16 "proxy", formerly middleware)
   components/             presentational building blocks shared across features
     activity/             student-facing club page (decision 014), cards, badges
-    forms/                accessible field components for plain forms
+    forms/                accessible field components for plain forms, and saving by itself (use-autosave)
     layout/               school header navigation, sign-out button
     ui/                   notices and shared class names (buttons, inputs, cards)
   features/               server actions + interactive client components, per domain
@@ -234,7 +234,7 @@ src/
     activities/           queries, questionnaire actions, step form, step nav, review step
     scheduling/           meeting and event editors and their actions
     interest/             the "I'm interested" form and the teacher's list (decision 015)
-    calendar/             the student's week calendar: grid, list, event form (decision 016)
+    calendar/             everyone's week calendar: grid, list, event form (decision 016)
     school-hours/         the administrator's page for school hours and days off
     admin/                admin list filters (M7 adds assignment and invitations)
     import/               club document import: AI reader, practice reader, check screen (decision 012)
@@ -313,8 +313,8 @@ docs/                     this package, decisions, milestone reports
 
 | Threat | Mitigation |
 |---|---|
-| Another student reads my calendar or saved list | Owner-only RLS on those tables (`user_id = auth.uid()`), no staff/admin policies, pgTAP deny tests |
-| Staff or admin browses student schedules | No policy grants it; admin UI never queries those tables. Any future support tool must be a separate, audited, consent-based design |
+| Someone else reads my calendar or saved list | Owner-only RLS on those tables (`user_id = auth.uid()`), no staff/admin policies, pgTAP deny tests |
+| Staff or admin browses schedules | No policy grants it; admin UI never queries those tables. Any future support tool must be a separate, audited, consent-based design |
 | School A reads School B drafts or users | All policies scoped by `school_id` membership; composite FKs; cross-school pgTAP tests |
 | Self-promotion to STAFF/ADMIN | Memberships writable only by that school's admins; the claim RPC derives the role from the verified Google email domain and never grants ADMIN |
 | Service-role key leaks to browser | Only `NEXT_PUBLIC_SUPABASE_URL` and publishable key reach the client; secret scan in `npm run check` |

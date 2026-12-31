@@ -23,6 +23,8 @@ import { WeekList, scrollToDay } from "./week-list";
 
 type Props = {
   schoolSlug: string;
+  /** Teachers and administrators also see the clubs they run. */
+  isStudent: boolean;
   timeZone: string;
   /** At the school, when the page was made. */
   today: string;
@@ -37,8 +39,8 @@ function onReturn(check: () => void) {
   return () => document.removeEventListener("visibilitychange", check);
 }
 
-/** The student's own calendar, one week at a time. */
-export function CalendarView({ schoolSlug, timeZone, today: todayAtLoad, data, settings: savedSettings }: Props) {
+/** Someone's own calendar, one week at a time. */
+export function CalendarView({ schoolSlug, isStudent, timeZone, today: todayAtLoad, data, settings: savedSettings }: Props) {
   // Also right on a laptop that was closed yesterday with this page open.
   const today = useSyncExternalStore(onReturn, () => todayInZone(timeZone), () => todayAtLoad);
   const sunday = weekFromAddress(useSearchParams().get("week"), today);
@@ -92,6 +94,7 @@ export function CalendarView({ schoolSlug, timeZone, today: todayAtLoad, data, s
     setPage({ name: "DETAILS", item, event: source.type === "OWN" ? data.events.find((e) => e.id === source.id)! : null });
   }
   function add(date: string, minute?: number) {
+    setProblem(null);
     const [start, end] = minute === undefined ? ["", ""] : [timeOf(minute), timeOf(Math.min(minute + 60, DAY))];
     setPage({ name: "FORM", start: { event: null, onlyDay: null, date, start, end } });
   }
@@ -152,7 +155,10 @@ export function CalendarView({ schoolSlug, timeZone, today: todayAtLoad, data, s
       {data.events.length === 0 && data.clubs.length === 0 ? (
         <div className={`${cardClass} flex flex-wrap items-center justify-between gap-3 px-5 py-4`}>
           <p className="max-w-prose">
-            <b className="font-semibold">Nothing here yet.</b> Add what you already do, such as work or practice. Clubs you save show up here by themselves.
+            <b className="font-semibold">Nothing here yet.</b>{" "}
+            {isStudent
+              ? "Add what you already do, such as work or practice. Clubs you save show up here by themselves."
+              : "Add what you have planned. The clubs you run or save show up here by themselves."}
           </p>
           <Link href={`/s/${schoolSlug}/explore`} className={buttonClass("secondary", "sm")}>
             Explore activities
@@ -166,7 +172,7 @@ export function CalendarView({ schoolSlug, timeZone, today: todayAtLoad, data, s
       <ul aria-label="What the colors mean" className="flex flex-wrap gap-x-4.5 gap-y-1.5 px-0.5 text-sm text-ink-muted">
         <li className="flex items-center gap-1.5">
           <Icon name="star" filled className="text-cat-stem" />
-          From your Saved Activities
+          {isStudent ? "From your Saved Activities" : "Clubs you run or saved"}
         </li>
         {EVENT_KINDS.map((k) => (
           <li key={k.value} className="flex items-center gap-1.5" style={kindColors(k.value)}>
@@ -180,19 +186,29 @@ export function CalendarView({ schoolSlug, timeZone, today: todayAtLoad, data, s
         <p className="px-0.5 text-ink-muted">
           <b className="font-semibold text-ink">Not on your calendar:</b>{" "}
           {missing.map((club, i) => (
-            <span key={club.slug}>
+            <span key={club.page}>
               {i === 0 ? "" : i === missing.length - 1 ? " and " : ", "}
-              <Link href={`/s/${schoolSlug}/activities/${club.slug}`} className="font-medium text-brand underline underline-offset-2 hover:no-underline">
+              <Link href={`/s/${schoolSlug}/${club.page}`} className="font-medium text-brand underline underline-offset-2 hover:no-underline">
                 {club.name}
               </Link>
               {club.partly ? " (some meetings)" : ""}
             </span>
           ))}
-          . {missing.length === 1 ? "Its meeting times vary, so check with the club." : "Their meeting times vary, so check with the clubs."}
+          . {!isStudent ? "No fixed meeting times yet." : missing.length === 1 ? "Its meeting times vary, so check with the club." : "Their meeting times vary, so check with the clubs."}
         </p>
       ) : null}
 
-      {page ? <CalendarDialog schoolSlug={schoolSlug} page={page} onPage={setPage} overlaps={overlaps.flat()} onClose={() => setPage(null)} onSaved={showSaved} /> : null}
+      {page ? (
+        <CalendarDialog
+          schoolSlug={schoolSlug}
+          page={page}
+          onPage={setPage}
+          overlaps={overlaps.flat()}
+          onClose={() => setPage(null)}
+          onSaved={showSaved}
+          onLost={(message) => setProblem(`Your last change wasn’t saved. ${message}`)}
+        />
+      ) : null}
     </div>
   );
 }

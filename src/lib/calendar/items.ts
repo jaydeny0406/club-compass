@@ -1,4 +1,4 @@
-// What is on a student's calendar in one week: their own events, the regular meetings and dated events
+// What is on someone's calendar in one week: their own events, the regular meetings and dated events
 // of their clubs, school, and days off. The browser works this out for every week it shows, so going
 // to another week needs no loading.
 import type { ActivityRecord } from "@/lib/activities/records";
@@ -13,7 +13,7 @@ const DAY = 24 * 60;
 /** How long something without an end time is drawn. */
 const UNKNOWN_LENGTH = 60;
 
-/** An event a student entered. Times are "HH:MM"; an end at "00:00" is midnight at the end of the day. */
+/** An event someone entered. Times are "HH:MM"; an end at "00:00" is midnight at the end of the day. */
 export type OwnEvent = {
   id: string;
   title: string;
@@ -51,7 +51,8 @@ export type ClubEvent = Pick<ActivityEvent, "id" | "title" | "location" | "event
   deadline: boolean;
 };
 
-export type CalendarClub = { id: string; slug: string; name: string; meetings: ClubMeeting[]; events: ClubEvent[] };
+/** `page` is the address of its page, after "/s/nnhs/". `runs`: this person is one of its teachers. */
+export type CalendarClub = { id: string; name: string; page: string; runs: boolean; meetings: ClubMeeting[]; events: ClubEvent[] };
 export type SchoolHours = { weekday: number; start: string; end: string };
 export type DayOff = { id: string; name: string; from: string; to: string };
 
@@ -77,7 +78,8 @@ export type CalendarItem = {
   cancelled: boolean;
   deadline: boolean;
   attendance: AttendanceRequirement | null;
-  source: { type: "OWN"; id: string } | { type: "CLUB"; id: string; slug: string } | { type: "SCHOOL" };
+  /** `edit`: where its teacher changes it, for a teacher of the club. */
+  source: { type: "OWN"; id: string } | { type: "CLUB"; id: string; page: string; edit: string | null } | { type: "SCHOOL" };
 };
 
 export type CalendarDay = {
@@ -93,11 +95,14 @@ export type CalendarDay = {
 // ------------------------------------------------------------------------------------------------
 // Clubs
 // ------------------------------------------------------------------------------------------------
-export function toCalendarClub(record: ActivityRecord, timeZone: string): CalendarClub {
+export function toCalendarClub(record: ActivityRecord, timeZone: string, runs = false): CalendarClub {
+  const { id, slug, name } = record.activity;
   return {
-    id: record.activity.id,
-    slug: record.activity.slug,
-    name: record.activity.name,
+    id,
+    name,
+    // Students can't open a page that isn't published. Its teachers have the preview.
+    page: record.profile.status === "PUBLISHED" ? `activities/${slug}` : `staff/activities/${id}/preview`,
+    runs,
     meetings: record.meetings.map((m) => ({
       id: m.id, title: m.title, recurrence_type: m.recurrence_type, weekdays: m.weekdays, month_weeks: m.month_weeks, start_time: m.start_time,
       end_time: m.end_time, start_date: m.start_date, end_date: m.end_date, season: m.season, location: m.location,
@@ -131,11 +136,11 @@ function hasFixedTime(m: ClubMeeting): boolean {
 }
 
 /** Clubs that can't be drawn at all, or only some of their meetings ("partly"). */
-export function missingFromCalendar(clubs: CalendarClub[]): { slug: string; name: string; partly: boolean }[] {
+export function missingFromCalendar(clubs: CalendarClub[]): { page: string; name: string; partly: boolean }[] {
   return clubs.flatMap((club) => {
     const drawn = club.meetings.filter(hasFixedTime).length;
     if (drawn > 0 && drawn === club.meetings.length) return [];
-    return [{ slug: club.slug, name: club.name, partly: drawn + club.events.length > 0 }];
+    return [{ page: club.page, name: club.name, partly: drawn + club.events.length > 0 }];
   });
 }
 
@@ -164,6 +169,11 @@ function meetsOn(m: ClubMeeting, date: string, year: SchoolYear): boolean {
   return !first || weeksBetween(first, date) % 2 === 0;
 }
 
+/** Step 3 of the form has the meeting times, and step 4 the events. */
+const clubSource = (club: CalendarClub, step: 3 | 4): CalendarItem["source"] => ({
+  type: "CLUB", id: club.id, page: club.page, edit: club.runs ? `staff/activities/${club.id}/edit?step=${step}` : null,
+});
+
 function meetingItem(club: CalendarClub, m: ClubMeeting, date: string, year: SchoolYear): CalendarItem {
   const start = minutesOf(m.start_time!);
   const doubts: Doubt[] = [];
@@ -173,7 +183,7 @@ function meetingItem(club: CalendarClub, m: ClubMeeting, date: string, year: Sch
   return {
     key: `${m.id}:${date}`, day: date, start, end: m.end_time ? minutesOf(m.end_time) : Math.min(start + UNKNOWN_LENGTH, DAY), allDay: false,
     title: club.name, detail: m.title, place: m.location, kind: "CLUB", doubts, cancelled: false, deadline: false,
-    attendance: m.attendance_requirement, source: { type: "CLUB", id: club.id, slug: club.slug },
+    attendance: m.attendance_requirement, source: clubSource(club, 3),
   };
 }
 
@@ -189,12 +199,12 @@ function clubEventItem(club: CalendarClub, e: ClubEvent, date: string): Calendar
     key: `${e.id}:${date}`, day: date, start: e.allDay ? 0 : start, end: e.allDay ? DAY : end, allDay: e.allDay,
     title: named ? e.title : `${club.name}: ${e.title}`, detail: e.span, place: e.location, kind: "CLUB", doubts,
     cancelled: e.event_status === "CANCELLED", deadline: e.deadline, attendance: e.attendance_requirement,
-    source: { type: "CLUB", id: club.id, slug: club.slug },
+    source: clubSource(club, 4),
   };
 }
 
 // ------------------------------------------------------------------------------------------------
-// The student's own events
+// Someone's own events
 // ------------------------------------------------------------------------------------------------
 /** The first of these weekdays on or after a day. */
 export const firstDayFrom = (date: string, weekdays: number[]): string =>

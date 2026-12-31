@@ -1,10 +1,20 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ACCOUNTS, signIn } from "./helpers";
+import { takeOffSavedList } from "./test-data";
 
 test.describe.configure({ mode: "serial" });
 
 /** Titles of the seeded demo clubs only, so activities added locally don't affect these tests. */
 const cardTitles = (page: Page) => page.locator("main ul > li article :is(h2, h3)").filter({ hasText: /^Science (Bowl|Olympiad)$/ });
+
+/** The club that the tests save. The student may have other clubs on the list already. */
+const olympiad = (page: Page) => cardTitles(page).filter({ hasText: "Science Olympiad" });
+
+let putBack = async () => {};
+test.beforeAll(async () => {
+  putBack = await takeOffSavedList(ACCOUNTS.student, "science-olympiad");
+});
+test.afterAll(() => putBack());
 
 async function openExplore(page: Page, query = "") {
   await page.goto(`/s/nnhs/explore${query}`);
@@ -114,7 +124,7 @@ test("students save activities to a private Saved Activities list", async ({ pag
   await page.getByRole("link", { name: "Saved Activities" }).click();
   await expect(page).toHaveURL(/\/saved$/);
   await expect(page.getByRole("heading", { name: "Saved Activities" })).toBeVisible();
-  await expect(cardTitles(page)).toHaveText(["Science Olympiad"]);
+  await expect(olympiad(page)).toBeVisible();
   await expect(page.getByRole("region", { name: /^Saved \(\d+\)$/ })).toContainText("Only you can see this list.");
   // Old "My Plan" links still work.
   await page.goto("/s/nnhs/my-plan");
@@ -126,14 +136,14 @@ test("students save activities to a private Saved Activities list", async ({ pag
   await signIn(otherPage, ACCOUNTS.otherStudent);
   await otherPage.goto("/s/nnhs/saved");
   await expect(otherPage.getByRole("heading", { name: "Saved Activities" })).toBeVisible();
-  await expect(cardTitles(otherPage)).toHaveCount(0);
+  await expect(olympiad(otherPage)).toHaveCount(0);
   await other.close();
 
   // Unsave from Saved Activities.
   const unsave = page.getByRole("button", { name: "Save Science Olympiad to Saved Activities" });
   await expect(unsave).toHaveAttribute("data-ready", "true");
   await unsave.click();
-  await expect(cardTitles(page)).toHaveCount(0);
+  await expect(olympiad(page)).toHaveCount(0);
 });
 
 test("students compare activities side by side", async ({ page }) => {
