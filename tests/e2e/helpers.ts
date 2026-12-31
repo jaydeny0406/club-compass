@@ -10,6 +10,7 @@ export const ACCOUNTS = {
   teacher: "teacher@naperville203.org",
   admin: "admin@naperville203.org",
   riverbendAdmin: "admin@riverbend-hs.test",
+  riverbendStudent: "student@stu.riverbend-hs.test",
 } as const;
 
 /** Signs in through the local-only test-account form. */

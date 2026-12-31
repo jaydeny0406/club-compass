@@ -1,5 +1,6 @@
 // Hours per week, worked out from the meeting times so nobody has to add them up. When the schedule
 // changes during the year, students see the range from the lightest to the busiest weeks.
+import { minutesOf } from "@/lib/dates/time-step";
 import { addDays } from "@/lib/dates/zoned";
 import type { Season } from "./catalog";
 import { NOT_PROVIDED } from "./format";
@@ -23,7 +24,6 @@ export type WeeklyHours = {
 /** Two meeting times that start a week or two apart shouldn't make a range. */
 const LIGHT_WEEKS_MIN_DAYS = 28;
 
-const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 const daysIn = ({ from, to }: Period) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
 const toHalfHours = (minutes: number) => Math.max(0.5, Math.round(minutes / 30) / 2);
 
@@ -58,8 +58,11 @@ function seasonPeriod(season: Exclude<Season, "YEAR_ROUND">, year: SchoolYear): 
   }
 }
 
-/** The form starts with the school year's dates, so the season only counts until someone changes them. */
-function activePeriod(m: MeetingTimes, year: SchoolYear): Period {
+/**
+ * When a meeting is running. The form starts with the school year's dates, so the season only counts
+ * until someone changes them.
+ */
+export function activePeriod(m: MeetingTimes, year: SchoolYear): Period {
   const ownDates = (m.start_date && m.start_date !== year.startDate) || (m.end_date && m.end_date !== year.endDate);
   if (m.season && m.season !== "YEAR_ROUND" && !ownDates) return seasonPeriod(m.season, year);
   return { from: m.start_date ?? year.startDate, to: addDays(m.end_date ?? year.endDate, 1) };

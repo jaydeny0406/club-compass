@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireArea } from "@/lib/auth/session";
 import { listPublishedActivities, loadTaxonomy } from "@/features/activities/queries";
 import { loadSavedActivityIds } from "@/features/plans/queries";
+import { loadSchoolHours } from "@/features/school-hours/queries";
 import { SaveButton } from "@/features/plans/save-button";
 import { CompareToggle } from "@/features/compare/compare-selection";
 import { ExploreControls } from "@/features/explore/explore-controls";
@@ -17,13 +18,14 @@ export default async function ExplorePage({ params, searchParams }: PageProps<"/
   const { schoolSlug } = await params;
   const query = parseExploreQuery(await searchParams);
   const { school, user } = await requireArea(schoolSlug, "student");
-  const [all, taxonomy, saved] = await Promise.all([
+  const [all, taxonomy, saved, schoolHours] = await Promise.all([
     listPublishedActivities(school.id),
     loadTaxonomy(school.id),
     loadSavedActivityIds(school.id, user.id),
+    loadSchoolHours(school.id),
   ]);
   const today = todayInZone(school.timezone);
-  const results = exploreActivities(all, query, school.timezone, today);
+  const results = exploreActivities(all, query, school.timezone, today, schoolHours);
   const counts = categoryCounts(all);
   const filtered = activeFilterCount(query) > 0 || query.q !== "";
 

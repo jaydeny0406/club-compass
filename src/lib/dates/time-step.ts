@@ -17,6 +17,13 @@ export function isOnTimeStep(time: string): boolean {
   return Number(minute) % TIME_STEP_MINUTES === 0 && Number(second) === 0;
 }
 
+/** "15:30" or "15:30:00" -> 930 minutes after midnight */
+export const minutesOf = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** 930 -> "15:30". The midnight at the end of a day (1440) is "00:00". */
+export const timeOf = (minutes: number): string =>
+  `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
 /** "15:30" -> { hour: "3", minute: "30", period: "PM" } */
 export function splitTime(time: string): TimeParts {
   const [h, minute] = time.split(":") as [string, string];

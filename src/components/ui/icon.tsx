@@ -11,6 +11,12 @@ const SHAPES = {
   ),
   book: <path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM4 19V5" />,
   brush: <path d="M20 4L10 14M8 13c-3 0-4 2-4 4s-1 3-2 3c5 1 9 0 9-4 0-1.7-1.3-3-3-3z" />,
+  calendar: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" />
+    </>
+  ),
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   clock: (
     <>
@@ -52,6 +58,7 @@ const SHAPES = {
       <path d="M17 7h.01" />
     </>
   ),
+  left: <path d="M15 5l-7 7 7 7" />,
   link: <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />,
   lock: (
     <>
@@ -81,7 +88,10 @@ const SHAPES = {
       <circle cx="12" cy="9.5" r="2.5" />
     </>
   ),
+  plus: <path d="M12 5v14M5 12h14" />,
   question: <path d="M8.5 9.2a3.5 3.5 0 1 1 5.2 3c-1.1.7-1.7 1.3-1.7 2.6M12 19h.01" />,
+  repeat: <path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H20M17 3l3 3-3 3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H4M7 21l-3-3 3-3" />,
+  right: <path d="M9 5l7 7-7 7" />,
   shield: <path d="M12 3l7.5 3v5.5c0 4.7-3.2 7.8-7.5 9.5-4.3-1.7-7.5-4.8-7.5-9.5V6zM9 12l2.2 2.2L15.2 10" />,
   smile: (
     <>
@@ -97,6 +107,7 @@ const SHAPES = {
     </>
   ),
   trophy: <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4.5 3 5M17 6h3c0 3-1 4.5-3 5" />,
+  warning: <path d="M12 8v5M12 16.5h.01M10.3 3.9L2.4 17.5a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />,
 } as const;
 
 export type IconName = keyof typeof SHAPES;

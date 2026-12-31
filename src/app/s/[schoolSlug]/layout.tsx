@@ -14,6 +14,8 @@ export default async function SchoolLayout({ children, params }: LayoutProps<"/s
     { href: `${base}/explore`, label: "Explore" },
     { href: `${base}/saved`, label: "Saved Activities" },
   ];
+  // A calendar is private, so only students have one.
+  if (role === "STUDENT") nav.push({ href: `${base}/calendar`, label: "Calendar" });
   if (canAccessArea(role, "staff")) nav.push({ href: `${base}/staff/activities`, label: "My Activities" });
   if (canAccessArea(role, "admin")) nav.push({ href: `${base}/admin`, label: "Admin" });
   nav.push({ href: `${base}/account`, label: "Account" });
@@ -28,16 +30,17 @@ export default async function SchoolLayout({ children, params }: LayoutProps<"/s
               <span className="text-xs font-semibold uppercase tracking-wide text-brand">Club Compass</span>
               <span className="font-semibold">{school.name}</span>
             </Link>
-            <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand-strong sm:hidden">
-              {ROLE_LABEL[role]}
-            </span>
+            <div className="flex shrink-0 items-center gap-1 sm:hidden">
+              <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand-strong">{ROLE_LABEL[role]}</span>
+              <SignOutButton />
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <SchoolNav items={nav} />
             <span className="hidden rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand-strong sm:inline">
               {ROLE_LABEL[role]}
             </span>
-            <SignOutButton />
+            <SignOutButton className="hidden sm:block" />
           </div>
         </div>
       </header>

@@ -115,7 +115,7 @@ test("students save activities to a private Saved Activities list", async ({ pag
   await expect(page).toHaveURL(/\/saved$/);
   await expect(page.getByRole("heading", { name: "Saved Activities" })).toBeVisible();
   await expect(cardTitles(page)).toHaveText(["Science Olympiad"]);
-  await expect(page.getByRole("region", { name: "Saved (1)" })).toContainText("Only you can see this list.");
+  await expect(page.getByRole("region", { name: /^Saved \(\d+\)$/ })).toContainText("Only you can see this list.");
   // Old "My Plan" links still work.
   await page.goto("/s/nnhs/my-plan");
   await expect(page).toHaveURL(/\/saved$/);
@@ -125,14 +125,15 @@ test("students save activities to a private Saved Activities list", async ({ pag
   const otherPage = await other.newPage();
   await signIn(otherPage, ACCOUNTS.otherStudent);
   await otherPage.goto("/s/nnhs/saved");
-  await expect(otherPage.getByText("You haven't saved any activities yet.")).toBeVisible();
+  await expect(otherPage.getByRole("heading", { name: "Saved Activities" })).toBeVisible();
+  await expect(cardTitles(otherPage)).toHaveCount(0);
   await other.close();
 
   // Unsave from Saved Activities.
   const unsave = page.getByRole("button", { name: "Save Science Olympiad to Saved Activities" });
   await expect(unsave).toHaveAttribute("data-ready", "true");
   await unsave.click();
-  await expect(page.getByText("You haven't saved any activities yet.")).toBeVisible();
+  await expect(cardTitles(page)).toHaveCount(0);
 });
 
 test("students compare activities side by side", async ({ page }) => {

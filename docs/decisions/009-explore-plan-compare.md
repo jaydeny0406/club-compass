@@ -12,6 +12,9 @@ Confirmed by the product owner on 2026-11-29.
 >
 > **Updated 2026-12-26 (decision 015):** Saved Activities also shows the clubs a student is interested
 > in, on top. Only that list is visible to the clubs' teachers. The saved list stays private.
+>
+> **Updated 2026-12-30 (decision 016):** "time of day" goes by the school's own hours, which an
+> administrator enters on "School hours". The bell times below count until then.
 
 **Explore (Milestone 4)**
 * Filters: category (shown as color-coded buttons with counts), type, meeting day, time of day,

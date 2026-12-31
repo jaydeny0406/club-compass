@@ -4,6 +4,7 @@ import { requireArea } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { listSchoolActivities } from "@/features/activities/queries";
 import { findUnfinishedImport } from "@/features/import/queries";
+import { loadSchoolHours } from "@/features/school-hours/queries";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { adminFilterHref, findAdminFilter } from "@/features/admin/activity-filters";
 
@@ -13,10 +14,11 @@ export default async function AdminHome({ params }: PageProps<"/s/[schoolSlug]/a
   const { schoolSlug } = await params;
   const { school } = await requireArea(schoolSlug, "admin");
   const supabase = await createSupabaseServerClient();
-  const [{ data: members }, everything, unfinished] = await Promise.all([
+  const [{ data: members }, everything, unfinished, hours] = await Promise.all([
     supabase.from("school_memberships").select("role").eq("school_id", school.id).eq("is_active", true),
     listSchoolActivities(school.id),
     findUnfinishedImport(school.id),
+    loadSchoolHours(school.id),
   ]);
   const activities = everything.filter((a) => !a.inOpenImport);
   const byRole = (role: string) => (members ?? []).filter((m) => m.role === role).length;
@@ -62,6 +64,21 @@ export default async function AdminHome({ params }: PageProps<"/s/[schoolSlug]/a
         </div>
         <Link href={unfinished ? `/s/${schoolSlug}/admin/import/${unfinished.id}` : `/s/${schoolSlug}/admin/import`} className={buttonClass("secondary")}>
           {unfinished ? "Continue the import" : "Import clubs"}
+        </Link>
+      </section>
+      <section aria-labelledby="school-hours" className={`${cardClass} flex flex-wrap items-center justify-between gap-4 p-5`}>
+        <div className="max-w-prose space-y-1">
+          <h2 id="school-hours" className="text-lg font-semibold">
+            School hours and days off
+          </h2>
+          <p className="text-sm text-ink-muted">
+            {hours.length > 0
+              ? "They fill in every student’s calendar. Add the days off before each school year."
+              : "Not entered yet. Once you add them, every student’s calendar shows when there is school."}
+          </p>
+        </div>
+        <Link href={`/s/${schoolSlug}/admin/school-hours`} className={buttonClass(hours.length > 0 ? "secondary" : "primary")}>
+          {hours.length > 0 ? "Change school hours" : "Enter school hours"}
         </Link>
       </section>
       <section aria-labelledby="people-stats" className="space-y-3">

@@ -263,7 +263,7 @@ function MeetingForm({
       )}
       <TextField idPrefix={idPrefix} name="title" label="Name (optional)" help='For example "Practice" or "Build sessions".' defaultValue={meeting?.title} maxLength={80} error={errors.title} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField idPrefix={idPrefix} type="date" name="start_date" label="First date" help="Leave as the school year unless this schedule is seasonal." defaultValue={meeting ? meeting.start_date : yearStart} error={errors.start_date} />
+        <TextField idPrefix={idPrefix} type="date" name="start_date" label="First date" help={recurrence === "BIWEEKLY" ? "Enter the day of the first meeting, so students’ calendars show the right weeks." : "Leave as the school year unless this schedule is seasonal."} defaultValue={meeting ? meeting.start_date : yearStart} error={errors.start_date} />
         <TextField idPrefix={idPrefix} type="date" name="end_date" label="Last date" defaultValue={meeting ? meeting.end_date : yearEnd} error={errors.end_date} />
       </div>
       <SelectField idPrefix={idPrefix} name="season" label="Season (optional)" placeholder="Not seasonal" options={SEASON_OPTIONS} defaultValue={meeting?.season} error={errors.season} />

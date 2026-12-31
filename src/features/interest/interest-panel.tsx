@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ChoiceGroup, TextField } from "@/components/forms/fields";
+import { Dialog } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
 import { Notice } from "@/components/ui/notice";
 import { clubButtonClass } from "@/components/ui/styles";
@@ -36,9 +37,6 @@ export function InterestPanel({ schoolSlug, activityId, activityName, student }:
   useEffect(() => setReady(true), []);
   const sent = student?.sent ?? null;
 
-  useEffect(() => {
-    if (open) dialog.current?.showModal();
-  }, [open]);
   // Go to the first answer that needs fixing, and after sending to the confirmation.
   useEffect(() => {
     if (problem?.errors) form.current?.querySelector<HTMLElement>("input[aria-invalid], [aria-invalid] input")?.focus();
@@ -109,13 +107,7 @@ export function InterestPanel({ schoolSlug, activityId, activityName, student }:
       {problem?.message && !open ? <Notice tone="danger">{problem.message}</Notice> : null}
 
       {open ? (
-        <dialog
-          ref={dialog}
-          onClose={() => setOpen(false)}
-          aria-labelledby="interest-title"
-          style={CLUB_COLORS}
-          className="m-auto max-h-[calc(100dvh-1.5rem)] w-[min(34rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl bg-surface text-base text-ink shadow-xl backdrop:bg-ink/55"
-        >
+        <Dialog ref={dialog} labelledBy="interest-title" onClose={() => setOpen(false)} style={CLUB_COLORS} className="w-136">
           <form ref={form} onSubmit={submit} noValidate className="space-y-5 p-5 sm:p-6.5">
             <div className="space-y-2.5">
               <h2 id="interest-title" className="border-b-2 border-club pb-3 text-[1.4375rem] leading-tight font-semibold">
@@ -160,7 +152,7 @@ export function InterestPanel({ schoolSlug, activityId, activityName, student }:
               </button>
             </div>
           </form>
-        </dialog>
+        </Dialog>
       ) : null}
     </div>
   );

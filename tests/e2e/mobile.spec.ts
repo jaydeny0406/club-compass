@@ -30,6 +30,29 @@ test("the interest form fits on a phone", async ({ page }) => {
   await expect(form).toHaveCount(0);
 });
 
+test("the calendar is a list on a phone, and its form fits", async ({ page }) => {
+  await signIn(page, ACCOUNTS.student);
+  await page.goto("/s/nnhs/calendar?week=2027-01-17");
+  const add = page.getByRole("button", { name: "Add event" });
+  await expect(add).toHaveAttribute("data-ready", "true");
+  // The whole menu fits, and the days are below each other.
+  await expect(page.getByRole("link", { name: "Account" })).toBeInViewport({ ratio: 1 });
+  const top = async (name: string) => (await page.getByRole("region", { name }).boundingBox())!.y;
+  expect(await top("Tuesday, Jan 19")).toBeGreaterThan(await top("Monday, Jan 18"));
+  await expect(page.getByRole("region", { name: "Tuesday, Jan 19" })).toContainText("7:45 AM–3:10 PM");
+  await expectNoHorizontalScroll(page);
+
+  await add.click();
+  const form = page.getByRole("dialog", { name: "Add event" });
+  await form.getByText("Yes, every week").click();
+  await expect(form.getByRole("checkbox", { name: "Wednesday" })).toBeVisible();
+  await form.getByRole("button", { name: "Save" }).scrollIntoViewIfNeeded();
+  await expect(form.getByRole("button", { name: "Save" })).toBeInViewport();
+  await expectNoHorizontalScroll(page);
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await expect(form).toHaveCount(0);
+});
+
 test("staff can use the questionnaire on a phone", async ({ page }) => {
   await signIn(page, ACCOUNTS.sponsor);
   for (const step of [1, 2, 3, 4, 5, 6, 7]) {

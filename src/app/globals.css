@@ -22,6 +22,10 @@
   --color-warning-soft: #fef9c3;
   --color-danger: #b91c1c;
   --color-danger-soft: #fee2e2;
+  --color-danger-tint: #fff5f5;
+  /* School time on the calendar. */
+  --color-school: #eef1f6;
+  --color-school-line: #dbe1ea;
 
   --color-cat-stem: #1d4ed8;
   --color-cat-stem-soft: #dbeafe;
@@ -98,6 +102,15 @@ body {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* The student's calendar (features/calendar): a line for every hour, and red stripes on exactly the
+   part of an event that overlaps with another one. */
+.hour-lines {
+  background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--hour) - 1px), #eceff5 calc(var(--hour) - 1px) var(--hour));
+}
+.overlap-stripes {
+  background: repeating-linear-gradient(135deg, rgb(220 38 38 / 0.27) 0 5px, rgb(220 38 38 / 0.09) 5px 10px);
 }
 
 /* Scrollable hour and minute lists (components/forms/time-field.tsx). */

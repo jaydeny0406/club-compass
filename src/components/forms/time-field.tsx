@@ -5,9 +5,6 @@ import { buttonClass, inputClass } from "@/components/ui/styles";
 import { HOUR_CHOICES, MINUTE_CHOICES, joinTime, splitTime, type Period, type TimeParts } from "@/lib/dates/time-step";
 import { RequiredTag } from "./required-tag";
 
-// Most activities meet after school, so an empty time starts on PM.
-const EMPTY: TimeParts = { hour: "", minute: "", period: "PM" };
-
 /**
  * Time of day without typing: scroll and click an hour and a minute (5-minute steps), and pick AM or
  * PM from a dropdown. Submits 24-hour "HH:MM" under `name`, or "" when no time is chosen.
@@ -22,6 +19,10 @@ export function TimeField({
   defaultValue,
   error,
   required,
+  clearable = !required,
+  // Most activities meet after school.
+  emptyPeriod = "PM",
+  onChange,
   onClear,
 }: {
   idPrefix: string;
@@ -31,12 +32,23 @@ export function TimeField({
   defaultValue?: string | null;
   error?: string;
   required?: boolean;
+  clearable?: boolean;
+  /** What an empty time starts on. */
+  emptyPeriod?: Period;
+  /** Called with the new "HH:MM", or "" as long as the minute is missing. */
+  onChange?: (value: string) => void;
   /** Clearing is a button press, not a form change event, so autosaving forms listen here. */
   onClear?: () => void;
 }) {
-  const [parts, setParts] = useState<TimeParts>(() => (defaultValue ? splitTime(defaultValue) : EMPTY));
+  const empty: TimeParts = { hour: "", minute: "", period: emptyPeriod };
+  const [parts, setParts] = useState(defaultValue ? splitTime(defaultValue) : empty);
   const value = joinTime(parts);
   const id = `${idPrefix}-${name}`;
+
+  function change(next: TimeParts) {
+    setParts(next);
+    onChange?.(joinTime(next));
+  }
 
   const list = (part: "hour" | "minute", caption: string, choices: string[]) => (
     <label className="w-16 space-y-1 text-center text-xs text-ink-muted">
@@ -47,7 +59,7 @@ export function TimeField({
         onChange={(e) => {
           const chosen = e.currentTarget.value;
           // Choosing an hour first means "on the hour" until a minute is picked.
-          setParts((p) => ({ ...p, [part]: chosen, ...(part === "hour" && !p.minute ? { minute: "00" } : {}) }));
+          change({ ...parts, [part]: chosen, ...(part === "hour" && !parts.minute ? { minute: "00" } : {}) });
         }}
         className="time-list"
       >
@@ -78,22 +90,19 @@ export function TimeField({
             <span className="block">AM or PM</span>
             <select
               value={parts.period}
-              onChange={(e) => {
-                const period = e.currentTarget.value as Period;
-                setParts((p) => ({ ...p, period }));
-              }}
+              onChange={(e) => change({ ...parts, period: e.currentTarget.value as Period })}
               className={inputClass}
             >
               <option value="AM">AM</option>
               <option value="PM">PM</option>
             </select>
           </label>
-          {!required && (parts.hour || parts.minute) ? (
+          {clearable && (parts.hour || parts.minute) ? (
             <button
               type="button"
               className={buttonClass("ghost", "sm", "w-full")}
               onClick={() => {
-                setParts(EMPTY);
+                change(empty);
                 onClear?.();
               }}
             >

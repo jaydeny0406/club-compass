@@ -1,0 +1,227 @@
+import { useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { Dialog, DialogClose } from "@/components/ui/dialog";
+import { Icon, type IconName } from "@/components/ui/icon";
+import { Notice } from "@/components/ui/notice";
+import { buttonClass } from "@/components/ui/styles";
+import { CONNECTION_ERROR } from "@/lib/activities/errors";
+import { ATTENDANCE_OPTIONS } from "@/lib/activities/schedule";
+import type { CalendarItem, OwnEvent } from "@/lib/calendar/items";
+import { kindColors, kindLabel } from "@/lib/calendar/kinds";
+import type { Overlap } from "@/lib/calendar/overlaps";
+import { formatDay } from "@/lib/calendar/week";
+import { DOUBT_TEXT, itemTime, repeatText } from "@/lib/calendar/words";
+import { deleteEventAction } from "./actions";
+import { EventForm, type EventStart, type SavedDays } from "./event-form";
+import { OverlapText } from "./overlap-text";
+
+/** What the window on top of the calendar shows. `event` is null for a club, which only teachers change. */
+export type DialogPage =
+  | { name: "DETAILS" | "CHANGE" | "DELETE"; item: CalendarItem; event: OwnEvent | null }
+  | { name: "FORM"; start: EventStart };
+
+type Props = {
+  schoolSlug: string;
+  page: DialogPage;
+  onPage: (page: DialogPage) => void;
+  /** Everything that overlaps in the week that is shown. */
+  overlaps: Overlap[];
+  onClose: () => void;
+  onSaved: (days: SavedDays) => void;
+};
+
+const HEADING = "pr-10 text-[1.4375rem] leading-tight font-bold text-balance break-words outline-none";
+
+export function CalendarDialog({ schoolSlug, page, onPage, overlaps, onClose, onSaved }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = () => dialog.current?.close();
+
+  const change = (event: OwnEvent, onlyDay: string | null) =>
+    onPage({ name: "FORM", start: { event, onlyDay, date: onlyDay ?? event.date, start: event.start, end: event.end } });
+
+  function content() {
+    if (page.name === "FORM") {
+      return (
+        <EventForm
+          schoolSlug={schoolSlug}
+          start={page.start}
+          onCancel={close}
+          onSaved={(days) => {
+            close();
+            onSaved(days);
+          }}
+        />
+      );
+    }
+    const { item, event } = page;
+    if (page.name === "DETAILS" || !event) {
+      return (
+        <Details schoolSlug={schoolSlug} item={item} event={event} overlaps={overlaps.filter((o) => o.a.key === item.key || o.b.key === item.key)}>
+          {event ? (
+            <>
+              <button type="button" onClick={() => (event.weekdays.length > 0 ? onPage({ ...page, name: "CHANGE" }) : change(event, null))} className={buttonClass("primary")}>
+                <Icon name="pencil" />
+                Change
+              </button>
+              <button type="button" onClick={() => onPage({ ...page, name: "DELETE" })} className={buttonClass("danger")}>
+                Delete
+              </button>
+            </>
+          ) : null}
+        </Details>
+      );
+    }
+    if (page.name === "CHANGE") {
+      return (
+        <WhichDays title={`Change “${event.title}”`} question="It repeats every week. What do you want to change?" day={item.day} event={event} onChoose={(day) => change(event, day)} />
+      );
+    }
+    return <DeleteEvent schoolSlug={schoolSlug} item={item} event={event} onDone={close} />;
+  }
+
+  const isForm = page.name === "FORM";
+  return (
+    <Dialog ref={dialog} labelledBy="event-heading" step={page.name} onClose={onClose} closeOutside={!isForm} className={isForm ? "w-154" : "w-108"}>
+      {content()}
+      <DialogClose dialog={dialog} />
+    </Dialog>
+  );
+}
+
+function Fact({ icon, children }: { icon: IconName; children: React.ReactNode }) {
+  return (
+    <li className="flex gap-2.5">
+      <Icon name={icon} className="mt-0.5 text-lg text-ink-muted" />
+      <span className="min-w-0 break-words">{children}</span>
+    </li>
+  );
+}
+
+function Details({ schoolSlug, item, event, overlaps, children }: { schoolSlug: string; item: CalendarItem; event: OwnEvent | null; overlaps: Overlap[]; children: React.ReactNode }) {
+  return (
+    <div className="space-y-4 p-5 sm:p-6.5">
+      <div>
+        <h2 id="event-heading" tabIndex={-1} className={HEADING}>
+          {item.title}
+        </h2>
+        {item.detail ? <p className="mt-1 text-ink-muted">{item.detail}</p> : null}
+      </div>
+      <ul className="space-y-2">
+        <Fact icon="clock">
+          {formatDay(item.day)} · {itemTime(item)}
+          {item.cancelled ? <b className="font-semibold text-danger"> · Cancelled</b> : null}
+        </Fact>
+        {event && event.weekdays.length > 0 ? <Fact icon="repeat">{repeatText(event)}</Fact> : null}
+        {item.place ? <Fact icon="place">{item.place}</Fact> : null}
+        <li className="flex items-center gap-2.5" style={kindColors(item.kind)}>
+          <span aria-hidden="true" className="mx-0.5 size-4 rounded-[4px] bg-(--kind)" />
+          {kindLabel(item.kind)}
+        </li>
+        {item.source.type === "CLUB" ? <Fact icon="star">From your Saved Activities</Fact> : null}
+        {item.attendance ? <Fact icon="person">Attendance: {ATTENDANCE_OPTIONS.find((o) => o.value === item.attendance)!.label.toLowerCase()}</Fact> : null}
+      </ul>
+      {item.doubts.length > 0 ? (
+        <div className="space-y-1 rounded-lg bg-canvas px-3.5 py-2.5 text-[0.9375rem]">
+          {item.doubts.map((doubt) => (
+            <p key={doubt}>{DOUBT_TEXT[doubt]}</p>
+          ))}
+        </div>
+      ) : null}
+      {overlaps.map((o) => (
+        <p key={`${o.a.key}${o.b.key}`} className="flex gap-2 rounded-lg border border-danger bg-danger-tint px-3.5 py-2.5 font-semibold text-danger">
+          <Icon name="warning" className="mt-0.5 text-lg" />
+          <OverlapText item={item} overlap={o} />
+        </p>
+      ))}
+      <div className="flex flex-wrap gap-2.5 pt-1">
+        {item.source.type === "CLUB" ? (
+          <Link href={`/s/${schoolSlug}/activities/${item.source.slug}`} className={buttonClass("primary")}>
+            Open the club’s page
+          </Link>
+        ) : null}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const CHOICE = "block w-full rounded-lg border border-line bg-surface px-4 py-3 text-left font-semibold hover:border-brand hover:bg-brand-soft disabled:opacity-60";
+
+/** Like in Google Calendar: only this day, or all of them. */
+function WhichDays({
+  title,
+  question,
+  day,
+  event,
+  disabled,
+  onChoose,
+  children,
+}: {
+  title: string;
+  question: string;
+  day: string;
+  event: OwnEvent;
+  disabled?: boolean;
+  onChoose: (onlyDay: string | null) => void;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-4 p-5 sm:p-6.5">
+      <h2 id="event-heading" tabIndex={-1} className={HEADING}>
+        {title}
+      </h2>
+      <p>{question}</p>
+      <div className="space-y-2.5">
+        <button type="button" disabled={disabled} onClick={() => onChoose(day)} className={CHOICE}>
+          Only {formatDay(day)}
+        </button>
+        <button type="button" disabled={disabled} onClick={() => onChoose(null)} className={CHOICE}>
+          All days
+          <span className="block text-sm font-normal text-ink-muted">{repeatText(event)}</span>
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function DeleteEvent({ schoolSlug, item, event, onDone }: { schoolSlug: string; item: CalendarItem; event: OwnEvent; onDone: () => void }) {
+  const [problem, setProblem] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  function remove(onlyDay: string | null) {
+    startTransition(async () => {
+      const result = await deleteEventAction(schoolSlug, event.id, onlyDay).catch(() => ({ ok: false as const, message: CONNECTION_ERROR }));
+      if (result.ok) onDone();
+      else setProblem(result.message ?? CONNECTION_ERROR);
+    });
+  }
+
+  const title = `Delete “${event.title}”?`;
+  const message = problem ? <Notice tone="danger">{problem}</Notice> : null;
+  if (event.weekdays.length > 0) {
+    return (
+      <WhichDays title={title} question="It repeats every week. What do you want to delete?" day={item.day} event={event} disabled={pending} onChoose={remove}>
+        {message}
+      </WhichDays>
+    );
+  }
+  return (
+    <div className="space-y-4 p-5 sm:p-6.5">
+      <h2 id="event-heading" tabIndex={-1} className={HEADING}>
+        {title}
+      </h2>
+      <p>
+        {formatDay(item.day)} · {itemTime(item)}
+      </p>
+      {message}
+      <div className="flex gap-2.5">
+        <button type="button" disabled={pending} onClick={() => remove(null)} className={buttonClass("danger")}>
+          {pending ? "Deleting…" : "Delete"}
+        </button>
+        <button type="button" onClick={onDone} className={buttonClass("secondary")}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}

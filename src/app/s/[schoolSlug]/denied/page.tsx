@@ -6,7 +6,7 @@ import { buttonClass, cardClass } from "@/components/ui/styles";
 
 export const metadata: Metadata = { title: "Not allowed" };
 
-const AREA_LABEL: Record<string, string> = { staff: "the staff portal", admin: "the admin portal" };
+const AREA_LABEL: Record<string, string> = { staff: "the staff portal", admin: "the admin portal", calendar: "the students’ calendar" };
 
 export default async function DeniedPage({ params, searchParams }: PageProps<"/s/[schoolSlug]/denied">) {
   const { schoolSlug } = await params;

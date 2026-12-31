@@ -25,11 +25,13 @@ activity_profiles 1──* activity_events
 activities 1──* activity_staff_invites  (editing access waiting for a teacher's first sign-in)
 schools 1──* directory_imports 1──* directory_import_items *──0..1 activities  (decision 012)
 activities 1──* activity_interests *──1 user_profiles   (one per student and academic year, decision 015)
+user_profiles 1──* student_plans *──* activities        (through student_plan_activities: the saved list)
+user_profiles 1──* personal_events                      (a student's own calendar, decision 016)
+user_profiles 1──* calendar_settings                    (one per school: what is switched off)
+schools 1──* school_hours, school_days_off              (they fill in the calendars, decision 016)
 
 Reserved for later milestones (not created yet):
 schools 1──* invitations              (M7)
-user_profiles 1──* student_plans *──* activities  (through student_plan_activities, M5)
-user_profiles 1──* personal_busy_blocks           (M6)
 ```
 
 Why the profile is versioned by academic year: activity identity (name, type, categories, slug)
@@ -66,6 +68,10 @@ tables have `updated_at` (maintained by trigger).
 | recurring_meetings | id*, school_id*, activity_id*, profile_id*, title, recurrence_type*, weekdays* (ISO 1-7), month_weeks* (monthly meetings: 1-4, -1 = last), start_time, end_time, start_date, end_date, season, location, attendance_requirement*, schedule_precision*, notes, sort_order* |
 | activity_events | id*, school_id*, activity_id*, profile_id*, title*, event_type*, starts_at* (timestamptz), ends_at, all_day*, location, attendance_requirement*, event_status*, description, external_url, travel_note, show_on_calendar* |
 | activity_interests | id*, school_id*, activity_id*, academic_year_id*, user_id*, student_name*, student_email* (copied from the account), grade, is_new, student_number (all three required until the student is no longer interested, then erased), interested_at*, added_at (a teacher put them on the club's email list), withdrawn_at |
+| personal_events | id*, school_id*, user_id*, title*, kind*, start_time*, end_time* (00:00 is midnight at the end of the day), start_date*, weekdays* (ISO 1-7, empty when it happens once), end_date, skipped_dates*, location |
+| calendar_settings | school_id*, user_id*, show_school*, hidden_activity_ids* |
+| school_hours | school_id*, weekday* (1-5), start_time*, end_time*. A weekday without a row has no school |
+| school_days_off | id*, school_id*, name*, first_date*, last_date* |
 
 Database checks enforce shape rules that never depend on the step a staff member is on: time
 ranges are ordered, the summary is at most 200 words, sponsors and student leaders are lists of
@@ -95,7 +101,10 @@ supplies a role.
 | Read own memberships / own user profile | ✓ | ✓ | ✓ |
 | Read other users' profiles | ✗ | ✗ | members of own school |
 | Anything in another school | ✗ | ✗ | ✗ |
-| Private plans / busy blocks (M5-M6) | own only | ✗ | ✗ in normal UI |
+| Have a calendar | ✓ | ✗ | ✗ |
+| See or change someone else's calendar or saved list | ✗ | ✗ | ✗ |
+| Read the school's hours and days off | ✓ | ✓ | ✓ |
+| Change the school's hours and days off | ✗ | ✗ | ✓ |
 | Say "I'm interested", correct it, take it back | own only | ✗ | ✗ |
 | See a club's interested students, mark them as added | ✗ | assigned only | ✓ (own school) |
 
@@ -187,7 +196,8 @@ A profile is **stale** when it has not been verified since the current year's `s
   /explore                          STUDENT+ (M4 builds the full directory)
   /activities/[activitySlug]        STUDENT+  published profile view
   /account                          STUDENT+
-  /saved, /compare, /calendar       Saved Activities (was /my-plan, which redirects), Compare, calendar (M6)
+  /saved, /compare                  Saved Activities (was /my-plan, which redirects), Compare
+  /calendar?week=2027-01-17         STUDENT only: their own week calendar (decision 016)
   /staff                            layout: STAFF or ADMIN
     /activities                     My Activities
     /activities/new
@@ -200,6 +210,7 @@ A profile is **stale** when it has not been verified since the current year's `s
     /activities                     all activities, statuses, review actions
     /import                         upload the school's club document; earlier imports
     /import/[importId]              reading progress, then "Check the clubs", then what was added
+    /school-hours                   when there is school, and the days off (decision 016)
     /staff, /invitations, /categories, /settings   reserved (M7)
 ```
 
@@ -223,16 +234,19 @@ src/
     activities/           queries, questionnaire actions, step form, step nav, review step
     scheduling/           meeting and event editors and their actions
     interest/             the "I'm interested" form and the teacher's list (decision 015)
+    calendar/             the student's week calendar: grid, list, event form (decision 016)
+    school-hours/         the administrator's page for school hours and days off
     admin/                admin list filters (M7 adds assignment and invitations)
     import/               club document import: AI reader, practice reader, check screen (decision 012)
   lib/                    framework-free logic (unit tested)
     supabase/             server/browser clients, proxy session helper
     auth/                 session + membership loading, role guards
     permissions/          role/area rules, safe redirect paths
-    validation/           zod schemas (questionnaire steps, meetings, events)
+    validation/           zod schemas (questionnaire steps, meetings, events, calendar)
     dates/                school-timezone conversion
     activities/           questionnaire definition, completeness, lifecycle actions, join status,
                           schedule wording, formatting, friendly error messages
+    calendar/             what is on in a week, what overlaps, where it goes in the grid, the wording
     import/               reads files in the browser, takes out private details, checks the AI's
                           answers against the document, matches clubs already on the site
   types/database.ts       generated by `npm run db:types` (committed)
@@ -284,18 +298,22 @@ docs/                     this package, decisions, milestone reports
   fields, deadline-type events, the school's "today" and the academic year. It answers
   "Can I join now?" (Open now / Rolling / Opens on… / Closed for this season / Check with the
   sponsor) and "Can I still join in October?" with an explanation.
-* **Times of day** are in 5-minute steps everywhere, including the M6 calendar (decision 011):
+* **Times of day** are in 5-minute steps everywhere, including the calendar (decision 011):
   `TimeField` for input, `src/lib/dates/time-step.ts` for logic, and database checks.
-* **Conflict engine** (M6) will be a pure function over projected intervals using
-  `startA < endB && startB < endA` (touching boundaries do not conflict), with confirmed vs
-  possible conflicts depending on `schedule_precision` / `event_status`. Meetings are projected
-  into concrete local intervals per week; events are already concrete.
+* **Calendar** (`src/lib/calendar`, decision 016): pure functions that run in the browser on the
+  data of the whole year, so going to another week needs no request.
+  * `buildWeek` turns own events, club meetings, dated events, school hours and days off into items
+    with a day and minutes after midnight.
+  * `findOverlaps` compares every pair on a day with `startA < endB && startB < endA` (things that
+    only touch don't overlap). An overlap is only a possible one when a time isn't certain:
+    `schedule_precision`, `event_status`, a missing end, or unknown weeks.
+  * `layOutDay` puts them into columns. `words.ts` has everything the page says about them.
 
 ## 10. Privacy threat review
 
 | Threat | Mitigation |
 |---|---|
-| Another student reads my busy blocks / plans (M5-6) | Owner-only RLS on those tables (`user_id = auth.uid()`), no staff/admin policies, pgTAP deny tests |
+| Another student reads my calendar or saved list | Owner-only RLS on those tables (`user_id = auth.uid()`), no staff/admin policies, pgTAP deny tests |
 | Staff or admin browses student schedules | No policy grants it; admin UI never queries those tables. Any future support tool must be a separate, audited, consent-based design |
 | School A reads School B drafts or users | All policies scoped by `school_id` membership; composite FKs; cross-school pgTAP tests |
 | Self-promotion to STAFF/ADMIN | Memberships writable only by that school's admins; the claim RPC derives the role from the verified Google email domain and never grants ADMIN |
@@ -336,7 +354,7 @@ docs/                     this package, decisions, milestone reports
 | 3 | Schedules, events, joining windows | complex schedules; event CRUD; profile answers when/how to join | done (m3) |
 | 4 | Student Explore directory | search, filters, sorting, category colors, detail pages | done (m4) |
 | 5 | Save, Saved Activities, Compare | saved list persists; 2-4 side by side; never ranks | done (m5) |
-| 6 | Personal calendar & conflicts | | |
+| 6 | Personal calendar & conflicts | own events, saved clubs and school in one week; exact overlaps that never block; private | done (m6) |
 | 7 | Admin portal & resilience | assignment, invitations, rollover, stale data | |
 | 8 | Mobile / a11y / performance QA | | |
 | 9 | Demo data & deployment | | |

@@ -7,6 +7,7 @@ import { joinStatusFor } from "@/lib/activities/join-input";
 import { requireArea } from "@/lib/auth/session";
 import { todayInZone } from "@/lib/dates/zoned";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isId } from "@/lib/validation/fields";
 import { interestSchema } from "@/lib/validation/interest";
 import { issuesToErrors } from "@/lib/validation/schedule";
 import { loadMyInterests } from "./queries";
@@ -14,7 +15,6 @@ import { loadMyInterests } from "./queries";
 type Refused = { ok: false; message?: string; errors?: Record<string, string> };
 export type InterestResult = { ok: true } | Refused;
 
-const isId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
 const NOT_AVAILABLE: Refused = { ok: false, message: "That activity is not available." };
 
 function refreshPages(schoolSlug: string) {

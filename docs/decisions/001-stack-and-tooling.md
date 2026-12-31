@@ -28,4 +28,5 @@ Library, pgTAP via `supabase test db`, and Playwright for end-to-end tests.
   `@rollup/wasm-node` (`package.json` → `overrides`). Vitest 4+/Vite 8 need `rolldown` and will not
   start here. Revisit when those bindings are signed or on CI/Linux.
 * TypeScript is pinned to 5.x because the Next 16 ESLint/TypeScript tooling targets it.
-* A calendar library (FullCalendar or similar) is deferred to Milestone 6, where it is first needed.
+* A calendar library (FullCalendar or similar) was deferred to Milestone 6. The calendar turned out not to
+  need one (decision 016).

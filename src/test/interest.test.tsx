@@ -16,16 +16,6 @@ vi.mock("@/features/interest/actions", () => ({
 import { InterestPanel } from "@/features/interest/interest-panel";
 import { InterestedList, type ListedStudent } from "@/features/interest/interested-list";
 
-beforeAll(() => {
-  // The test browser (jsdom) has no pop-up windows of its own.
-  HTMLDialogElement.prototype.showModal = function () {
-    this.open = true;
-  };
-  HTMLDialogElement.prototype.close = function () {
-    this.open = false;
-    this.dispatchEvent(new Event("close"));
-  };
-});
 beforeEach(() => {
   for (const action of [send, withdraw, markAdded]) action.mockReset().mockResolvedValue({ ok: true });
 });

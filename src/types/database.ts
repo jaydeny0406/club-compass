@@ -275,6 +275,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"calendar_settings": {
+                  Row: {
+                    "created_at": string,"hidden_activity_ids": (string)[],"school_id": string,"show_school": boolean,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"hidden_activity_ids"?: (string)[],"school_id": string,"show_school"?: boolean,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"hidden_activity_ids"?: (string)[],"school_id"?: string,"show_school"?: boolean,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "calendar_settings_school_id_fkey"
+      columns: ["school_id"]
+isOneToOne: false
+      referencedRelation: "schools"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "calendar_settings_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"categories": {
                   Row: {
                     "code": string,"color_key": string,"created_at": string,"id": string,"is_active": boolean,"name": string,"school_id": string,"sort_order": number,"updated_at": string
@@ -353,6 +379,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"personal_events": {
+                  Row: {
+                    "created_at": string,"end_date": string | null,"end_time": string,"id": string,"kind": Database["public"]['Enums']["personal_event_kind"],"location": string | null,"school_id": string,"skipped_dates": (string)[],"start_date": string,"start_time": string,"title": string,"updated_at": string,"user_id": string,"weekdays": (number)[]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"end_date"?: string | null,"end_time": string,"id"?: string,"kind": Database["public"]['Enums']["personal_event_kind"],"location"?: string | null,"school_id": string,"skipped_dates"?: (string)[],"start_date": string,"start_time": string,"title": string,"updated_at"?: string,"user_id": string,"weekdays"?: (number)[]
+                  }
+                  Update: {
+                    "created_at"?: string,"end_date"?: string | null,"end_time"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["personal_event_kind"],"location"?: string | null,"school_id"?: string,"skipped_dates"?: (string)[],"start_date"?: string,"start_time"?: string,"title"?: string,"updated_at"?: string,"user_id"?: string,"weekdays"?: (number)[]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "personal_events_school_id_fkey"
+      columns: ["school_id"]
+isOneToOne: false
+      referencedRelation: "schools"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "personal_events_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"recurring_meetings": {
                   Row: {
                     "activity_id": string,"attendance_requirement": Database["public"]['Enums']["attendance_requirement"],"created_at": string,"created_by": string | null,"end_date": string | null,"end_time": string | null,"id": string,"location": string | null,"month_weeks": (number)[],"notes": string | null,"profile_id": string,"recurrence_type": Database["public"]['Enums']["recurrence_type"],"schedule_precision": Database["public"]['Enums']["schedule_precision"],"school_id": string,"season": Database["public"]['Enums']["season"] | null,"sort_order": number,"start_date": string | null,"start_time": string | null,"title": string | null,"updated_at": string,"updated_by": string | null,"weekdays": (number)[]
@@ -382,6 +434,46 @@ isOneToOne: false
       columns: ["updated_by"]
 isOneToOne: false
       referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"school_days_off": {
+                  Row: {
+                    "created_at": string,"first_date": string,"id": string,"last_date": string,"name": string,"school_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"first_date": string,"id"?: string,"last_date": string,"name": string,"school_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"first_date"?: string,"id"?: string,"last_date"?: string,"name"?: string,"school_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "school_days_off_school_id_fkey"
+      columns: ["school_id"]
+isOneToOne: false
+      referencedRelation: "schools"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"school_hours": {
+                  Row: {
+                    "created_at": string,"end_time": string,"school_id": string,"start_time": string,"updated_at": string,"weekday": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"end_time": string,"school_id": string,"start_time": string,"updated_at"?: string,"weekday": number
+                  }
+                  Update: {
+                    "created_at"?: string,"end_time"?: string,"school_id"?: string,"start_time"?: string,"updated_at"?: string,"weekday"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "school_hours_school_id_fkey"
+      columns: ["school_id"]
+isOneToOne: false
+      referencedRelation: "schools"
       referencedColumns: ["id"]
     }
                   ]
@@ -500,6 +592,9 @@ isOneToOne: false
             "assign_activity_editor":
 { Args: { "p_activity_id": string,"p_email": string,"p_title"?: string }; Returns: string
                            },
+"change_event_day":
+{ Args: { "p_date": string,"p_day": string,"p_end_time": string,"p_event_id": string,"p_kind": Database["public"]['Enums']["personal_event_kind"],"p_location": string,"p_start_time": string,"p_title": string }; Returns: string
+                           },
 "claim_import_items":
 { Args: { "p_import_id": string,"p_limit": number }; Returns: {
               "activity_id": string | null,
@@ -555,6 +650,9 @@ isOneToOne: false
 "set_import_item_target":
 { Args: { "p_activity_id"?: string,"p_item_id": string,"p_replace"?: boolean }; Returns: string
                            },
+"skip_event_day":
+{ Args: { "p_day": string,"p_event_id": string }; Returns: undefined
+                           },
 "skip_import_items":
 { Args: { "p_import_id": string,"p_item_ids": (string)[],"p_skip": boolean }; Returns: undefined
                            },
@@ -563,7 +661,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "activity_nature": "COMPETITIVE"|"RECREATIONAL"|"SERVICE"|"CREATIVE"|"ACADEMIC","answer": "YES"|"NO"|"VARIES"|"NOT_APPLICABLE","app_role": "STUDENT"|"STAFF"|"ADMIN","attendance_requirement": "REQUIRED"|"OPTIONAL"|"VARIES","event_status": "CONFIRMED"|"TENTATIVE"|"CANCELLED","event_type": "GAME"|"MEET"|"COMPETITION"|"TOURNAMENT"|"PERFORMANCE"|"CONCERT"|"VOLUNTEER_EVENT"|"TRYOUT"|"AUDITION"|"APPLICATION_DEADLINE"|"SPECIAL_MEETING"|"CONFERENCE"|"OTHER","import_item_mode": "NEW"|"FILL"|"REPLACE","import_item_status": "WAITING"|"READING"|"READY"|"FAILED"|"SKIPPED"|"PUBLISHED"|"HANDED_OVER","import_status": "FINDING"|"READING"|"CHECKING"|"DONE","join_type": "OPEN"|"APPLICATION"|"TRYOUT"|"AUDITION"|"INVITATION"|"COURSE_BASED"|"OTHER","profile_status": "SETUP"|"STAFF_ASSIGNED"|"INVITED"|"DRAFT"|"SUBMITTED"|"NEEDS_REVISION"|"APPROVED"|"PUBLISHED"|"INACTIVE","recurrence_type": "WEEKLY"|"BIWEEKLY"|"MONTHLY"|"VARIES","schedule_precision": "EXACT"|"APPROXIMATE"|"TENTATIVE","season": "FALL"|"WINTER"|"SPRING"|"SUMMER"|"YEAR_ROUND","team_format": "INDIVIDUAL"|"TEAM"|"BOTH"
+            "activity_nature": "COMPETITIVE"|"RECREATIONAL"|"SERVICE"|"CREATIVE"|"ACADEMIC","answer": "YES"|"NO"|"VARIES"|"NOT_APPLICABLE","app_role": "STUDENT"|"STAFF"|"ADMIN","attendance_requirement": "REQUIRED"|"OPTIONAL"|"VARIES","event_status": "CONFIRMED"|"TENTATIVE"|"CANCELLED","event_type": "GAME"|"MEET"|"COMPETITION"|"TOURNAMENT"|"PERFORMANCE"|"CONCERT"|"VOLUNTEER_EVENT"|"TRYOUT"|"AUDITION"|"APPLICATION_DEADLINE"|"SPECIAL_MEETING"|"CONFERENCE"|"OTHER","import_item_mode": "NEW"|"FILL"|"REPLACE","import_item_status": "WAITING"|"READING"|"READY"|"FAILED"|"SKIPPED"|"PUBLISHED"|"HANDED_OVER","import_status": "FINDING"|"READING"|"CHECKING"|"DONE","join_type": "OPEN"|"APPLICATION"|"TRYOUT"|"AUDITION"|"INVITATION"|"COURSE_BASED"|"OTHER","personal_event_kind": "CLUB"|"SPORT"|"RECREATION"|"WORK"|"VOLUNTEERING"|"FAMILY"|"OTHER","profile_status": "SETUP"|"STAFF_ASSIGNED"|"INVITED"|"DRAFT"|"SUBMITTED"|"NEEDS_REVISION"|"APPROVED"|"PUBLISHED"|"INACTIVE","recurrence_type": "WEEKLY"|"BIWEEKLY"|"MONTHLY"|"VARIES","schedule_precision": "EXACT"|"APPROXIMATE"|"TENTATIVE","season": "FALL"|"WINTER"|"SPRING"|"SUMMER"|"YEAR_ROUND","team_format": "INDIVIDUAL"|"TEAM"|"BOTH"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -679,7 +777,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "activity_nature": ["COMPETITIVE", "RECREATIONAL", "SERVICE", "CREATIVE", "ACADEMIC"],"answer": ["YES", "NO", "VARIES", "NOT_APPLICABLE"],"app_role": ["STUDENT", "STAFF", "ADMIN"],"attendance_requirement": ["REQUIRED", "OPTIONAL", "VARIES"],"event_status": ["CONFIRMED", "TENTATIVE", "CANCELLED"],"event_type": ["GAME", "MEET", "COMPETITION", "TOURNAMENT", "PERFORMANCE", "CONCERT", "VOLUNTEER_EVENT", "TRYOUT", "AUDITION", "APPLICATION_DEADLINE", "SPECIAL_MEETING", "CONFERENCE", "OTHER"],"import_item_mode": ["NEW", "FILL", "REPLACE"],"import_item_status": ["WAITING", "READING", "READY", "FAILED", "SKIPPED", "PUBLISHED", "HANDED_OVER"],"import_status": ["FINDING", "READING", "CHECKING", "DONE"],"join_type": ["OPEN", "APPLICATION", "TRYOUT", "AUDITION", "INVITATION", "COURSE_BASED", "OTHER"],"profile_status": ["SETUP", "STAFF_ASSIGNED", "INVITED", "DRAFT", "SUBMITTED", "NEEDS_REVISION", "APPROVED", "PUBLISHED", "INACTIVE"],"recurrence_type": ["WEEKLY", "BIWEEKLY", "MONTHLY", "VARIES"],"schedule_precision": ["EXACT", "APPROXIMATE", "TENTATIVE"],"season": ["FALL", "WINTER", "SPRING", "SUMMER", "YEAR_ROUND"],"team_format": ["INDIVIDUAL", "TEAM", "BOTH"]
+            "activity_nature": ["COMPETITIVE", "RECREATIONAL", "SERVICE", "CREATIVE", "ACADEMIC"],"answer": ["YES", "NO", "VARIES", "NOT_APPLICABLE"],"app_role": ["STUDENT", "STAFF", "ADMIN"],"attendance_requirement": ["REQUIRED", "OPTIONAL", "VARIES"],"event_status": ["CONFIRMED", "TENTATIVE", "CANCELLED"],"event_type": ["GAME", "MEET", "COMPETITION", "TOURNAMENT", "PERFORMANCE", "CONCERT", "VOLUNTEER_EVENT", "TRYOUT", "AUDITION", "APPLICATION_DEADLINE", "SPECIAL_MEETING", "CONFERENCE", "OTHER"],"import_item_mode": ["NEW", "FILL", "REPLACE"],"import_item_status": ["WAITING", "READING", "READY", "FAILED", "SKIPPED", "PUBLISHED", "HANDED_OVER"],"import_status": ["FINDING", "READING", "CHECKING", "DONE"],"join_type": ["OPEN", "APPLICATION", "TRYOUT", "AUDITION", "INVITATION", "COURSE_BASED", "OTHER"],"personal_event_kind": ["CLUB", "SPORT", "RECREATION", "WORK", "VOLUNTEERING", "FAMILY", "OTHER"],"profile_status": ["SETUP", "STAFF_ASSIGNED", "INVITED", "DRAFT", "SUBMITTED", "NEEDS_REVISION", "APPROVED", "PUBLISHED", "INACTIVE"],"recurrence_type": ["WEEKLY", "BIWEEKLY", "MONTHLY", "VARIES"],"schedule_precision": ["EXACT", "APPROXIMATE", "TENTATIVE"],"season": ["FALL", "WINTER", "SPRING", "SUMMER", "YEAR_ROUND"],"team_format": ["INDIVIDUAL", "TEAM", "BOTH"]
           }
         }
 } as const

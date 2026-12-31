@@ -16,13 +16,12 @@ import { answersRequired, compareWithSite, relevantNotices } from "@/lib/import/
 import type { SiteActivity } from "@/lib/import/place-club";
 import type { ImportAnswers, ImportNotice, ImportTeacher, LeftOut, SchoolFacts } from "@/lib/import/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isId } from "@/lib/validation/fields";
 import type { Database, Json } from "@/types/database";
 import { toUsage, type Usage } from "./reader";
 
 type Tables = Database["public"]["Tables"];
 export type ImportStatus = Database["public"]["Enums"]["import_status"];
-
-export const isId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
 
 /** A list or object, ready to be saved, without characters the database refuses. */
 export const toJson = (value: object) => storable(value) as NonNullable<Json>;

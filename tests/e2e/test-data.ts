@@ -6,15 +6,21 @@ import { PASSWORD } from "../../scripts/local-test-accounts.mjs";
 import type { Database } from "../../src/types/database";
 import { ACCOUNTS } from "./helpers";
 
+/** The database as one of the test accounts, with the same rules as on the site. */
+async function signedIn(email: string) {
+  const status = localSupabaseStatus() as { API_URL: string; PUBLISHABLE_KEY: string };
+  const client = createClient<Database>(status.API_URL, status.PUBLISHABLE_KEY, { auth: { persistSession: false } });
+  const { error } = await client.auth.signInWithPassword({ email, password: PASSWORD as string });
+  if (error) throw error;
+  return client;
+}
+
 /**
  * A published club that students can join any time, for tests that shouldn't touch the clubs already
- * there. An administrator makes it, with the same rules as on the site.
+ * there. An administrator makes it.
  */
 export async function publishTestClub(name: string, teacherEmail: string): Promise<{ id: string; slug: string }> {
-  const status = localSupabaseStatus() as { API_URL: string; PUBLISHABLE_KEY: string };
-  const admin = createClient<Database>(status.API_URL, status.PUBLISHABLE_KEY, { auth: { persistSession: false } });
-  const { error } = await admin.auth.signInWithPassword({ email: ACCOUNTS.admin, password: PASSWORD as string });
-  if (error) throw error;
+  const admin = await signedIn(ACCOUNTS.admin);
   const { data: school } = await admin.from("schools").select("id").eq("slug", "nnhs").single().throwOnError();
   const [{ data: format }, { data: category }] = await Promise.all([
     admin.from("activity_types").select("id").eq("school_id", school.id).eq("code", "CLUB").single().throwOnError(),
@@ -35,6 +41,41 @@ export async function publishTestClub(name: string, teacherEmail: string): Promi
   const { data: club } = await admin.from("activities").select("id, slug").eq("id", id).single().throwOnError();
   await admin.auth.signOut({ scope: "local" });
   return club;
+}
+
+/**
+ * The calendar tests borrow the demo school Riverbend, so Naperville North's calendars stay as they
+ * are. Its student gets one saved club, and school is from 8:20 AM to 3:05 PM. Call what this returns
+ * to put everything back, and to delete what has the test's stamp in its name.
+ */
+export async function borrowRiverbend(stamp: string): Promise<() => Promise<void>> {
+  const [student, admin] = await Promise.all([signedIn(ACCOUNTS.riverbendStudent), signedIn(ACCOUNTS.riverbendAdmin)]);
+  const { data: club } = await student.from("activities").select("id, school_id").eq("slug", "robotics").single().throwOnError();
+  const { data: account } = await student.auth.getUser();
+  const calendar = { school_id: club.school_id, user_id: account.user!.id };
+  const [{ data: hours }, { data: settings }, { data: saved }] = await Promise.all([
+    admin.from("school_hours").select("school_id, weekday, start_time, end_time").throwOnError(),
+    student.from("calendar_settings").select("show_school, hidden_activity_ids").maybeSingle().throwOnError(),
+    student.from("student_plan_activities").select("activity_id").eq("activity_id", club.id).throwOnError(),
+  ]);
+
+  const everything = { show_school: true, hidden_activity_ids: [] };
+  await student.from("calendar_settings").upsert({ ...calendar, ...everything }).throwOnError();
+  await student.rpc("set_activity_saved", { p_activity_id: club.id, p_saved: true }).throwOnError();
+  await admin
+    .from("school_hours")
+    .upsert([1, 2, 3, 4, 5].map((weekday) => ({ school_id: club.school_id, weekday, start_time: "08:20", end_time: "15:05" })))
+    .throwOnError();
+
+  return async () => {
+    await student.from("personal_events").delete().like("title", `%${stamp}%`).throwOnError();
+    await student.from("calendar_settings").upsert({ ...calendar, ...(settings ?? everything) }).throwOnError();
+    await student.rpc("set_activity_saved", { p_activity_id: club.id, p_saved: saved.length > 0 }).throwOnError();
+    await admin.from("school_days_off").delete().like("name", `%${stamp}%`).throwOnError();
+    await admin.from("school_hours").delete().eq("school_id", club.school_id).throwOnError();
+    if (hours.length > 0) await admin.from("school_hours").insert(hours).throwOnError();
+    await Promise.all([student, admin].map((client) => client.auth.signOut({ scope: "local" })));
+  };
 }
 
 /**

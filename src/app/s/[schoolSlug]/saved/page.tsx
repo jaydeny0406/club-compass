@@ -60,7 +60,21 @@ export default async function SavedActivitiesPage({ params }: PageProps<"/s/[sch
     <div className="space-y-8">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Saved Activities</h1>
-        {interested.length + savedOnly.length > 0 ? <p className="text-ink-muted">Tick “Compare” on 2–4 activities to see them side by side.</p> : null}
+        {interested.length + savedOnly.length > 0 ? (
+          <p className="text-ink-muted">
+            Tick “Compare” on 2–4 activities to see them side by side.
+            {role === "STUDENT" ? (
+              <>
+                {" "}
+                Their meeting times are on{" "}
+                <Link href={`/s/${schoolSlug}/calendar`} className="font-medium text-brand underline underline-offset-2 hover:no-underline">
+                  your calendar
+                </Link>
+                .
+              </>
+            ) : null}
+          </p>
+        ) : null}
       </div>
 
       {interested.length > 0 ? (

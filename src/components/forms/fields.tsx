@@ -40,14 +40,16 @@ export function TextField({
   defaultValue,
   textarea,
   maxLength,
+  onChange,
   ...p
-}: Common & { type?: string; defaultValue?: string | null; textarea?: boolean; maxLength?: number }) {
+}: Common & { type?: string; defaultValue?: string | null; textarea?: boolean; maxLength?: number; onChange?: (value: string) => void }) {
   const id = `${p.idPrefix}-${p.name}`;
   const props = {
     id,
     name: p.name,
     defaultValue: defaultValue ?? "",
     maxLength,
+    onChange: onChange && ((e: { currentTarget: { value: string } }) => onChange(e.currentTarget.value)),
     "aria-invalid": p.error ? true : undefined,
     "aria-describedby": describedBy(id, p.help, p.error),
     className: inputClass,

@@ -1,6 +1,7 @@
 // Student Explore directory: search, combinable filters and sorting. Pure functions over published
 // activity records, driven by URL search params so results are linkable and work without JavaScript.
-// Decisions: docs/decisions/009-explore-filters.md.
+// Decisions: docs/decisions/009-explore-plan-compare.md.
+import type { SchoolHours } from "@/lib/calendar/items";
 import type { JoinType, Season, TeamFormat } from "./catalog";
 import type { ActivityRecord } from "./records";
 import { computeJoinStatus, type JoinState } from "./join-status";
@@ -14,32 +15,30 @@ import { weeklyHours } from "./weekly-hours";
 // ------------------------------------------------------------------------------------------------
 export type TimeOfDay = "BEFORE" | "DURING" | "AFTER" | "EVENING" | "WEEKEND";
 
-export const TIME_OF_DAY_OPTIONS: { value: TimeOfDay; label: string; description: string }[] = [
-  { value: "BEFORE", label: "Before school", description: "Starts before 7:45 AM" },
-  { value: "DURING", label: "During the school day", description: "Lunch, advisory or class periods" },
-  { value: "AFTER", label: "After school", description: "Starts 3:10–6:00 PM" },
-  { value: "EVENING", label: "Evening", description: "Starts at 6:00 PM or later" },
-  { value: "WEEKEND", label: "Weekend", description: "Meets on Saturday or Sunday" },
+export const TIME_OF_DAY_OPTIONS: { value: TimeOfDay; label: string }[] = [
+  { value: "BEFORE", label: "Before school" },
+  { value: "DURING", label: "During the school day" },
+  { value: "AFTER", label: "After school" },
+  { value: "EVENING", label: "Evening" },
+  { value: "WEEKEND", label: "Weekend" },
 ];
 
-const BEFORE_SCHOOL_END = "07:45";
-const AFTER_SCHOOL_START = "15:10";
+/** Until an administrator enters the school's hours. */
+const USUAL_HOURS = { start: "07:45", end: "15:10" };
 const EVENING_START = "18:00";
 
-/** Which times of day a single weekly meeting falls in. */
-export function meetingTimesOfDay(meeting: { recurrence_type: string; weekdays: number[]; start_time: string | null }): TimeOfDay[] {
+/** Which times of day a meeting falls in, going by the school's own hours on that day. */
+export function meetingTimesOfDay(meeting: { recurrence_type: string; weekdays: number[]; start_time: string | null }, schoolHours: SchoolHours[]): TimeOfDay[] {
   if (meeting.recurrence_type === "VARIES" || !meeting.start_time) return [];
   const start = meeting.start_time.slice(0, 5);
-  const result = new Set<TimeOfDay>();
-  const weekdays = meeting.weekdays.filter((d) => d <= 5);
-  if (meeting.weekdays.some((d) => d >= 6)) result.add("WEEKEND");
-  if (weekdays.length > 0) {
-    if (start < BEFORE_SCHOOL_END) result.add("BEFORE");
-    else if (start >= EVENING_START) result.add("EVENING");
-    else if (start >= AFTER_SCHOOL_START) result.add("AFTER");
-    else result.add("DURING");
-  }
-  return [...result];
+  const times = meeting.weekdays.map((day): TimeOfDay => {
+    if (day >= 6) return "WEEKEND";
+    const school = schoolHours.find((h) => h.weekday === day) ?? schoolHours[0] ?? USUAL_HOURS;
+    if (start < school.start) return "BEFORE";
+    if (start >= EVENING_START) return "EVENING";
+    return start >= school.end ? "AFTER" : "DURING";
+  });
+  return [...new Set(times)];
 }
 
 export type HoursBucket = "LT2" | "2TO5" | "5TO10" | "10PLUS";
@@ -188,10 +187,10 @@ export function matchesSearch(record: ActivityRecord, q: string): boolean {
 const anyOf = <T>(selected: T[], values: T[]) => selected.length === 0 || selected.some((s) => values.includes(s));
 
 /** Filters combine with AND across groups and OR within a group. */
-export function matchesFilters(record: ActivityRecord, q: ExploreQuery, joinState: JoinState): boolean {
+export function matchesFilters(record: ActivityRecord, q: ExploreQuery, joinState: JoinState, schoolHours: SchoolHours[]): boolean {
   const { profile, meetings } = record;
   const meetingDays = meetings.filter((m) => m.recurrence_type !== "VARIES").flatMap((m) => m.weekdays);
-  const times = [...new Set(meetings.flatMap(meetingTimesOfDay))];
+  const times = meetings.flatMap((m) => meetingTimesOfDay(m, schoolHours));
   const bucket = hoursBucket(busiestHours(record));
   const competitive = profile.natures.includes("COMPETITIVE");
 
@@ -223,10 +222,10 @@ export function nextJoinDeadline(record: ActivityRecord, timeZone: string, today
 
 export type DirectoryEntry = { record: ActivityRecord; joinState: JoinState };
 
-export function exploreActivities(records: ActivityRecord[], q: ExploreQuery, timeZone: string, today: string): DirectoryEntry[] {
+export function exploreActivities(records: ActivityRecord[], q: ExploreQuery, timeZone: string, today: string, schoolHours: SchoolHours[]): DirectoryEntry[] {
   const entries = records
     .map((record) => ({ record, joinState: computeJoinStatus(joinInputFor(record, timeZone), today).state }))
-    .filter((e) => matchesSearch(e.record, q.q) && matchesFilters(e.record, q, e.joinState));
+    .filter((e) => matchesSearch(e.record, q.q) && matchesFilters(e.record, q, e.joinState, schoolHours));
 
   const byName = (a: DirectoryEntry, b: DirectoryEntry) => a.record.activity.name.localeCompare(b.record.activity.name);
   const nullsLast = (a: number | string | null, b: number | string | null) => (a === null ? (b === null ? 0 : 1) : b === null ? -1 : a < b ? -1 : a > b ? 1 : 0);

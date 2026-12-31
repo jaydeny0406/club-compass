@@ -1,30 +1,16 @@
 // Validation for recurring meetings and dated events. Inputs are form strings; outputs are rows.
 import { z } from "zod";
-import { addDays, isValidDateString, isValidTimeString, zonedDateTimeToUtc } from "@/lib/dates/zoned";
-import { isOnTimeStep } from "@/lib/dates/time-step";
+import { addDays, isValidDateString, zonedDateTimeToUtc } from "@/lib/dates/zoned";
 import { ATTENDANCE_OPTIONS, EVENT_STATUS_OPTIONS, EVENT_TYPE_OPTIONS, MONTH_WEEK_OPTIONS, PRECISION_OPTIONS, RECURRENCE_OPTIONS } from "@/lib/activities/schedule";
 import { SEASON_OPTIONS } from "@/lib/activities/catalog";
+import { asList, choice, optionalDate, optionalTime } from "./fields";
 
 const text = (max: number, message = `Keep this under ${max} characters.`) =>
   z
     .preprocess((v) => (typeof v === "string" ? v.trim() : ""), z.string().max(max, message))
     .transform((v) => (v === "" ? null : v));
 
-const choice = <T extends string>(values: readonly T[], message: string) =>
-  z.preprocess((v) => (typeof v === "string" ? v : ""), z.string()).refine((v): v is T => (values as readonly string[]).includes(v), message) as unknown as z.ZodType<T>;
-
-const optionalDate = z
-  .preprocess((v) => (typeof v === "string" ? v.trim() : ""), z.string())
-  .refine((v) => v === "" || isValidDateString(v), "Enter a valid date.")
-  .transform((v) => (v === "" ? null : v));
-
-const optionalTime = z
-  .preprocess((v) => (typeof v === "string" ? v.trim() : ""), z.string())
-  .refine((v) => v === "" || (isValidTimeString(v) && isOnTimeStep(v)), "Choose a time in 5-minute steps.")
-  .transform((v) => (v === "" ? null : v.slice(0, 5)));
-
 const values = <T extends string>(options: { value: T }[]) => options.map((o) => o.value);
-const asList = (v: unknown) => (Array.isArray(v) ? v : v == null || v === "" ? [] : [v]);
 
 const meetingBase = z.object({
   title: text(80),

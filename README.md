@@ -11,12 +11,13 @@ Naperville North High School (NNHS), but nothing in the code or schema assumes N
 
 ## Status
 
-Milestones 0-5 are complete: secure multi-school foundation with Google sign-in and roles, the staff
+Milestones 0-6 are complete: secure multi-school foundation with Google sign-in and roles, the staff
 activity questionnaire (autosave, preview, review and publishing), structured schedules, events and
-joining windows, and the student side (Explore, Saved Activities, Compare). Students can tell a club
-that they are interested, and its teachers get a list of who did. Administrators can also import the
-club document their school already has. See [`docs/milestones/`](docs/milestones) for what
-each milestone delivered and how it was tested. Next: Milestone 6, the personal calendar.
+joining windows, and the student side (Explore, Saved Activities, Compare, and a private week calendar
+that marks what overlaps in red). Students can tell a club that they are interested, and its teachers
+get a list of who did. Administrators can also import the club document their school already has. See
+[`docs/milestones/`](docs/milestones) for what each milestone delivered and how it was tested. Next:
+Milestone 7, the admin portal.
 
 ## Local test accounts
 
@@ -29,7 +30,7 @@ each milestone delivered and how it was tested. Next: Milestone 6, the personal 
 | `coach@naperville203.org` | Staff (NNHS) | maintains Drama Club (draft) |
 | `teacher@naperville203.org` | Staff (NNHS) | maintains nothing (for permission tests) |
 | `admin@naperville203.org` | Admin (NNHS) | |
-| `*@riverbend-hs.test` | Second demo school | for cross-school isolation tests |
+| `*@riverbend-hs.test`, `student@stu.riverbend-hs.test` | Second demo school | for cross-school isolation tests, and the calendar's browser tests |
 
 ## Stack
 

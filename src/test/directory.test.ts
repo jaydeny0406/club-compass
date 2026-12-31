@@ -48,7 +48,8 @@ function activity(name: string, over: { profile?: Record<string, unknown>; meeti
   };
 }
 
-describe("time of day buckets (NNHS bell times)", () => {
+describe("time of day buckets", () => {
+  // Before an administrator enters the school's hours, 7:45 AM to 3:10 PM counts.
   it.each([
     ["07:00", ["BEFORE"]],
     ["07:45", ["DURING"]],
@@ -57,14 +58,21 @@ describe("time of day buckets (NNHS bell times)", () => {
     ["17:59", ["AFTER"]],
     ["18:00", ["EVENING"]],
   ])("a weekday meeting starting %s is %j", (start, expected) => {
-    expect(meetingTimesOfDay({ recurrence_type: "WEEKLY", weekdays: [1], start_time: `${start}:00` })).toEqual(expected);
+    expect(meetingTimesOfDay({ recurrence_type: "WEEKLY", weekdays: [1], start_time: `${start}:00` }, [])).toEqual(expected);
   });
   it("marks Saturday meetings as weekend", () => {
-    expect(meetingTimesOfDay({ recurrence_type: "WEEKLY", weekdays: [6], start_time: "09:00:00" })).toEqual(["WEEKEND"]);
-    expect(meetingTimesOfDay({ recurrence_type: "WEEKLY", weekdays: [3, 6], start_time: "16:00:00" }).sort()).toEqual(["AFTER", "WEEKEND"]);
+    expect(meetingTimesOfDay({ recurrence_type: "WEEKLY", weekdays: [6], start_time: "09:00:00" }, [])).toEqual(["WEEKEND"]);
+    expect(meetingTimesOfDay({ recurrence_type: "WEEKLY", weekdays: [3, 6], start_time: "16:00:00" }, [])).toEqual(["AFTER", "WEEKEND"]);
   });
   it("ignores varying schedules", () => {
-    expect(meetingTimesOfDay({ recurrence_type: "VARIES", weekdays: [], start_time: null })).toEqual([]);
+    expect(meetingTimesOfDay({ recurrence_type: "VARIES", weekdays: [], start_time: null }, [])).toEqual([]);
+  });
+  it("goes by the school's own hours, which can be different on some days", () => {
+    const hours = [{ weekday: 1, start: "08:30", end: "15:30" }, { weekday: 3, start: "09:30", end: "15:30" }];
+    const on = (weekdays: number[], start_time: string) => meetingTimesOfDay({ recurrence_type: "WEEKLY", weekdays, start_time }, hours);
+    expect([on([1], "08:00:00"), on([1], "15:10:00"), on([1], "15:30:00")]).toEqual([["BEFORE"], ["DURING"], ["AFTER"]]);
+    expect([on([3], "09:00:00"), on([1, 3], "09:00:00")]).toEqual([["BEFORE"], ["DURING", "BEFORE"]]);
+    expect(on([5], "08:00:00")).toEqual(["BEFORE"]); // no school on Fridays: like the other days
   });
 });
 
@@ -117,7 +125,7 @@ describe("filters and sorting", () => {
     meetings: [meeting({ weekdays: [2], start_time: "07:00:00", end_time: null })],
   });
   const all = [robotics, jazz, chess];
-  const run = (params: Record<string, string | string[]>) => exploreActivities(all, parseExploreQuery(params), TZ, TODAY).map((e) => e.record.activity.name);
+  const run = (params: Record<string, string | string[]>) => exploreActivities(all, parseExploreQuery(params), TZ, TODAY, []).map((e) => e.record.activity.name);
 
   it("sorts A to Z by default", () => {
     expect(run({})).toEqual(["Chess", "Jazz Band", "Robotics"]);
@@ -146,14 +154,14 @@ describe("filters and sorting", () => {
   it("filters by whether students can earn service hours", () => {
     const helpers = activity("Helpers", { profile: { service_hours: "YES" } });
     const mixed = activity("Mixed", { profile: { service_hours: "NO" } });
-    const found = (params: Record<string, string>) => exploreActivities([helpers, mixed, chess], parseExploreQuery(params), TZ, TODAY).map((e) => e.record.activity.name);
+    const found = (params: Record<string, string>) => exploreActivities([helpers, mixed, chess], parseExploreQuery(params), TZ, TODAY, []).map((e) => e.record.activity.name);
     expect(found({ service: "1" })).toEqual(["Helpers"]);
     expect(found({})).toEqual(["Chess", "Helpers", "Mixed"]);
     expect(activeFilterCount(parseExploreQuery({ service: "1" }))).toBe(1);
   });
   it("filters by hours in the busiest weeks, and leaves out activities whose hours aren't known", () => {
     const seasonal = activity("Seasonal", { meetings: [meeting({ start_time: "15:30:00", end_time: "16:30:00" }), meeting({ weekdays: [4], start_time: "15:30:00", end_time: "17:00:00", start_date: "2027-01-04", end_date: "2027-03-31" })] });
-    const found = (hours: string) => exploreActivities([seasonal], parseExploreQuery({ hours }), TZ, TODAY).length;
+    const found = (hours: string) => exploreActivities([seasonal], parseExploreQuery({ hours }), TZ, TODAY, []).length;
     expect([found("LT2"), found("2TO5")]).toEqual([0, 1]);
     expect(run({ hours: ["LT2", "2TO5", "5TO10", "10PLUS"] })).toEqual(["Chess", "Robotics"]);
   });

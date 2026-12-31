@@ -13,11 +13,12 @@ import { leaveExisting, placeClub } from "@/lib/import/place-club";
 import { redact } from "@/lib/import/redact";
 import { MAX_TEXT_LENGTH, type FileKind, type ImportNotice, type ImportTeacher, type LeftOut, type SchoolFacts } from "@/lib/import/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isId } from "@/lib/validation/fields";
 import type { Database } from "@/types/database";
 import { aiReader, checkAiConnection } from "./ai-reader";
 import { isPracticeText } from "./practice-marker";
 import { practiceReader } from "./practice-reader";
-import { isId, loadDomains, loadSchoolFacts, loadSiteActivities, toJson } from "./queries";
+import { loadDomains, loadSchoolFacts, loadSiteActivities, toJson } from "./queries";
 import { addUsage, NO_USAGE, ReaderProblem, toUsage, type DirectoryReader, type Usage } from "./reader";
 import { practiceModeEnabled } from "./settings";
 

@@ -17,7 +17,7 @@ export function SchoolNav({ items }: { items: NavItem[] }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={clsx(
-              "inline-flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-semibold",
+              "inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm font-semibold sm:px-3",
               active ? "bg-brand text-white" : "text-ink hover:bg-brand-soft",
             )}
           >

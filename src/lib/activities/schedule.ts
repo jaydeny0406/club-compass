@@ -106,7 +106,7 @@ export function formatWeekdays(days: number[]): string {
 }
 
 /** ["first", "third"] -> "first and third" */
-const listWords = (words: string[]) => (words.length < 2 ? words.join() : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
+export const listWords = (words: string[]) => (words.length < 2 ? words.join() : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 
 /** In calendar order, with "last" at the end. */
 const inWeekOrder = (weeks: number[]) => MONTH_WEEK_OPTIONS.filter((w) => weeks.includes(w.value));

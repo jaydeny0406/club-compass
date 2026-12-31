@@ -43,4 +43,13 @@ describe("TimeField", () => {
     expect(submitted(container)).toBe("");
     expect(onClear).toHaveBeenCalledOnce();
   });
+  it("says every new time, and can start on AM or without a way to clear it", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<TimeField idPrefix="x" name="t" label="School starts at" emptyPeriod="AM" clearable={false} onChange={onChange} />);
+    await user.selectOptions(screen.getByLabelText("Hour"), "7");
+    await user.selectOptions(screen.getByLabelText("Minute"), "45");
+    expect(onChange.mock.calls).toEqual([["07:00"], ["07:45"]]);
+    expect(screen.queryByRole("button", { name: /Clear/ })).not.toBeInTheDocument();
+  });
 });

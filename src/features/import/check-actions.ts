@@ -14,7 +14,8 @@ import { joinExisting, leaveExisting } from "@/lib/import/place-club";
 import { addTeacher, changeTeacher, withSponsorEmail, type TeacherList, type TeacherResult } from "@/lib/import/teachers";
 import type { ImportAnswers, ImportNotice, ImportTeacher } from "@/lib/import/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { isId, loadDomains, loadImport, loadSiteActivities, toJson } from "./queries";
+import { isId } from "@/lib/validation/fields";
+import { loadDomains, loadImport, loadSiteActivities, toJson } from "./queries";
 
 export type CheckResult = { ok: true; message?: string } | { ok: false; message: string };
 
