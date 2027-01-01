@@ -195,6 +195,11 @@ describe("overlaps", () => {
     expect(lines({ events: [dentist, after], clubs: [lunch], schoolHours: SCHOOL })).toEqual(["Thursday, Jan 21, 1:00–2:00 PM: Dentist and School are at the same time."]);
     expect(lines({ events: [dentist], schoolHours: SCHOOL, daysOff: [{ id: "d", name: "Break", from: "2027-01-21", to: "2027-01-21" }] })).toEqual([]);
   });
+  it("with school go by the hours of that day, such as a late start on Wednesdays", () => {
+    const schoolHours = SCHOOL.map((h) => (h.weekday === 3 ? { ...h, start: "09:00" } : h));
+    const run = own({ title: "Morning run", weekdays: [2, 3], start: "08:00", end: "09:00" });
+    expect(lines({ events: [run], schoolHours })).toEqual(["Tuesday, Jan 19, 8:00–9:00 AM: Morning run and School are at the same time."]);
+  });
   it("are found between two clubs, but not within one", () => {
     const olympiad = club("Science Olympiad", [{}, { start_time: "16:00:00", end_time: "18:00:00" }]);
     expect(overlapsIn({ clubs: [olympiad] })).toEqual([]);

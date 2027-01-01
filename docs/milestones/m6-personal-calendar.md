@@ -42,8 +42,8 @@ Until then, calendars show no school.
 
 ## Before real students use it
 
-* The demo data has 7:45 AM to 3:10 PM for Naperville North, from decision 009. Check that with the
-  school. Late-start days and finals need their own look: a weekday has the same hours all year.
+* Done on 2027-01-01: the hours of Naperville North are confirmed (decision 016). Finals and other
+  special days need their own look, because a weekday has the same hours all year.
 * Enter the real days off. None are filled in.
 
 ## Acceptance, from the product spec

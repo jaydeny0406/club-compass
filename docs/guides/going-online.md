@@ -16,7 +16,7 @@ Google account. Go from top to bottom, because every step needs the one before i
 | --- | --- | --- |
 | What is on it | made-up clubs | real clubs, and students' names, emails, grades and student IDs |
 | Who signs in | you, and people you choose | everybody with a school account |
-| Who has to agree first | your parents, if you are under 18 | the school **and** District 203 |
+| Who has to agree first | your parents, if you are under 18 | the school **and** District 203, in writing |
 | Whose accounts | yours | the school's or the district's. At least two adults can sign in to each one |
 | Costs | nothing | about $45 a month: $25 for Supabase Pro and $20 for Vercel Pro |
 
@@ -34,8 +34,11 @@ Vercel's terms ask for an age of at least 16.
 
 Only for the real thing. Ask early, because this takes longer than all the steps together.
 
-1. **May the site store students' data?** Illinois has a law about websites that hold it (SOPPA). The
-   district knows what has to be signed. This is what the site stores:
+1. **May the site store students' data?** Somebody at the school saying yes is a good start, but not enough.
+   Illinois has a law about websites that hold it (SOPPA): there has to be a **written agreement** with the
+   school or the district before any of it goes in. Names, emails, student IDs and photos all count. Only
+   certain employees are allowed to sign. The district knows who, and what exactly has to be signed. This is
+   what the site stores:
 
    | What | Who can see it |
    | --- | --- |
@@ -410,3 +413,8 @@ empty account.
   [client secrets](https://support.google.com/cloud/answer/15549257),
   [accounts under 18](https://knowledge.workspace.google.com/admin/getting-started/editions/manage-access-to-unconfigured-third-party-apps-for-users-designated-as-under-18),
   [allowing an app](https://knowledge.workspace.google.com/admin/apps/control-which-apps-access-google-workspace-data)
+* The law about students' data (105 ILCS 85):
+  [what counts](https://codes.findlaw.com/il/chapter-105-schools/il-st-sect-105-85-5/),
+  [the written agreement](https://codes.findlaw.com/il/chapter-105-schools/il-st-sect-105-85-15/),
+  [who can sign](https://codes.findlaw.com/il/chapter-105-schools/il-st-sect-105-85-27/). Read on January 1,
+  2027, in a copy from January 2025. The district knows what counts today.

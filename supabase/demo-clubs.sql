@@ -33,8 +33,9 @@ begin
   v_monday := date_trunc('week', v_year.start_date)::date;
 
   if not exists (select 1 from public.school_hours where school_id = v_school) then
+    -- Wednesdays start later.
     insert into public.school_hours (school_id, weekday, start_time, end_time)
-    select v_school, d, '07:45', '15:10' from generate_series(1, 5) as d;
+    select v_school, d, case d when 3 then time '09:00' else time '07:45' end, '15:10' from generate_series(1, 5) as d;
   end if;
   if not exists (select 1 from public.school_days_off where school_id = v_school) then
     insert into public.school_days_off (school_id, name, first_date, last_date) values

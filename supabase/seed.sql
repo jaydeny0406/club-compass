@@ -13,13 +13,13 @@ insert into public.academic_years (id, school_id, label, start_date, end_date, i
   ('00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000001', '2027-2028', '2027-08-11', '2028-05-26', false),
   ('00000000-0000-4000-b000-000000000003', '00000000-0000-4000-a000-000000000002', '2026-2027', '2026-08-17', '2027-05-21', true);
 
--- When the schools are open, from Monday to Friday.
+-- When the schools are open, from Monday to Friday. Naperville North starts later on Wednesdays.
 insert into public.school_hours (school_id, weekday, start_time, end_time)
-select s.id::uuid, d.weekday, s.starts::time, s.ends::time
+select s.id::uuid, d.weekday, (case d.weekday when 3 then s.wednesday else s.starts end)::time, s.ends::time
 from (values
-  ('00000000-0000-4000-a000-000000000001', '07:45', '15:10'),
-  ('00000000-0000-4000-a000-000000000002', '08:20', '15:05')
-) as s(id, starts, ends)
+  ('00000000-0000-4000-a000-000000000001', '07:45', '09:00', '15:10'),
+  ('00000000-0000-4000-a000-000000000002', '08:20', '08:20', '15:05')
+) as s(id, starts, wednesday, ends)
 cross join generate_series(1, 5) as d(weekday);
 
 -- Activity identity rows. Formats are looked up by code so seed data stays school-agnostic.

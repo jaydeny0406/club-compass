@@ -42,6 +42,7 @@ enforces this.
 * Deleting an account or a club deletes its entries.
 
 **Before real students use this.** It is the first place where Club Compass stores grades and student ID
-numbers, which the original plan left out on purpose. The school (Mr. Williams or District 203) should
-agree to it first. Starting a new school year deletes all entries of the year before
-([decision 019](019-new-school-year.md)).
+numbers, which the original plan left out on purpose. There has to be a written agreement with the school or
+the district first, see the
+[guide for going online](../guides/going-online.md#what-the-school-has-to-decide-first). Starting a new
+school year deletes all entries of the year before ([decision 019](019-new-school-year.md)).

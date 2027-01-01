@@ -119,8 +119,8 @@ several groups run at once on a laptop.
 
 * The site hasn't been online yet, so the menus of the three services, a real Google sign-in and real speed on
   the internet are untested.
-* The school has to agree before students' data goes in. The questions for it are at the top of the guide for
-  going online.
+* Before students' data goes in, there has to be a written agreement with the school or the district. The
+  questions for it are at the top of the guide for going online.
 
 **Next.** Going online as a demo, with the owner. After that, the optional Milestone 10: "Find activities
 that fit me".

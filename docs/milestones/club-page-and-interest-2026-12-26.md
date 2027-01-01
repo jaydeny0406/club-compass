@@ -41,8 +41,9 @@ npx supabase migration up
 
 ## Before real students use it
 
-"I'm interested" is the first part of Club Compass that stores grades and student ID numbers. The
-school (Mr. Williams or District 203) should agree to that first.
+"I'm interested" is the first part of Club Compass that stores grades and student ID numbers. There
+has to be a written agreement with the school or the district first, see
+[decision 015](../decisions/015-im-interested.md).
 
 ## Not covered
 

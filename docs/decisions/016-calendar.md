@@ -62,6 +62,8 @@ says nothing about the weeks. Such a club shows every week as a "maybe", with a 
 * Every member of the school can read them. They hold nothing private.
 * Until there are any hours, calendars show no school, and the admin page says so.
 * Explore's "time of day" filter goes by the same hours.
+* Naperville North has school from 7:45 AM to 3:10 PM, and on Wednesdays from 9:00 AM to 3:10 PM
+  (confirmed by the product owner on 2027-01-01). The starter data in `supabase/` has these hours too.
 
 **Privacy.** A calendar can only be read and changed by the person it belongs to. There is no policy
 for anybody else in the database, on purpose, not even for administrators. Deleting an account deletes
